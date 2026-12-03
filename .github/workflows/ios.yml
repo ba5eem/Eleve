@@ -1,0 +1,58 @@
+name: iOS build (EAS)
+
+# Builds the Expo app in mobile/ on Expo's macOS cloud (no Mac needed) and,
+# optionally, submits it to App Store Connect / TestFlight.
+#
+# Triggers: run it from the Actions tab, or push a tag like `ios-v1.0.0`.
+# Needs the EXPO_TOKEN repository secret, plus a one-time `eas init` and an
+# interactive first build to set up Apple credentials (see mobile/README.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Submit the build to App Store Connect (TestFlight)
+        type: boolean
+        default: true
+  push:
+    tags: ["ios-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Check EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add an EXPO_TOKEN repository secret (expo.dev > Account settings > Access tokens)."
+            exit 1
+          fi
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+      - run: npm run typecheck
+
+      - name: Build on EAS
+        run: >
+          eas build --platform ios --profile production --non-interactive --no-wait
+          ${{ (github.event_name == 'push' || inputs.submit) && '--auto-submit' || '' }}

@@ -3,7 +3,18 @@ import { contactLine, dateRange } from "./text";
 
 /** Word document using built-in heading and bullet styles (ATS friendly). */
 export async function toDocxBlob(r: Resume): Promise<Blob> {
-  const { Document, Packer, Paragraph, TextRun, HeadingLevel, BorderStyle } = await import("docx");
+  const { Packer } = await import("docx");
+  return Packer.toBlob(await buildDocx(r));
+}
+
+/** Base64 .docx, for environments without Blob downloads (React Native). */
+export async function toDocxBase64(r: Resume): Promise<string> {
+  const { Packer } = await import("docx");
+  return Packer.toBase64String(await buildDocx(r));
+}
+
+export async function buildDocx(r: Resume) {
+  const { Document, Paragraph, TextRun, HeadingLevel, BorderStyle } = await import("docx");
   const children: InstanceType<typeof Paragraph>[] = [];
   const b = r.basics;
 
@@ -74,5 +85,5 @@ export async function toDocxBlob(r: Resume): Promise<Blob> {
     styles: { default: { document: { run: { font: "Calibri" } } } },
     sections: [{ properties: { page: { margin: { top: 720, bottom: 720, left: 900, right: 900 } } }, children }],
   });
-  return Packer.toBlob(doc);
+  return doc;
 }

@@ -18,6 +18,10 @@ It's a **client-only Next.js app**: there is no backend and no account. Resumes 
 - Installable on phones and desktops (PWA) and works offline after the first visit.
 - Dark mode, responsive layout, print stylesheet.
 
+## iPhone app
+
+A native Expo / React Native app lives in [`mobile/`](mobile/README.md). It shares the same matching, ATS and library engine. CI type-checks it on every push, and the **iOS build (EAS)** workflow builds it in the cloud and submits it to TestFlight (no Mac required). The App Store setup steps are in [`mobile/README.md`](mobile/README.md).
+
 ## Quick start
 
 ```bash

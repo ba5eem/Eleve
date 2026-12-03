@@ -56,7 +56,7 @@ export default function Landing() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[1.25fr_1fr] lg:pt-44 lg:pb-32">
           <div className="rt-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 100% free · No ads · No in-app purchases
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 100% free · No ads · No in-app purchases · No data collected
             </p>
             <h1 className="mt-6 text-[2.6rem] leading-[1.05] font-bold tracking-tight sm:text-6xl lg:text-[3.7rem]">
               Tailor every resume.
@@ -87,7 +87,7 @@ export default function Landing() {
               ["$0", "free forever, every feature"],
               ["0", "ads or trackers"],
               ["0", "in-app purchases or upsells"],
-              ["100%", "runs in your browser"],
+              ["0", "personal data collected"],
             ].map(([big, small]) => (
               <div key={small}>
                 <p className="text-3xl font-bold tracking-tight">{big}</p>
@@ -102,11 +102,11 @@ export default function Landing() {
       <section className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-6 py-8 text-center sm:flex-row sm:justify-between sm:text-left">
           <div>
-            <p className="text-lg font-bold tracking-tight">Free. No ads. No in-app purchases. Ever.</p>
-            <p className="text-sm text-muted">It&apos;s a core feature, not a launch promo. Every tool, every export and the iPhone app, all free.</p>
+            <p className="text-lg font-bold tracking-tight">Free. Private. No ads. No in-app purchases. Ever.</p>
+            <p className="text-sm text-muted">It&apos;s a core feature, not a launch promo. Every tool and the iPhone app are free, and we collect no data at all.</p>
           </div>
           <div className="flex flex-wrap justify-center gap-2">
-            {["$0 forever", "No ads", "No in-app purchases", "No sign-up"].map((b) => (
+            {["$0 forever", "No ads", "No in-app purchases", "No data collected", "No sign-up"].map((b) => (
               <span key={b} className="chip border-good/40 bg-good-soft font-medium text-good">✓ {b}</span>
             ))}
           </div>
@@ -192,17 +192,20 @@ export default function Landing() {
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <Reveal>
             <p className="text-sm font-semibold tracking-wider text-accent uppercase">Private by design</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">No account. No server. No catch.</h2>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">No data collected. No account. No catch.</h2>
             <p className="mt-5 text-lg leading-relaxed text-muted">
               Most resume tools want your email, your data and eventually your credit card. Elevé is a static site: it has no backend at
-              all. Everything you type is stored in your own browser, and you can export it any time.
+              all. Everything you type is stored in your own browser, and you can export it any time. We never see it.
             </p>
+            <Link href="/privacy/" className="mt-6 inline-flex font-semibold text-accent hover:underline">
+              Read the privacy policy →
+            </Link>
           </Reveal>
           <Reveal delay={120}>
             <ul className="grid gap-3 sm:grid-cols-2">
               {[
                 ["🔒", "Stays on your device", "Saved in your browser's built-in database. Nothing is uploaded."],
-                ["🚫", "No ads, no tracking", "No analytics scripts, no cookies, nothing sold."],
+                ["🚫", "No data collected", "No analytics, no cookies, no trackers, no third-party scripts. Nothing to sell."],
                 ["💸", "Free forever", "No in-app purchases, no premium tier, no paywall. Every feature is free."],
                 ["✈️", "Works offline", "Install it to your home screen and use it anywhere."],
               ].map(([icon, title, body]) => (

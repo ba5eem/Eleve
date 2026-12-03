@@ -14,7 +14,7 @@ Copy these into App Store Connect. Apple's guideline 2.3.7 bars pricing terms in
 
 ## Promotional text (170 chars)
 
-Tailor your resume to any job in minutes. 100% free: no ads, no in-app purchases, no subscription, no account. Your resume stays on your iPhone.
+Tailor your resume to any job in minutes. Free and private: no ads, no in-app purchases, no account, no data collected. Your resume stays on your iPhone.
 
 ## Description
 
@@ -36,8 +36,8 @@ FEATURES
 • Multiple versions: a master resume plus a version per application.
 • Export: share a PDF or Word file, or back up everything to a file.
 
-PRIVATE BY DESIGN
-Your resumes are stored on your iPhone and are never uploaded. There are no trackers and no analytics.
+PRIVATE BY DESIGN: NO DATA COLLECTED
+Your resumes are stored only on your iPhone and are never uploaded. Elevé has no account, no analytics, no trackers and no ads, and makes no network requests of its own. We collect nothing.
 
 Also on the web, free, at eleve.cyclebyte.dev.
 
@@ -49,4 +49,4 @@ resume,cv,ats,job,tailor,keywords,career,interview,builder,match,pdf,application
 
 - Marketing URL: https://eleve.cyclebyte.dev/
 - Support URL: https://github.com/ba5eem/Eleve/issues
-- Privacy policy URL: https://eleve.cyclebyte.dev/#privacy
+- Privacy policy URL: https://eleve.cyclebyte.dev/privacy/

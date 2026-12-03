@@ -2,7 +2,7 @@
 
 *Elevé* (French for "elevated") helps you tailor your resume to every job posting in minutes. Keep a master resume, spin off a version per application, see which keywords you're missing, drag them in, check an ATS-style score, and download a clean PDF or Word file.
 
-**Free is a core feature:** no ads, no in-app purchases, no premium tier and no sign-up, on the web or on iPhone.
+**Free and private are core features:** no ads, no in-app purchases, no premium tier, no sign-up and no data collected, on the web or on iPhone. See the [privacy policy](https://eleve.cyclebyte.dev/privacy/).
 
 It's a **client-only Next.js app**: there is no backend and no account. Resumes live in your browser's IndexedDB, and the build is plain static files you can host for free.
 

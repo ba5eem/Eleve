@@ -64,7 +64,7 @@ export default function Home() {
         keyExtractor={(r) => r.id}
         ListFooterComponent={
           <T muted small style={{ textAlign: "center", marginTop: 12 }}>
-            Elevé is free. No ads, no in-app purchases, no account.
+            Elevé is free and private. No ads, no in-app purchases, no account, no data collected.
           </T>
         }
         ListHeaderComponent={

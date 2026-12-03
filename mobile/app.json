@@ -2,7 +2,7 @@
   "expo": {
     "name": "Elevé",
     "slug": "eleve",
-    "description": "Tailor your resume to every job posting. Free, with no ads and no in-app purchases.",
+    "description": "Tailor your resume to every job posting. Free and private, with no ads, no in-app purchases and no data collected.",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",

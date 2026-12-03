@@ -36,12 +36,13 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <Logo />
-            <p className="mt-2 max-w-sm text-sm text-muted">Free, private resume tailoring. No ads, no in-app purchases, no account, no tracking. Your data stays on your device.</p>
+            <p className="mt-2 max-w-sm text-sm text-muted">Free, private resume tailoring. No ads, no in-app purchases, no account, no data collected. Your data stays on your device.</p>
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
             <Link href="/app/" className="hover:text-fg">Open app</Link>
             <Link href="/scan/" className="hover:text-fg">Free ATS scanner</Link>
             <Link href="/library/" className="hover:text-fg">Content library</Link>
+            <Link href="/privacy/" className="hover:text-fg">Privacy policy</Link>
             <a href={REPO} className="hover:text-fg" target="_blank" rel="noreferrer">Source on GitHub</a>
             <a href="/#hire-me" className="hover:text-fg">Designed by {MAKER.name}</a>
           </div>

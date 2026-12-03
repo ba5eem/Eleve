@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { MAKER } from "@/lib/maker";
 
 const REPO = "https://github.com/ba5eem/Eleve";
 
@@ -17,6 +18,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             </a>
             <a href="/#privacy" className="hidden rounded-lg px-3 py-1.5 text-white/70 hover:text-white md:inline">
               Privacy
+            </a>
+            <a href="/#hire-me" className="hidden rounded-lg px-3 py-1.5 text-white/70 hover:text-white sm:inline">
+              Hire me
             </a>
             <Link href="/scan/" className="rounded-lg px-3 py-1.5 text-white/70 hover:text-white">
               ATS scanner
@@ -39,6 +43,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             <Link href="/scan/" className="hover:text-fg">Free ATS scanner</Link>
             <Link href="/library/" className="hover:text-fg">Content library</Link>
             <a href={REPO} className="hover:text-fg" target="_blank" rel="noreferrer">Source on GitHub</a>
+            <a href="/#hire-me" className="hover:text-fg">Designed by {MAKER.name}</a>
           </div>
         </div>
       </footer>

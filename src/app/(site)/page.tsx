@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HeroDemo } from "@/components/site/HeroDemo";
 import { Reveal } from "@/components/site/Reveal";
+import { MAKER, contactHref, makerLinks } from "@/lib/maker";
 
 const REPO = "https://github.com/ba5eem/Eleve";
 
@@ -238,6 +239,83 @@ export default function Landing() {
             </Reveal>
           </div>
         </div>
+      </section>
+
+      {/* Hire me */}
+      <section id="hire-me" className="scroll-mt-24 px-6 py-24">
+        <Reveal>
+          <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-px">
+            <div className="relative rounded-[calc(1.5rem-1px)] bg-[#0b0d17] p-8 text-white sm:p-12">
+              <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-fuchsia-500/30 blur-3xl" />
+              <div className="relative grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-center">
+                <div>
+                  <p className="text-sm font-semibold tracking-wider text-indigo-300 uppercase">Designed by {MAKER.name} · Hire me</p>
+                  <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Like how this works? I&apos;m looking for my next team.</h2>
+                  <p className="mt-3 font-medium text-white/85">{MAKER.role}</p>
+                  <p className="mt-1 inline-flex items-center gap-2 text-sm text-emerald-300">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400" />
+                    {MAKER.availability}
+                  </p>
+                  <p className="mt-5 leading-relaxed text-white/70">{MAKER.pitch}</p>
+                  <div className="mt-5 flex flex-wrap gap-1.5">
+                    {MAKER.strengths.map((t) => (
+                      <span key={t} className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-xs text-white/80">{t}</span>
+                    ))}
+                  </div>
+                  <div className="mt-8 flex flex-wrap gap-3">
+                    <a href={contactHref()} target="_blank" rel="noreferrer" className="inline-flex rounded-xl bg-white px-5 py-2.5 font-semibold text-[#0b0d17] hover:bg-white/90">
+                      Let&apos;s talk →
+                    </a>
+                    <a href={REPO} target="_blank" rel="noreferrer" className="inline-flex rounded-xl border border-white/20 bg-white/5 px-5 py-2.5 font-semibold hover:bg-white/10">
+                      Read the code
+                    </a>
+                  </div>
+                </div>
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                  {makerLinks().map((l) => (
+                    <li key={l.label}>
+                      <a
+                        href={l.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 transition hover:border-white/30 hover:bg-white/[0.08]"
+                      >
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/10 text-sm font-bold">{l.icon}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold">{l.label}</span>
+                          <span className="block truncate text-xs text-white/50">{l.note}</span>
+                        </span>
+                        <span className="text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white">→</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="relative mt-10 border-t border-white/10 pt-8">
+                <p className="text-sm font-semibold tracking-wider text-white/50 uppercase">More projects I&apos;ve led</p>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {MAKER.projects.map((l) => (
+                    <li key={l.label}>
+                      <a
+                        href={l.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group block h-full rounded-xl border border-white/10 bg-white/[0.04] p-4 transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.08]"
+                      >
+                        <span className="text-2xl">{l.icon}</span>
+                        <span className="mt-2 flex items-center justify-between font-semibold">
+                          {l.label}
+                          <span className="text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white">↗</span>
+                        </span>
+                        <span className="mt-0.5 block text-xs text-white/55">{l.note}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </Reveal>
       </section>
 
       {/* FAQ */}

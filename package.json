@@ -7,13 +7,17 @@
     "build": "next build",
     "start": "npx --yes serve out",
     "lint": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types tests/*.test.ts"
+    "test": "node --test --experimental-strip-types tests/*.test.ts",
+    "predev": "node scripts/copy-pdf-worker.mjs",
+    "prebuild": "node scripts/copy-pdf-worker.mjs"
   },
   "dependencies": {
     "docx": "^9.16.2",
     "jspdf": "^4.2.1",
     "lz-string": "^1.5.0",
+    "mammoth": "^1.13.0",
     "next": "^16.5.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

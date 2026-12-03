@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { RegisterSW } from "@/components/RegisterSW";
 import "./globals.css";
 
@@ -33,23 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-screen font-sans antialiased">
         <RegisterSW />
-        <header className="sticky top-0 z-30 border-b border-line bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden">
-          <div className="mx-auto flex h-14 max-w-[1500px] items-center justify-between px-4">
-            <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent font-serif text-lg leading-none text-white">é</span>
-              Elevé
-            </Link>
-            <nav className="flex items-center gap-1 text-sm">
-              <Link href="/" className="rounded-md px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-fg">
-                Resumes
-              </Link>
-              <Link href="/library/" className="rounded-md px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-fg">
-                Library
-              </Link>
-            </nav>
-          </div>
-        </header>
-        <main className="mx-auto max-w-[1500px] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</main>
+        {children}
       </body>
     </html>
   );

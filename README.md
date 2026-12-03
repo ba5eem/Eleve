@@ -6,6 +6,9 @@ It's a **client-only Next.js app**: there is no backend and no account. Resumes 
 
 ## Features
 
+- **Landing page** at `/`, with the app at `/app/`.
+- **Free ATS scanner** at `/scan/`. Upload a PDF, Word or text resume (parsed in the browser with pdf.js and mammoth, never uploaded), optionally paste a job posting, and get a score, missing keywords and fixes.
+
 - **Multiple versions.** Master resume plus tailored copies, each with its own target job. Duplicate, rename, switch between versions, and see each one's ATS and match score on the dashboard.
 - **Job matching.** Paste a job posting and keywords are extracted instantly, in the browser. A dictionary of ~170 skills with aliases (`k8s` → Kubernetes, `postgres` → PostgreSQL…) is combined with detection of unknown tool names. Keywords are weighted by where they appear (requirements > responsibilities > nice-to-have).
 - **Drag-and-drop keywords.** Drag a missing keyword into your summary, any bullet (spacing is fixed automatically), or a skill group. Click a keyword to add it to skills. Drag skills to reorder them or move them between groups. Hide keywords that don't apply.
@@ -63,6 +66,7 @@ Until the secret exists, the workflow still builds and tests but skips deploymen
 | `src/lib/keywords.ts` | Posting analysis (importance tagging, alias matching, unknown-term detection) and resume matching. |
 | `src/lib/ats.ts` | ATS checks and scoring. Each check is self-contained and easy to tune. |
 | `src/lib/snippets.ts`, `src/lib/library.ts` | Content library: harvesting, de-duplication, ranking against a posting, persisted store. |
+| `src/lib/ats-text.ts`, `src/lib/extract-text.ts` | ATS scanner: text extraction from PDF/DOCX and text-based scoring. |
 | `src/lib/tailor.ts` | Quick tailor: reordering and confirmed keyword insertion. |
 | `src/lib/export/` | PDF (jsPDF), DOCX (docx), Markdown and plain text, loaded on demand. |
 | `src/lib/share.ts` | Share links via lz-string in the URL fragment. |
@@ -73,7 +77,7 @@ Stack: Next.js 16 (App Router, `output: "export"`), React 19, TypeScript, Tailwi
 
 ## Privacy
 
-Nothing is uploaded. Resumes stay in your browser until you export or share them. Share links keep the data after the `#`, which browsers don't send to the host. Clearing site data deletes your resumes, so use **Back up all** now and then.
+Nothing is uploaded. Resumes stay in your browser's `localStorage` (keys `eleve:v1` for resumes and `eleve:library:v1` for the library) until you export or share them. Share links keep the data after the `#`, which browsers don't send to the host. Clearing site data deletes your resumes, so use **Back up all** now and then.
 
 ## License
 

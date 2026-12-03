@@ -28,7 +28,7 @@ export function Editor() {
       <div className="card mx-auto max-w-md p-6 text-center">
         <p className="font-medium">Resume not found</p>
         <p className="mt-1 text-sm text-muted">It may have been deleted, or it was created in another browser.</p>
-        <Link href="/" className="btn mt-4">
+        <Link href="/app/" className="btn mt-4">
           Back to all versions
         </Link>
       </div>
@@ -63,7 +63,7 @@ function EditorInner({ resume }: { resume: Resume }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href="/" className="btn btn-ghost px-2" aria-label="All versions">
+        <Link href="/app/" className="btn btn-ghost px-2" aria-label="All versions">
           ←
         </Link>
         <input

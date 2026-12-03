@@ -82,3 +82,14 @@ test("content library harvests without duplicates and ranks by posting", async (
   assert.match(ranked[0].snippet.text, /React/);
   assert.ok(ranked[0].hits.includes("TypeScript"));
 });
+
+test("text-based ATS scan of an uploaded resume", async () => {
+  const { analyzeText } = await import("../src/lib/ats-text.ts");
+  const { toPlainText } = await import("../src/lib/export/text.ts");
+  const good = analyzeText(toPlainText(sampleResume()), SAMPLE_POSTING, "Senior Full-Stack Engineer");
+  assert.ok(good.score > 50, `score ${good.score}`);
+  assert.ok(good.stats.sections.includes("Experience"));
+  assert.ok(good.keywords!.some((k) => k.term === "React" && k.matched));
+  const scanned = analyzeText("  ");
+  assert.equal(scanned.checks.find((c) => c.id === "readable")!.status, "fail");
+});

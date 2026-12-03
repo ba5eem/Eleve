@@ -115,3 +115,43 @@ body {
     padding: 0 !important;
   }
 }
+
+/* ---------- Marketing site ---------- */
+@keyframes rt-fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rt-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes rt-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.08); }
+}
+@keyframes rt-shine {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+.rt-reveal { opacity: 0; transform: translateY(18px); transition: opacity 700ms ease, transform 700ms ease; }
+.rt-reveal.is-visible { opacity: 1; transform: none; }
+.rt-fade-up { animation: rt-fade-up 800ms cubic-bezier(.2,.7,.2,1) both; }
+.rt-float { animation: rt-float 6s ease-in-out infinite; }
+.rt-glow { animation: rt-glow 8s ease-in-out infinite; }
+.rt-gradient-text {
+  background: linear-gradient(90deg, #8ea8ff, #c4a1ff, #ff9ecf, #8ea8ff);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rt-shine 6s linear infinite;
+}
+.rt-grid-bg {
+  background-image: linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 30%, black 30%, transparent 75%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-reveal { opacity: 1; transform: none; transition: none; }
+  .rt-fade-up, .rt-float, .rt-glow, .rt-gradient-text { animation: none; }
+}

@@ -2,7 +2,7 @@
   "name": "Elevé – Resume Tailor",
   "short_name": "Elevé",
   "description": "Tailor your resume to any job posting: versions, keyword matching, ATS score, PDF and Word export.",
-  "start_url": "./",
+  "start_url": "./app/",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f6f7f9",

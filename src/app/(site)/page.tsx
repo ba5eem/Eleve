@@ -251,8 +251,17 @@ export default function Landing() {
                 <div>
                   <p className="text-sm font-semibold tracking-wider text-indigo-300 uppercase">Built by {MAKER.name} · Hire me</p>
                   <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Like how this works? I&apos;m looking for my next team.</h2>
-                  <p className="mt-2 font-medium text-white/80">{MAKER.role}</p>
+                  <p className="mt-3 font-medium text-white/85">{MAKER.role}</p>
+                  <p className="mt-1 inline-flex items-center gap-2 text-sm text-emerald-300">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400" />
+                    {MAKER.availability}
+                  </p>
                   <p className="mt-5 leading-relaxed text-white/70">{MAKER.pitch}</p>
+                  <div className="mt-5 flex flex-wrap gap-1.5">
+                    {MAKER.strengths.map((t) => (
+                      <span key={t} className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-xs text-white/80">{t}</span>
+                    ))}
+                  </div>
                   <div className="mt-8 flex flex-wrap gap-3">
                     <a href={contactHref()} target="_blank" rel="noreferrer" className="inline-flex rounded-xl bg-white px-5 py-2.5 font-semibold text-[#0b0d17] hover:bg-white/90">
                       Let&apos;s talk →
@@ -277,6 +286,28 @@ export default function Landing() {
                           <span className="block truncate text-xs text-white/50">{l.note}</span>
                         </span>
                         <span className="text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white">→</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="relative mt-10 border-t border-white/10 pt-8">
+                <p className="text-sm font-semibold tracking-wider text-white/50 uppercase">More things I&apos;ve built</p>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {MAKER.projects.map((l) => (
+                    <li key={l.label}>
+                      <a
+                        href={l.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group block h-full rounded-xl border border-white/10 bg-white/[0.04] p-4 transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.08]"
+                      >
+                        <span className="text-2xl">{l.icon}</span>
+                        <span className="mt-2 flex items-center justify-between font-semibold">
+                          {l.label}
+                          <span className="text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white">↗</span>
+                        </span>
+                        <span className="mt-0.5 block text-xs text-white/55">{l.note}</span>
                       </a>
                     </li>
                   ))}

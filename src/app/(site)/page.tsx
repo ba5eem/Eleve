@@ -292,7 +292,7 @@ export default function Landing() {
                 </ul>
               </div>
               <div className="relative mt-10 border-t border-white/10 pt-8">
-                <p className="text-sm font-semibold tracking-wider text-white/50 uppercase">More projects I&apos;ve led</p>
+                <p className="text-sm font-semibold tracking-wider text-white/50 uppercase">More of my projects</p>
                 <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {MAKER.projects.map((l) => (
                     <li key={l.label}>
@@ -308,6 +308,7 @@ export default function Landing() {
                           <span className="text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white">↗</span>
                         </span>
                         <span className="mt-0.5 block text-xs text-white/55">{l.note}</span>
+                        {l.credit && <span className="mt-3 inline-block rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-white/60">{l.credit}</span>}
                       </a>
                     </li>
                   ))}

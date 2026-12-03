@@ -1,0 +1,71 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { extractKeywords, matchResume, countAlias } from "../src/lib/keywords.ts";
+import { analyzeResume } from "../src/lib/ats.ts";
+import { tailorResume, TARGET_GROUP } from "../src/lib/tailor.ts";
+import { sampleResume, SAMPLE_POSTING } from "../src/lib/sample.ts";
+import { normalizeResume } from "../src/lib/resume.ts";
+
+test("alias matching respects symbol boundaries and suffixes", () => {
+  assert.equal(countAlias("we use c++ and c#", "c++"), 1);
+  assert.equal(countAlias("node.js and nodejs", "node.js"), 1);
+  assert.equal(countAlias("mentored juniors", "mentor"), 1);
+  assert.equal(countAlias("rest apis", "rest api"), 1);
+  assert.equal(countAlias("reactive streams", "react"), 0);
+});
+
+test("extracts weighted keywords with importance", () => {
+  const kws = extractKeywords(SAMPLE_POSTING);
+  const by = (t: string) => kws.find((k) => k.term === t);
+  assert.equal(by("TypeScript")?.importance, "required");
+  assert.equal(by("Terraform")?.importance, "preferred");
+  assert.ok(by("Kubernetes"));
+  assert.ok(by("GitHub Actions"));
+  assert.ok((by("React")?.weight ?? 0) > (by("Jest")?.weight ?? 0));
+});
+
+test("ignored keywords are dropped", () => {
+  const kws = extractKeywords(SAMPLE_POSTING, ["typescript"]);
+  assert.equal(kws.find((k) => k.term === "TypeScript"), undefined);
+});
+
+test("matches resume and computes score", () => {
+  const r = sampleResume();
+  const m = matchResume(r, extractKeywords(SAMPLE_POSTING));
+  assert.ok(m.matched.some((k) => k.term === "React"));
+  assert.ok(m.missing.some((k) => k.term === "TypeScript"));
+  assert.ok(m.score > 0 && m.score < 100);
+});
+
+test("ATS report scores 0-100 and tailoring improves keyword score", () => {
+  const r = sampleResume();
+  r.job.posting = SAMPLE_POSTING;
+  r.job.title = "Senior Full-Stack Engineer";
+  const before = analyzeResume(r);
+  assert.ok(before.score >= 0 && before.score <= 100);
+  assert.ok(before.checks.find((c) => c.id === "weak-phrases")?.status !== "pass");
+  const t = tailorResume(r, {
+    addKeywords: ["TypeScript", "Next.js"],
+    reorderSkills: true,
+    reorderBullets: true,
+    useJobTitleAsHeadline: true,
+    asNewVersion: true,
+  });
+  assert.notEqual(t.id, r.id);
+  assert.equal(t.parentId, r.id);
+  assert.equal(t.skills.find((g) => g.name === TARGET_GROUP)?.items.length, 2);
+  assert.ok(analyzeResume(t).match!.score > before.match!.score);
+});
+
+test("normalizeResume fills missing fields", () => {
+  const r = normalizeResume({ label: "x", experience: [{ company: "A" } as never] });
+  assert.equal(r.experience[0].bullets.length, 0);
+  assert.deepEqual(r.job.ignored, []);
+});
+
+test("normalizes spacing around a dropped keyword", async () => {
+  const { padInsertedWord } = await import("../src/lib/text-utils.ts");
+  assert.equal(padInsertedWord("owning end to end", "owning endTypeScript to end", "TypeScript"), "owning end TypeScript to end");
+  assert.equal(padInsertedWord("Built APIs.", "Built APIsGraphQL.", "GraphQL"), "Built APIs GraphQL.");
+  assert.equal(padInsertedWord("", "Go", "Go"), "Go");
+});

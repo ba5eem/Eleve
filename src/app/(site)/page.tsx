@@ -249,7 +249,7 @@ export default function Landing() {
               <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-fuchsia-500/30 blur-3xl" />
               <div className="relative grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-center">
                 <div>
-                  <p className="text-sm font-semibold tracking-wider text-indigo-300 uppercase">Built by {MAKER.name} · Hire me</p>
+                  <p className="text-sm font-semibold tracking-wider text-indigo-300 uppercase">Designed by {MAKER.name} · Hire me</p>
                   <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Like how this works? I&apos;m looking for my next team.</h2>
                   <p className="mt-3 font-medium text-white/85">{MAKER.role}</p>
                   <p className="mt-1 inline-flex items-center gap-2 text-sm text-emerald-300">

@@ -15,7 +15,7 @@ export const MAKER = {
   role: "Cloud & full-stack engineer · 10 years",
   availability: "100% remote · open to roles worldwide",
   pitch:
-    "I designed and built Elevé end to end, from the keyword engine and ATS scoring to the static web app, the iPhone app and its Azure CI/CD. I've spent 10 years shipping with JavaScript/TypeScript, React, Node.js and Postgres, and the cloud side is where I want to go deepest: Azure, containers, Kubernetes, infrastructure and pipelines. I also build fast with AI coding tools like Claude, Codex and Gemini.",
+    "I designed Elevé and managed its build end to end as an AI-driven project: I set the product vision, features, design and priorities, directed and reviewed the work, and set up its Azure hosting. Claude wrote the code. Before that I spent 10 years building software with JavaScript/TypeScript, React, Node.js and Postgres. The cloud is where I want to go deepest: Azure, containers, Kubernetes, infrastructure and pipelines. I'm fluent at shipping with AI coding tools like Claude, Codex and Gemini.",
   strengths: ["Azure", "Cloud & DevOps", "Kubernetes", "CI/CD", "Node.js", "React", "Postgres", "Claude · Codex · Gemini"],
   links: [
     { label: "LinkedIn", href: "https://www.linkedin.com/in/bmissaghi/", note: "Work history", icon: "in" },

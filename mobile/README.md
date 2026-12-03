@@ -4,6 +4,8 @@ The native app. It shares the keyword matching, ATS scoring, quick tailor and co
 
 **Features:** multiple resume versions, job posting keyword match (tap a missing keyword to add it), quick tailor, content library ranked against the posting, ATS check, preview, and PDF / Word / Markdown export through the iOS share sheet (Mail, Files, AirDrop, LinkedIn…). It also has copy-as-text, an optional read-only share link, and backup/restore through Files.
 
+Free is a core feature: no ads, no in-app purchases, no account. The App Store listing text is in [`store/app-store.md`](store/app-store.md).
+
 ## Run it
 
 ```bash

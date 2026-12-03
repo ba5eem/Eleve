@@ -25,7 +25,7 @@ const STEPS = [
 const FAQ = [
   {
     q: "Is it really free?",
-    a: "Yes. No trial, no premium tier, no ads, no sign-up. Elevé is a static website with no servers to pay for, so there's nothing to monetize. The code is open source.",
+    a: "Yes. Free is a core feature, not a trial. No ads, no in-app purchases, no premium tier, no paywalled features and no sign-up, on the web and on iPhone. Elevé is a static website with no servers to pay for, so there's nothing to monetize. The code is open source.",
   },
   {
     q: "Where is my data stored?",
@@ -56,7 +56,7 @@ export default function Landing() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[1.25fr_1fr] lg:pt-44 lg:pb-32">
           <div className="rt-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Free forever · No sign-up · No ads
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 100% free · No ads · No in-app purchases
             </p>
             <h1 className="mt-6 text-[2.6rem] leading-[1.05] font-bold tracking-tight sm:text-6xl lg:text-[3.7rem]">
               Tailor every resume.
@@ -75,7 +75,7 @@ export default function Landing() {
                 Scan my resume
               </Link>
             </div>
-            <p className="mt-6 text-sm text-white/50">Your resume never leaves your device.</p>
+            <p className="mt-6 text-sm text-white/50">No sign-up, and your resume never leaves your device.</p>
           </div>
           <div className="rt-fade-up" style={{ animationDelay: "150ms" }}>
             <HeroDemo />
@@ -84,15 +84,30 @@ export default function Landing() {
         <div className="relative border-t border-white/10">
           <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-6 py-8 text-center sm:grid-cols-4">
             {[
-              ["$0", "forever, no premium tier"],
-              ["0", "ads, trackers or accounts"],
+              ["$0", "free forever, every feature"],
+              ["0", "ads or trackers"],
+              ["0", "in-app purchases or upsells"],
               ["100%", "runs in your browser"],
-              ["∞", "resume versions"],
             ].map(([big, small]) => (
               <div key={small}>
                 <p className="text-3xl font-bold tracking-tight">{big}</p>
                 <p className="mt-1 text-sm text-white/55">{small}</p>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Free promise */}
+      <section className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-6 py-8 text-center sm:flex-row sm:justify-between sm:text-left">
+          <div>
+            <p className="text-lg font-bold tracking-tight">Free. No ads. No in-app purchases. Ever.</p>
+            <p className="text-sm text-muted">It&apos;s a core feature, not a launch promo. Every tool, every export and the iPhone app, all free.</p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            {["$0 forever", "No ads", "No in-app purchases", "No sign-up"].map((b) => (
+              <span key={b} className="chip border-good/40 bg-good-soft font-medium text-good">✓ {b}</span>
             ))}
           </div>
         </div>
@@ -188,7 +203,7 @@ export default function Landing() {
               {[
                 ["🔒", "Stays on your device", "Saved in your browser's built-in database. Nothing is uploaded."],
                 ["🚫", "No ads, no tracking", "No analytics scripts, no cookies, nothing sold."],
-                ["💸", "Free forever", "Static hosting costs almost nothing, so there's no paywall."],
+                ["💸", "Free forever", "No in-app purchases, no premium tier, no paywall. Every feature is free."],
                 ["✈️", "Works offline", "Install it to your home screen and use it anywhere."],
               ].map(([icon, title, body]) => (
                 <li key={title} className="rounded-2xl border border-line bg-surface p-5">
@@ -342,7 +357,7 @@ export default function Landing() {
         <Reveal>
           <div className="mx-auto max-w-4xl rounded-3xl border border-line bg-surface p-10 text-center sm:p-14">
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Your next interview starts with a better match.</h2>
-            <p className="mt-4 text-lg text-muted">Free, private and ready in seconds. No sign-up required.</p>
+            <p className="mt-4 text-lg text-muted">Free forever. No ads, no in-app purchases, no sign-up.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link href="/app/" className="btn btn-primary px-6 py-3 text-base">
                 Get started →

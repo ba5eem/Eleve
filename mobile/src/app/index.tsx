@@ -62,6 +62,11 @@ export default function Home() {
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 120 }}
         data={sorted}
         keyExtractor={(r) => r.id}
+        ListFooterComponent={
+          <T muted small style={{ textAlign: "center", marginTop: 12 }}>
+            Elevé is free. No ads, no in-app purchases, no account.
+          </T>
+        }
         ListHeaderComponent={
           <T muted style={{ marginBottom: 4 }}>
             Keep a master resume, then make a tailored copy for each job. Long-press a resume for more options.

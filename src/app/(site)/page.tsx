@@ -292,8 +292,8 @@ export default function Landing() {
                 </ul>
               </div>
               <div className="relative mt-10 border-t border-white/10 pt-8">
-                <p className="text-sm font-semibold tracking-wider text-white/50 uppercase">More things I&apos;ve built</p>
-                <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+                <p className="text-sm font-semibold tracking-wider text-white/50 uppercase">More projects I&apos;ve led</p>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {MAKER.projects.map((l) => (
                     <li key={l.label}>
                       <a

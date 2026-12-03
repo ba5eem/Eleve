@@ -24,6 +24,7 @@ export const MAKER = {
     { label: "Email", href: "", note: "Get in touch", icon: "@" },
   ] satisfies MakerLink[],
   projects: [
+    { label: "Spectavi", href: "https://spectavi.cyclebyte.dev/", note: "iPhone AR app that identifies buildings and ships", icon: "📡" },
     { label: "Conspectus", href: "https://conspectus.cyclebyte.dev/", note: "Common operating picture for researchers", icon: "🔭" },
     { label: "Portions", href: "https://portions.cyclebyte.dev/", note: "Food portion app", icon: "🥗" },
     { label: "Matchroom", href: "https://matchroom.cyclebyte.dev/", note: "Backgammon app", icon: "🎲" },

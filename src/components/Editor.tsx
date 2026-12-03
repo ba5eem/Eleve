@@ -10,12 +10,13 @@ import type { Resume } from "@/lib/types";
 import { ResumeForm } from "./ResumeForm";
 import { MatchPanel } from "./MatchPanel";
 import { AtsPanel } from "./AtsPanel";
+import { LibraryPanel } from "./LibraryPanel";
 import { ResumePreview } from "./ResumePreview";
 import { DownloadMenu, ShareMenu } from "./ExportMenus";
 import { TailorDialog } from "./TailorDialog";
 import { ScoreBadge, toast } from "./ui";
 
-type Tab = "match" | "ats" | "preview";
+type Tab = "match" | "library" | "ats" | "preview";
 
 export function Editor() {
   const id = useSearchParams().get("id");
@@ -54,6 +55,7 @@ function EditorInner({ resume }: { resume: Resume }) {
 
   const tabs: { id: Tab; label: React.ReactNode }[] = [
     { id: "match", label: <><span className="sm:hidden">Match</span><span className="hidden sm:inline">Job match</span> {report.match && <ScoreBadge score={report.match.score} />}</> },
+    { id: "library", label: "Library" },
     { id: "ats", label: <>ATS<span className="hidden sm:inline"> check</span> <ScoreBadge score={report.score} /></> },
     { id: "preview", label: "Preview" },
   ];
@@ -110,7 +112,7 @@ function EditorInner({ resume }: { resume: Resume }) {
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 sm:px-3 text-sm font-medium transition ${
                   tab === t.id ? "bg-accent-soft text-accent" : "text-muted hover:text-fg"
                 }`}
               >
@@ -119,6 +121,7 @@ function EditorInner({ resume }: { resume: Resume }) {
             ))}
           </div>
           {tab === "match" && <MatchPanel resume={resume} update={update} match={report.match} onTailor={() => setTailorOpen(true)} />}
+          {tab === "library" && <LibraryPanel resume={resume} update={update} keywords={keywords} />}
           {tab === "ats" && <AtsPanel report={report} hasPosting={!!resume.job.posting.trim()} />}
           {tab === "preview" && (
             <div className="space-y-2">

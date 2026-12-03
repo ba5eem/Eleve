@@ -69,3 +69,16 @@ test("normalizes spacing around a dropped keyword", async () => {
   assert.equal(padInsertedWord("Built APIs.", "Built APIsGraphQL.", "GraphQL"), "Built APIs GraphQL.");
   assert.equal(padInsertedWord("", "Go", "Go"), "Go");
 });
+
+test("content library harvests without duplicates and ranks by posting", async () => {
+  const { harvestResume, rankSnippets, newSnippet } = await import("../src/lib/snippets.ts");
+  const r = sampleResume();
+  const first = harvestResume(r, []);
+  assert.ok(first.some((s) => s.kind === "summary"));
+  assert.ok(first.filter((s) => s.kind === "bullet").length >= 8);
+  assert.equal(harvestResume(r, first).length, 0);
+  const lib = [newSnippet("summary", "Python data engineer."), newSnippet("summary", "React and TypeScript engineer with Kubernetes experience.")];
+  const ranked = rankSnippets(lib, extractKeywords(SAMPLE_POSTING));
+  assert.match(ranked[0].snippet.text, /React/);
+  assert.ok(ranked[0].hits.includes("TypeScript"));
+});

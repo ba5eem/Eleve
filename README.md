@@ -9,11 +9,12 @@ It's a **client-only Next.js app**: there is no backend and no account. Resumes 
 - **Multiple versions.** Master resume plus tailored copies, each with its own target job. Duplicate, rename, switch between versions, and see each one's ATS and match score on the dashboard.
 - **Job matching.** Paste a job posting and keywords are extracted instantly, in the browser. A dictionary of ~170 skills with aliases (`k8s` → Kubernetes, `postgres` → PostgreSQL…) is combined with detection of unknown tool names. Keywords are weighted by where they appear (requirements > responsibilities > nice-to-have).
 - **Drag-and-drop keywords.** Drag a missing keyword into your summary, any bullet (spacing is fixed automatically), or a skill group. Click a keyword to add it to skills. Drag skills to reorder them or move them between groups. Hide keywords that don't apply.
+- **Content library.** Save summaries, headlines, bullets and skills as you write them (☆ buttons, "Save all from resume", or the Library page). In the editor's Library tab everything is ranked against the current job posting, so you can click *Use*/*Add* or drag the best pieces into your resume. Swapped-out summaries are saved automatically, so nothing you write is lost.
 - **Quick tailor.** One click reorders skills and bullets by relevance, sets your headline to the job title, and adds any missing skills you tick, saved as a new version. It never invents experience.
 - **ATS checker.** A 0–100 score with actionable tips: keyword coverage, keywords backed by experience (not just listed), job title in headline, contact info, summary length, quantified bullets, action verbs, weak phrases ("responsible for"), bullet length, standard sections, page length, odd characters, and consistent dates.
 - **Fast export.** Text-based single-column PDF (selectable text, ATS friendly), Word `.docx`, plain text, Markdown, and JSON. Every dashboard card has a one-click PDF button.
 - **Sharing.** A read-only share link that carries the resume *inside the URL fragment* (compressed, never sent to any server), native share sheet with the PDF attached on mobile, copy as plain text, and Email, LinkedIn, WhatsApp, Telegram and X buttons.
-- **Backup and import.** Export all versions to one JSON file and import them in another browser.
+- **Backup and import.** Export all versions and your library to one JSON file and import them in another browser.
 - Installable on phones and desktops (PWA) and works offline after the first visit.
 - Dark mode, responsive layout, print stylesheet.
 
@@ -57,6 +58,7 @@ Until the secret exists, the workflow still builds and tests but skips deploymen
 | `src/lib/skills-dictionary.ts` | Known skills and aliases. Add your own here. |
 | `src/lib/keywords.ts` | Posting analysis (importance tagging, alias matching, unknown-term detection) and resume matching. |
 | `src/lib/ats.ts` | ATS checks and scoring. Each check is self-contained and easy to tune. |
+| `src/lib/snippets.ts`, `src/lib/library.ts` | Content library: harvesting, de-duplication, ranking against a posting, persisted store. |
 | `src/lib/tailor.ts` | Quick tailor: reordering and confirmed keyword insertion. |
 | `src/lib/export/` | PDF (jsPDF), DOCX (docx), Markdown and plain text, loaded on demand. |
 | `src/lib/share.ts` | Share links via lz-string in the URL fragment. |

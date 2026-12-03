@@ -62,3 +62,18 @@ export interface Resume {
   education: Education[];
   sections: CustomSection[];
 }
+
+export type SnippetKind = "summary" | "headline" | "bullet" | "skill";
+
+/** A reusable piece of resume content saved in the content library. */
+export interface Snippet {
+  id: string;
+  kind: SnippetKind;
+  text: string;
+  /** Where it came from or what it's about, e.g. "Northwind – Senior Engineer". */
+  context: string;
+  tags: string[];
+  createdAt: number;
+  updatedAt: number;
+  usedCount: number;
+}

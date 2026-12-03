@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useHydrated, useResumes } from "@/lib/store";
+import { useLibrary } from "@/lib/library";
 import { analyzeResume } from "@/lib/ats";
 import { saveBlob } from "@/lib/export";
 import type { Resume } from "@/lib/types";
@@ -39,7 +40,13 @@ export function Dashboard() {
     for (const f of Array.from(files)) {
       try {
         const data = JSON.parse(await f.text());
-        count += importMany(Array.isArray(data) ? data : data.resumes ?? [data]);
+        if (Array.isArray(data?.library)) {
+          const n = useLibrary.getState().importMany(data.library);
+          if (n) toast(`Imported ${n} library item${n > 1 ? "s" : ""}`);
+        }
+        if (Array.isArray(data) || Array.isArray(data?.resumes) || data?.basics) {
+          count += importMany(Array.isArray(data) ? data : data.resumes ?? [data]);
+        }
       } catch {
         toast(`Could not read ${f.name}`);
       }
@@ -50,7 +57,7 @@ export function Dashboard() {
 
   const backup = () => {
     saveBlob(
-      new Blob([JSON.stringify({ app: "eleve", exportedAt: new Date().toISOString(), resumes }, null, 2)], {
+      new Blob([JSON.stringify({ app: "eleve", exportedAt: new Date().toISOString(), resumes, library: useLibrary.getState().snippets }, null, 2)], {
         type: "application/json",
       }),
       `eleve-backup-${new Date().toISOString().slice(0, 10)}.json`,
@@ -74,7 +81,10 @@ export function Dashboard() {
           <button className="btn" onClick={() => fileRef.current?.click()}>
             Import JSON
           </button>
-          <button className="btn" onClick={backup} disabled={!resumes.length}>
+          <Link href="/library/" className="btn">
+            Content library
+          </Link>
+          <button className="btn" onClick={backup} title="Download all versions and your content library as one JSON file">
             Back up all
           </button>
           <button className="btn btn-primary" onClick={() => open(create())}>

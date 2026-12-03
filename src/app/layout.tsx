@@ -39,7 +39,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent font-serif text-lg leading-none text-white">é</span>
               Elevé
             </Link>
-            <span className="hidden text-xs text-muted sm:block">Your data never leaves this device</span>
+            <nav className="flex items-center gap-1 text-sm">
+              <Link href="/" className="rounded-md px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-fg">
+                Resumes
+              </Link>
+              <Link href="/library/" className="rounded-md px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-fg">
+                Library
+              </Link>
+            </nav>
           </div>
         </header>
         <main className="mx-auto max-w-[1500px] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</main>

@@ -4,7 +4,36 @@ import { useState } from "react";
 import type { Resume } from "@/lib/types";
 import { uid } from "@/lib/resume";
 import { containsAny, type Keyword } from "@/lib/keywords";
-import { AutoTextarea, Field } from "./ui";
+import { AutoTextarea, Field, toast } from "./ui";
+import { useLibrary } from "@/lib/library";
+import { SNIPPET_MIME, hasType, readSnippet } from "@/lib/dnd";
+import type { SnippetKind } from "@/lib/types";
+
+function saveToLibrary(kind: SnippetKind, text: string, context: string) {
+  if (!text.trim()) return toast("Nothing to save yet");
+  toast(useLibrary.getState().save(kind, text, context) ? "Saved to your library" : "Already in your library");
+}
+
+/** Props that make an element accept library snippets of one kind. */
+function snippetDrop(kind: SnippetKind, onDrop: (text: string) => void) {
+  return {
+    onDragOver: (e: React.DragEvent) => {
+      if (hasType(e, SNIPPET_MIME)) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      }
+    },
+    onDrop: (e: React.DragEvent) => {
+      const sn = readSnippet(e);
+      if (!sn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (sn.kind !== kind) return toast(`Drop ${sn.kind}s onto the ${sn.kind === "skill" ? "skills" : sn.kind} section`);
+      onDrop(sn.text);
+      useLibrary.getState().markUsed(sn.id);
+    },
+  };
+}
 import { SkillGroups } from "./SkillGroups";
 
 type Update = (fn: (draft: Resume) => void) => void;
@@ -86,14 +115,27 @@ function BulletList({
   onChange,
   keywords,
   placeholder,
+  libraryContext,
 }: {
   items: string[];
   onChange: (fn: (items: string[]) => void) => void;
   keywords: Keyword[];
   placeholder: string;
+  /** When set, bullets get a "save to library" button and accept dropped library bullets. */
+  libraryContext?: string;
 }) {
+  const drop =
+    libraryContext !== undefined
+      ? snippetDrop("bullet", (text) =>
+          onChange((arr) => {
+            const empty = arr.findIndex((b) => !b.trim());
+            if (empty >= 0) arr[empty] = text;
+            else arr.push(text);
+          }),
+        )
+      : {};
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5" {...drop}>
       {items.map((b, i) => (
         <div key={i} className="flex items-start gap-1">
           <span className="mt-2 text-muted">•</span>
@@ -115,6 +157,11 @@ function BulletList({
             />
             <KeywordHint text={b} keywords={keywords} />
           </div>
+          {libraryContext !== undefined && (
+            <button className="btn-icon mt-0.5 hover:text-accent" onClick={() => saveToLibrary("bullet", b, libraryContext)} title="Save to library" aria-label="Save bullet to library">
+              ☆
+            </button>
+          )}
           <RowControls
             index={i}
             length={items.length}
@@ -152,13 +199,30 @@ export function ResumeForm({ resume: r, update, keywords }: { resume: Resume; up
         </div>
       </Section>
 
-      <Section title="Summary">
+      <Section
+        title="Summary"
+        action={
+          <button className="btn btn-ghost text-accent" onClick={() => saveToLibrary("summary", r.basics.summary, r.label)} title="Keep this summary to reuse later">
+            ☆ Save to library
+          </button>
+        }
+      >
+        <div
+          {...snippetDrop("summary", (text) => {
+            update((d) => {
+              if (d.basics.summary.trim()) useLibrary.getState().save("summary", d.basics.summary, d.label);
+              d.basics.summary = text;
+            });
+            toast("Summary swapped (the old one is saved in your library)");
+          })}
+        >
         <AutoTextarea
           value={r.basics.summary}
           onChange={set("summary")}
           minRows={3}
           placeholder="2-3 sentences: title, years of experience, core stack, what you're known for. Drop keywords here."
         />
+        </div>
         <KeywordHint text={r.basics.summary} keywords={keywords} />
       </Section>
 
@@ -203,6 +267,7 @@ export function ResumeForm({ resume: r, update, keywords }: { resume: Resume; up
                 items={e.bullets}
                 keywords={keywords}
                 placeholder="Built X using Y, resulting in Z (add a number)"
+                libraryContext={[e.company, e.role].filter(Boolean).join(" – ")}
                 onChange={(fn) => update((d) => fn(d.experience[i].bullets))}
               />
             </div>

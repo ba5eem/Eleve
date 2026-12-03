@@ -20,3 +20,27 @@ export function startKeywordDrag(e: React.DragEvent, term: string) {
 export function hasType(e: React.DragEvent, mime: string) {
   return Array.from(e.dataTransfer.types).includes(mime);
 }
+
+export const SNIPPET_MIME = "application/x-rt-snippet";
+
+export interface SnippetDragPayload {
+  id: string;
+  kind: "summary" | "headline" | "bullet" | "skill";
+  text: string;
+}
+
+export function startSnippetDrag(e: React.DragEvent, payload: SnippetDragPayload) {
+  e.dataTransfer.setData(SNIPPET_MIME, JSON.stringify(payload));
+  e.dataTransfer.setData("text/plain", payload.text);
+  e.dataTransfer.effectAllowed = "copy";
+}
+
+export function readSnippet(e: React.DragEvent): SnippetDragPayload | null {
+  const raw = e.dataTransfer.getData(SNIPPET_MIME);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as SnippetDragPayload;
+  } catch {
+    return null;
+  }
+}

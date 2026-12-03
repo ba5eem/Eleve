@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { idbStorage } from "./idb-storage";
 import type { Resume, Snippet, SnippetKind } from "./types";
 import { harvestResume, isDuplicate, newSnippet, normalizeSnippet } from "./snippets";
 
@@ -18,7 +20,7 @@ interface LibraryState {
 
 /**
  * The content library: summaries, headlines, bullets and skills you write
- * once and reuse across resume versions. Stored in localStorage separately
+ * once and reuse across resume versions. Stored in IndexedDB separately
  * from the resumes, so deleting a version never deletes library content.
  */
 export const useLibrary = create<LibraryState>()(
@@ -49,6 +51,16 @@ export const useLibrary = create<LibraryState>()(
         return fresh.length;
       },
     }),
-    { name: "eleve:library:v1", version: 1, storage: createJSONStorage(() => localStorage) },
+    { name: "eleve:library:v1", version: 1, storage: idbStorage },
   ),
 );
+
+/** True once the library has loaded from IndexedDB. */
+export function useLibraryHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    if (useLibrary.persist.hasHydrated()) setHydrated(true);
+    return useLibrary.persist.onFinishHydration(() => setHydrated(true));
+  }, []);
+  return hydrated;
+}

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Snippet, SnippetKind } from "@/lib/types";
-import { useLibrary } from "@/lib/library";
+import { useLibrary, useLibraryHydrated } from "@/lib/library";
 import { useResumes } from "@/lib/store";
 import { KIND_LABEL } from "@/lib/snippets";
 import { saveBlob } from "@/lib/export";
@@ -18,8 +18,7 @@ const PLACEHOLDER: Record<SnippetKind, string> = {
 };
 
 export function LibraryManager() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useLibraryHydrated();
   const { snippets, save, update, remove, harvest, importMany } = useLibrary();
   const resumes = useResumes((s) => s.resumes);
   const [kind, setKind] = useState<SnippetKind | "all">("all");

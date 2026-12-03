@@ -28,7 +28,7 @@ const FAQ = [
   },
   {
     q: "Where is my data stored?",
-    a: "In your browser's own storage (localStorage) on your device, and nowhere else. There's no account and no database. Use “Back up all” to save a file you can restore on another device. Share links carry the resume inside the link itself, after the #, which browsers never send to a server.",
+    a: "In your browser's own database (IndexedDB) on your device, and nowhere else. IndexedDB holds far more than older browser storage, and Elevé asks the browser to keep it from being cleared automatically. There's no account and no database. Use “Back up all” to save a file you can restore on another device. Share links carry the resume inside the link itself, after the #, which browsers never send to a server.",
   },
   {
     q: "Will my resume pass Workday, Greenhouse, Lever…?",
@@ -185,7 +185,7 @@ export default function Landing() {
           <Reveal delay={120}>
             <ul className="grid gap-3 sm:grid-cols-2">
               {[
-                ["🔒", "Stays on your device", "Saved in your browser's local storage. Nothing is uploaded."],
+                ["🔒", "Stays on your device", "Saved in your browser's built-in database. Nothing is uploaded."],
                 ["🚫", "No ads, no tracking", "No analytics scripts, no cookies, nothing sold."],
                 ["💸", "Free forever", "Static hosting costs almost nothing, so there's no paywall."],
                 ["✈️", "Works offline", "Install it to your home screen and use it anywhere."],

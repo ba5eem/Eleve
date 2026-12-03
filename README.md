@@ -2,7 +2,7 @@
 
 *Elevé* (French for "elevated") helps you tailor your resume to every job posting in minutes. Keep a master resume, spin off a version per application, see which keywords you're missing, drag them in, check an ATS-style score, and download a clean PDF or Word file.
 
-It's a **client-only Next.js app**: there is no backend and no account. Resumes live in your browser's `localStorage`, and the build is plain static files you can host for free.
+It's a **client-only Next.js app**: there is no backend and no account. Resumes live in your browser's IndexedDB, and the build is plain static files you can host for free.
 
 ## Features
 
@@ -70,14 +70,14 @@ Until the secret exists, the workflow still builds and tests but skips deploymen
 | `src/lib/tailor.ts` | Quick tailor: reordering and confirmed keyword insertion. |
 | `src/lib/export/` | PDF (jsPDF), DOCX (docx), Markdown and plain text, loaded on demand. |
 | `src/lib/share.ts` | Share links via lz-string in the URL fragment. |
-| `src/lib/store.ts` | Zustand store persisted to `localStorage`. |
+| `src/lib/store.ts` | Zustand store persisted to IndexedDB (see `src/lib/idb-storage.ts`). |
 | `src/components/` | Dashboard, editor, match and ATS panels, preview, menus. |
 
 Stack: Next.js 16 (App Router, `output: "export"`), React 19, TypeScript, Tailwind CSS 4, Zustand.
 
 ## Privacy
 
-Nothing is uploaded. Resumes stay in your browser's `localStorage` (keys `eleve:v1` for resumes and `eleve:library:v1` for the library) until you export or share them. Share links keep the data after the `#`, which browsers don't send to the host. Clearing site data deletes your resumes, so use **Back up all** now and then.
+Nothing is uploaded. Resumes stay in your browser's IndexedDB (database `eleve`, keys `eleve:v1` for resumes and `eleve:library:v1` for the library; data from older versions in `localStorage` is moved over automatically) until you export or share them. Share links keep the data after the `#`, which browsers don't send to the host. Clearing site data deletes your resumes, so use **Back up all** now and then.
 
 ## License
 

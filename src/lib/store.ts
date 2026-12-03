@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { idbStorage } from "./idb-storage";
 import type { Resume } from "./types";
 import { cloneResume, emptyResume, normalizeResume } from "./resume";
 import { sampleResume } from "./sample";
@@ -21,7 +22,7 @@ interface State {
 }
 
 /**
- * All data lives in localStorage under one key. Exports (JSON backup) are
+ * All data lives in IndexedDB (see idb-storage.ts). Exports (JSON backup) are
  * the way to move data between browsers.
  */
 export const useResumes = create<State>()(
@@ -69,7 +70,7 @@ export const useResumes = create<State>()(
     {
       name: "eleve:v1",
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: idbStorage,
     },
   ),
 );

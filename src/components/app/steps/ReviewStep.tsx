@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { Flow } from "../useFlow";
-import { draftToResume, saveVersion, SECTION_LABEL, sectionsFor, type ResumeSection } from "@/lib/engine/application";
-import { finishExport } from "@/lib/engine/flow";
+import { draftToResume, saveVersion, setStatus, SECTION_LABEL, sectionsFor, type ResumeSection } from "@/lib/engine/application";
+import { finishExport, unskipRequirement } from "@/lib/engine/flow";
+import { biggestGains, type Gain } from "@/lib/engine/score";
 import { downloadResume, FORMATS, type ExportFormat } from "@/lib/export";
 import { toPlainText } from "@/lib/export/text";
 import { ResumePreview } from "@/components/ResumePreview";
@@ -38,6 +39,9 @@ export function ReviewStep({ flow, onBack }: { flow: Flow; onBack: () => void })
   };
 
   const revisit = (s: ResumeSection) => setApp((a) => ({ ...a, step: "resume", section: s }));
+  const gains = biggestGains(score, 3);
+  const act = (g: Gain) =>
+    g.action === "add-example" ? setApp((a) => ({ ...unskipRequirement(a, g.requirementId), step: "story" })) : revisit("experience");
 
   return (
     <div className="space-y-8">
@@ -78,7 +82,7 @@ export function ReviewStep({ flow, onBack }: { flow: Flow; onBack: () => void })
             </div>
             <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
               <span className="text-muted">Status</span>
-              <StatusSelect value={app.status} onChange={(s) => setApp((a) => ({ ...a, status: s }))} />
+              <StatusSelect value={app.status} onChange={(s) => setApp((a) => setStatus(a, s))} />
             </div>
           </section>
 
@@ -107,6 +111,31 @@ export function ReviewStep({ flow, onBack }: { flow: Flow; onBack: () => void })
           </section>
         </div>
       </div>
+
+      {gains.length > 0 && (
+        <section className="card p-4 sm:p-5">
+          <h2 className="font-semibold">Where your score could still grow</h2>
+          <p className="mt-1 text-sm text-muted">
+            The requirements worth the most points that aren&apos;t fully shown yet. Only act on these if they&apos;re true for you.
+          </p>
+          <ol className="mt-3 grid gap-2 md:grid-cols-3">
+            {gains.map((g) => (
+              <li key={g.requirementId} className="flex flex-col rounded-lg border border-line p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-medium">{g.text}</p>
+                  <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent" title="Estimated job alignment points, from requirement coverage">
+                    about +{g.points}
+                  </span>
+                </div>
+                <p className="mt-1 flex-1 text-xs text-muted">{g.advice}</p>
+                <button className="btn btn-sm btn-soft mt-2 self-start" onClick={() => act(g)}>
+                  {g.action === "add-example" ? "Add an example" : "Edit experience"}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <section>

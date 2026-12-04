@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useApplications, useReady } from "@/lib/store";
-import { STATUSES, STEPS, stepIndex, type AppStatus } from "@/lib/engine/application";
+import { followUpHint, setStatus, statusSince, STATUSES, STEPS, stepIndex, type AppStatus } from "@/lib/engine/application";
 import { StatusSelect, timeAgo } from "./bits";
 
 export function ApplicationsPage() {
@@ -30,6 +30,7 @@ export function ApplicationsPage() {
           {[{ id: "all" as const, label: "All" }, ...STATUSES].map((s) => (
             <button key={s.id} onClick={() => setFilter(s.id)} aria-pressed={filter === s.id} className={`rounded-full px-3 py-1 text-sm ${filter === s.id ? "bg-fg text-bg" : "bg-surface-2 text-muted hover:text-fg"}`}>
               {s.label}
+              {s.id !== "all" && apps.some((a) => a.status === s.id) ? ` · ${apps.filter((a) => a.status === s.id).length}` : ""}
             </button>
           ))}
         </div>
@@ -47,9 +48,15 @@ export function ApplicationsPage() {
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
+                {statusSince(a) != null && a.status !== "draft" && (
+                  <span className="block text-xs text-muted">
+                    {STATUSES.find((s) => s.id === a.status)?.label} {timeAgo(statusSince(a)!)}
+                  </span>
+                )}
+                {followUpHint(a) && <span className="mt-1 block text-xs text-warn">{followUpHint(a)}</span>}
               </Link>
               <div className="flex items-center gap-2">
-                <StatusSelect value={a.status} onChange={(s) => update(a.id, (x) => ({ ...x, status: s }))} />
+                <StatusSelect value={a.status} onChange={(s) => update(a.id, (x) => setStatus(x, s))} />
                 <button className="btn-icon" aria-label={`Delete ${a.job.title || "application"}`} onClick={() => window.confirm("Delete this application? Your career library is not affected.") && remove(a.id)}>
                   ✕
                 </button>

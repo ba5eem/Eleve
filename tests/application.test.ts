@@ -9,12 +9,15 @@ import {
   goTo,
   match,
   saveVersion,
+  setStatus,
+  statusSince,
+  followUpHint,
   scoreDraft,
   storyQuestions,
   suggestImprovement,
   type Application,
 } from "../src/lib/engine/application.ts";
-import { scoreResume, explainChange } from "../src/lib/engine/score.ts";
+import { scoreResume, explainChange, biggestGains } from "../src/lib/engine/score.ts";
 import { addAchievement, addWording } from "../src/lib/engine/library-ops.ts";
 import { allAchievements, mergeLibraries, emptyLibrary } from "../src/lib/engine/career.ts";
 import { parseResumeText, libraryFromResume } from "../src/lib/engine/import.ts";
@@ -240,4 +243,37 @@ test("an empty library still produces a working application", () => {
   const d = buildDraft(app, lib, job, report);
   assert.equal(d.roles.length, 0);
   assert.ok(storyQuestions(app, lib, report).length > 0);
+});
+
+test("biggest gains point at the weightiest unsupported requirements and never overstate", () => {
+  const { app, job, report, lib } = start(SAMPLE_POSTING);
+  const d = buildDraft(app, lib, job, report);
+  const s = scoreDraft(d, lib, app, job);
+  const gains = biggestGains(s, 3);
+  assert.ok(gains.length > 0 && gains.length <= 3);
+  for (let i = 1; i < gains.length; i++) assert.ok(gains[i - 1].points >= gains[i].points);
+  for (const g of gains) {
+    const r = s.requirements.find((x) => x.id === g.requirementId)!;
+    assert.ok(r.credit < 0.8);
+    assert.equal(g.action, r.status === "missing" ? "add-example" : r.status === "listed" ? "show-in-experience" : "name-it");
+  }
+  // The sum of all possible gains can't exceed the coverage share of the score still on the table.
+  const all = biggestGains(s, 100).reduce((t, g) => t + g.points, 0);
+  assert.ok(all <= Math.ceil(0.65 * (100 - s.coverage)) + s.requirements.length);
+});
+
+test("status changes are dated and follow-up hints appear only after a wait", () => {
+  const day = 86_400_000;
+  const t0 = Date.UTC(2026, 0, 1);
+  let a = createApplication("x");
+  assert.equal(statusSince(a), null);
+  assert.equal(followUpHint(a, t0), null);
+  a = setStatus(a, "applied", t0);
+  assert.equal(statusSince(a), t0);
+  assert.equal(setStatus(a, "applied", t0 + day), a, "same status is a no-op");
+  assert.equal(followUpHint(a, t0 + 3 * day), null);
+  assert.match(followUpHint(a, t0 + 9 * day) ?? "", /Applied 9 days ago/);
+  a = setStatus(a, "offer", t0 + 10 * day);
+  assert.equal(followUpHint(a, t0 + 40 * day), null);
+  assert.equal(a.statusLog?.length, 2);
 });

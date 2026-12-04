@@ -89,6 +89,12 @@ body {
   .section-title {
     @apply text-sm font-semibold tracking-wide text-fg;
   }
+  .btn-sm {
+    @apply min-h-8 rounded-md px-2.5 py-1 text-xs;
+  }
+  .btn-soft {
+    @apply border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft hover:border-accent/60;
+  }
   .btn-lg {
     @apply rounded-xl px-5 py-2.5 text-base;
   }

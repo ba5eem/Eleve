@@ -228,17 +228,17 @@ function RequirementCard({ m, app, onConfirm, onUnconfirm, onReject }: { m: Requ
                   <span>{e.reason}</span>
                   <span>· {e.where}</span>
                   {actionable && (
-                    <span className="ml-auto flex gap-2">
+                    <span className="ml-auto flex gap-1.5">
                       {isConfirmed ? (
-                        <button className="link" onClick={() => onUnconfirm(m.requirement.id, e)}>
+                        <button className="btn btn-sm btn-ghost text-good" onClick={() => onUnconfirm(m.requirement.id, e)} aria-label="Using this example. Undo">
                           ✓ Using this · Undo
                         </button>
                       ) : (
                         <>
-                          <button className="link" onClick={() => onConfirm(m.requirement.id, e)}>
+                          <button className="btn btn-sm btn-soft" onClick={() => onConfirm(m.requirement.id, e)}>
                             Use this
                           </button>
-                          <button className="text-muted hover:text-fg hover:underline" onClick={() => onReject(e)}>
+                          <button className="btn btn-sm btn-ghost text-muted" onClick={() => onReject(e)}>
                             Not relevant
                           </button>
                         </>

@@ -103,11 +103,42 @@ export interface ResumeVersion {
   readiness: number;
 }
 
+/** Change status and remember when, so the history can show "Applied 9 days ago". */
+export function setStatus(app: Application, status: AppStatus, now = Date.now()): Application {
+  if (app.status === status) return app;
+  return { ...app, status, statusLog: [...(app.statusLog ?? []), { status, at: now }], updatedAt: now };
+}
+
+/** When the application entered its current status, if known. */
+export function statusSince(app: Application): number | null {
+  const log = app.statusLog ?? [];
+  for (let i = log.length - 1; i >= 0; i--) if (log[i].status === app.status) return log[i].at;
+  return null;
+}
+
+const DAY = 86_400_000;
+
+/**
+ * A gentle, optional nudge for applications that have been waiting a while.
+ * Suggestions only; nothing here predicts an outcome.
+ */
+export function followUpHint(app: Application, now = Date.now()): string | null {
+  const since = statusSince(app);
+  if (since == null) return null;
+  const days = Math.floor((now - since) / DAY);
+  if (app.status === "applied" && days >= 7) return `Applied ${days} days ago. A short, polite follow-up is often welcome.`;
+  if (app.status === "interviewing" && days >= 5) return `Interviewing for ${days} days. A thank-you note or check-in can keep things moving.`;
+  if (app.status === "ready" && days >= 3) return `Ready for ${days} days. Apply when you're set, or mark it closed.`;
+  return null;
+}
+
 export interface Application {
   id: string;
   createdAt: number;
   updatedAt: number;
   status: AppStatus;
+  /** When each status was set, oldest first. Optional: older data has none. */
+  statusLog?: { status: AppStatus; at: number }[];
   step: Step;
   /** Furthest step reached, so the user can jump back and forth freely. */
   furthest: Step;

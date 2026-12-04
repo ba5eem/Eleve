@@ -66,6 +66,13 @@ export function CareerLibraryPage() {
       </header>
 
       <Section title="Contact details" hint="Shown at the top of every resume.">
+        <p className="mb-3 flex gap-2 rounded-lg border border-good/30 bg-good/5 px-3 py-2 text-sm">
+          <span aria-hidden="true">🔒</span>
+          <span>
+            <strong className="font-semibold">Stored only in this browser.</strong> Your contact details are never sent to us or anyone
+            else. Elevé has no server and no account. They only leave this device when you export or share a resume yourself.
+          </span>
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Full name" value={p.name} onChange={(v) => setProfile("name", v)} />
           <Field label="Email" value={p.email} onChange={(v) => setProfile("email", v)} type="email" />

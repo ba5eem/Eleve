@@ -217,3 +217,47 @@ export function explainChange(prev: ScoreBreakdown, next: ScoreBreakdown): Score
   }
   return { alignment: next.alignment - prev.alignment, readiness: next.readiness - prev.readiness, reasons: reasons.slice(0, 8) };
 }
+
+// ---------------------------------------------------------------------------
+// Where the biggest remaining gains are
+// ---------------------------------------------------------------------------
+
+export type GainAction = "add-example" | "show-in-experience" | "name-it";
+
+export interface Gain {
+  requirementId: string;
+  text: string;
+  kind: RequirementKind;
+  status: RequirementStatus;
+  /** Alignment points this requirement could add if fully shown (coverage part only, so a floor). */
+  points: number;
+  action: GainAction;
+  advice: string;
+}
+
+/**
+ * The requirements whose full support would raise alignment the most, with
+ * what to do about each. Points are computed from the same weights as the
+ * score, counting only requirement coverage, so they never overstate the gain.
+ * The advice always assumes the person really has the experience.
+ */
+export function biggestGains(score: ScoreBreakdown, limit = 3): Gain[] {
+  const max = score.requirements.reduce((s, r) => s + KIND_WEIGHT[r.kind], 0);
+  if (!max) return [];
+  return score.requirements
+    .filter((r) => r.credit < 0.8)
+    .map((r): Gain => {
+      const points = Math.round(((WEIGHTS.coverage * KIND_WEIGHT[r.kind] * (1 - r.credit)) / max) * 100);
+      const action: GainAction = r.status === "missing" ? "add-example" : r.status === "listed" ? "show-in-experience" : "name-it";
+      const advice =
+        action === "add-example"
+          ? "If you've done this, add a real example."
+          : action === "show-in-experience"
+            ? "It's in your skills list. Show where you used it in an experience bullet."
+            : "You have related experience. If you've used this directly, name it in a bullet.";
+      return { requirementId: r.id, text: r.text, kind: r.kind, status: r.status, points, action, advice };
+    })
+    .filter((g) => g.points >= 1)
+    .sort((a, b) => b.points - a.points || KIND_WEIGHT[b.kind] - KIND_WEIGHT[a.kind])
+    .slice(0, limit);
+}

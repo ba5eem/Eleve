@@ -16,6 +16,7 @@ export default function LibraryScreen() {
   const [skill, setSkill] = useState("");
   const size = librarySize(lib);
   const p = lib.profile;
+  const t = useTheme();
   const setProfile = (k: "name" | "email" | "phone" | "location", v: string) => setLibrary((l) => ({ ...l, profile: { ...l.profile, [k]: v } }));
 
   return (
@@ -27,6 +28,7 @@ export default function LibraryScreen() {
         <Button kind="primary" title="Paste a resume to import" onPress={() => router.push("/import")} />
 
         <Section title="Contact details">
+          <T small style={{ color: t.good }}>🔒 Stored only on this iPhone. Your contact details are never sent to us or anyone else: Elevé has no server and no account. They only leave your phone when you export or share a resume yourself.</T>
           <Field label="Full name" value={p.name} onChangeText={(v) => setProfile("name", v)} />
           <Field label="Email" value={p.email} onChangeText={(v) => setProfile("email", v)} keyboardType="email-address" autoCapitalize="none" />
           <Field label="Phone" value={p.phone} onChangeText={(v) => setProfile("phone", v)} keyboardType="phone-pad" />

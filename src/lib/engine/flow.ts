@@ -13,7 +13,7 @@ import {
 } from "./application.ts";
 import { addAchievement, addSkills, addSummary, markUsed, type Target } from "./library-ops.ts";
 import { scoreResume } from "./score.ts";
-import { draftToResume } from "./application.ts";
+import { draftToResume, setStatus } from "./application.ts";
 
 /**
  * The guided workflow as pure state transitions on (application, library).
@@ -172,5 +172,5 @@ export function finishExport(s: FlowState): FlowState {
   const ids = s.app.draft.roles.filter((r) => r.include).flatMap((r) => r.bullets.map((b) => b.sourceId)).filter((x): x is string => !!x);
   let lib = markUsed(s.lib, ids, s.app.id);
   if (s.app.draft.summary.trim()) lib = addSummary(lib, s.app.draft.summary, [s.app.job.title, s.app.job.company].filter(Boolean).join(" – "));
-  return { app: s.app.status === "draft" ? { ...s.app, status: "ready" } : s.app, lib };
+  return { app: s.app.status === "draft" ? setStatus(s.app, "ready") : s.app, lib };
 }

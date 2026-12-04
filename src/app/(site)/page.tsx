@@ -62,7 +62,7 @@ export default function Landing() {
         <div className="rt-grid-bg absolute inset-0" />
         <div className="absolute -top-40 left-1/2 h-[36rem] w-[36rem] -translate-x-1/2 rounded-full bg-indigo-600/30 blur-3xl rt-glow" />
         <div className="absolute top-40 -right-32 h-80 w-80 rounded-full bg-fuchsia-600/25 blur-3xl rt-glow" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[1.25fr_1fr] lg:pt-44 lg:pb-32">
+        <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:pt-44 lg:pb-32">
           <div className="rt-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Private · Open source

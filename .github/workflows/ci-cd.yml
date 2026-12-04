@@ -1,6 +1,6 @@
 name: CI/CD
 
-# - Every push and PR: type-check, unit tests, static build.
+# - Every push and PR: type-check, unit tests, static build, browser journeys.
 # - Push to main: deploy ./out to Azure Static Web Apps (production).
 # - Pull requests: deploy a preview environment, removed when the PR closes.
 # Deploy steps are skipped until the AZURE_STATIC_WEB_APPS_API_TOKEN secret exists.
@@ -40,6 +40,12 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+      - name: Browser journeys (Playwright)
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npm run e2e
 
       - name: Upload static site
         uses: actions/upload-artifact@v4

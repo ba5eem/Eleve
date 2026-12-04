@@ -43,7 +43,7 @@ export function ReviewStep({ flow, onBack }: { flow: Flow; onBack: () => void })
     <div className="space-y-8">
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 overflow-x-auto rounded-xl border border-line bg-neutral-100 p-2 sm:p-4 dark:bg-neutral-900">
-          <ResumePreview resume={resume} />
+          <ResumePreview resume={resume} embedded />
         </div>
 
         <div className="space-y-5">

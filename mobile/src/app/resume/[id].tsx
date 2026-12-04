@@ -7,7 +7,7 @@ import type { Resume } from "@shared/types.ts";
 import { useResumes } from "@/state/resumes";
 import { copyPlainText, hasShareLinks, shareDocx, shareMarkdown, sharePdf, shareResumeLink } from "@/lib/export";
 import { actionMenu, notify } from "@/components/menu";
-import { Button, Empty, Segmented, useTheme } from "@/components/ui";
+import { Empty, HeaderButton, Segmented, useTheme } from "@/components/ui";
 import { EditTab } from "@/components/EditTab";
 import { MatchTab } from "@/components/MatchTab";
 import { LibraryTab } from "@/components/LibraryTab";
@@ -61,7 +61,7 @@ function Editor({ resume }: { resume: Resume }) {
       <Stack.Screen
         options={{
           title: resume.label || "Resume",
-          headerRight: () => <Button small kind="primary" title="Share" onPress={exportMenu} />,
+          headerRight: () => <HeaderButton symbol="square.and.arrow.up" fallback="Share" label="Share or export" onPress={exportMenu} />,
         }}
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>

@@ -6,7 +6,7 @@ import { analyzeResume } from "@shared/ats.ts";
 import type { Resume } from "@shared/types.ts";
 import { useResumes } from "@/state/resumes";
 import { importBackup, shareBackup, sharePdf } from "@/lib/export";
-import { Button, Card, H, IconButton, Row, Score, T, useTheme } from "@/components/ui";
+import { Button, Card, H, HeaderButton, Row, Score, T } from "@/components/ui";
 
 function timeAgo(ts: number) {
   const m = Math.round((Date.now() - ts) / 60000);
@@ -17,7 +17,6 @@ function timeAgo(ts: number) {
 }
 
 export default function Home() {
-  const t = useTheme();
   const { resumes, create, duplicate, remove } = useResumes();
   const sorted = useMemo(() => [...resumes].sort((a, b) => b.updatedAt - a.updatedAt), [resumes]);
   const reports = useMemo(() => new Map(resumes.map((r) => [r.id, analyzeResume(r)])), [resumes]);
@@ -51,8 +50,8 @@ export default function Home() {
         options={{
           headerRight: () => (
             <Row style={{ gap: 2 }}>
-              <IconButton icon="☆" label="Content library" color={t.accent} onPress={() => router.push("/library")} />
-              <IconButton icon="⋯" label="Backup" color={t.accent} onPress={more} />
+              <HeaderButton symbol="books.vertical" fallback="☆" label="Content library" onPress={() => router.push("/library")} />
+              <HeaderButton symbol="ellipsis" fallback="⋯" label="Backup and import" onPress={more} />
             </Row>
           ),
         }}

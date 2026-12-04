@@ -14,6 +14,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import * as Haptics from "expo-haptics";
+import { SymbolView } from "expo-symbols";
+import type { SFSymbol } from "sf-symbols-typescript";
 
 const light = {
   bg: "#f6f7f9",
@@ -235,6 +237,25 @@ export function IconButton({ icon, onPress, label, color }: { icon: string; onPr
   return (
     <Pressable accessibilityLabel={label} hitSlop={6} onPress={() => (tap(), onPress())} style={({ pressed }) => ({ padding: 6, opacity: pressed ? 0.5 : 1 })}>
       <Text style={{ color: color ?? t.muted, fontSize: 16 }}>{icon}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Navigation-bar button: a bare SF Symbol with no background, so it sits
+ * cleanly inside the system header (and iOS 26's glass pill) like the back button.
+ */
+export function HeaderButton({ symbol, fallback, label, onPress }: { symbol: SFSymbol; fallback: string; label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      onPress={() => (tap(), onPress())}
+      style={({ pressed }) => ({ paddingHorizontal: 6, paddingVertical: 4, opacity: pressed ? 0.5 : 1 })}
+    >
+      <SymbolView name={symbol} size={22} tintColor={t.text} fallback={<Text style={{ color: t.text, fontSize: 17 }}>{fallback}</Text>} />
     </Pressable>
   );
 }

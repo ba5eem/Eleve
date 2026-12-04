@@ -25,8 +25,8 @@ const STEPS = [
 
 const FAQ = [
   {
-    q: "What does it cost?",
-    a: "Nothing. There are no ads, purchases, premium tier or sign-up, on the web or on iPhone. Elevé is a static website with no servers, and the code is open source.",
+    q: "Is it really free?",
+    a: "Yes. Free is a core feature, not a trial. No ads, no in-app purchases, no premium tier, no paywalled features and no sign-up, on the web and on iPhone. Elevé is a static website with no servers to pay for, so there's nothing to monetize. The code is open source.",
   },
   {
     q: "Where is my data stored?",
@@ -65,7 +65,7 @@ export default function Landing() {
         <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:pt-44 lg:pb-32">
           <div className="rt-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Private · Open source
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Free · No ads · Private
             </p>
             <h1 className="mt-6 text-[2.6rem] leading-[1.05] font-bold tracking-tight sm:text-6xl lg:text-[3.7rem]">
               Found a job you want?
@@ -187,7 +187,7 @@ export default function Landing() {
               {[
                 ["🔒", "Stays on your device", "Saved in your browser's built-in database. Nothing is uploaded."],
                 ["🚫", "No data collected", "No analytics, no cookies, no trackers, no third-party scripts. Nothing to sell."],
-                ["🧾", "No account", "No sign-up, no email, no password. Open it and start."],
+                ["💸", "Free forever", "No in-app purchases, no premium tier, no paywall. Every feature is free."],
                 ["✈️", "Works offline", "Install it to your home screen and use it anywhere."],
               ].map(([icon, title, body]) => (
                 <li key={title} className="rounded-2xl border border-line bg-surface p-5">
@@ -342,7 +342,7 @@ export default function Landing() {
         <Reveal>
           <div className="mx-auto max-w-4xl rounded-3xl border border-line bg-surface p-10 text-center sm:p-14">
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Ready for the next application?</h2>
-            <p className="mt-4 text-lg text-muted">Paste the job description and see what you already have that fits.</p>
+            <p className="mt-4 text-lg text-muted">Free, private and ready in seconds. No sign-up required.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link href="/app/" className="btn btn-primary px-6 py-3 text-base">
                 Start an application →

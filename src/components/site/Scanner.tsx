@@ -158,7 +158,7 @@ export function Scanner() {
 
             <div className="rounded-2xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 p-6 text-white">
               <p className="text-lg font-semibold">Fix it in minutes with Elevé</p>
-              <p className="mt-1 text-sm text-white/80">Paste a job description and Elevé will match it to your experience, ask about the gaps, and build an ATS-friendly resume. No sign-up.</p>
+              <p className="mt-1 text-sm text-white/80">Paste a job description and Elevé will match it to your experience, ask about the gaps, and build an ATS-friendly resume. Free, no sign-up.</p>
               <Link href="/app/" className="mt-4 inline-flex rounded-xl bg-white px-5 py-2.5 font-semibold text-indigo-700">
                 Open Elevé →
               </Link>

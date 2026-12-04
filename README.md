@@ -10,11 +10,14 @@ Paste a job description, discover the experience you already have that fits,<br/
 answer a few questions about the gaps, and finish with a targeted, ATS-friendly resume.
 
 [![CI/CD](https://github.com/ba5eem/Eleve/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/ba5eem/Eleve/actions/workflows/ci-cd.yml)
+![Free](https://img.shields.io/badge/price-free%20forever-16a34a)
+![No ads](https://img.shields.io/badge/ads-none-16a34a)
+![No in-app purchases](https://img.shields.io/badge/in--app%20purchases-none-16a34a)
 ![No data collected](https://img.shields.io/badge/data%20collected-none-16a34a)
 ![No account](https://img.shields.io/badge/account-not%20needed-16a34a)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**[Open the app](https://eleve.cyclebyte.dev/app/)** · **[ATS scanner](https://eleve.cyclebyte.dev/scan/)** · **[Website](https://eleve.cyclebyte.dev/)** · **[Privacy](https://eleve.cyclebyte.dev/privacy/)** · **[Engineering notes](docs/ENGINEERING.md)**
+**[Open the app](https://eleve.cyclebyte.dev/app/)** · **[Free ATS scanner](https://eleve.cyclebyte.dev/scan/)** · **[Website](https://eleve.cyclebyte.dev/)** · **[Privacy](https://eleve.cyclebyte.dev/privacy/)** · **[Engineering notes](docs/ENGINEERING.md)**
 
 <br/>
 
@@ -123,16 +126,16 @@ Elevé reports two numbers and explains both.
 
 Every change says why the score moved. Repeating a keyword never adds points, and heavy repetition triggers a warning. The score never blocks export. These are estimates from fixed rules, not a prediction of how any employer will rank you. The full method is in [the engineering notes](docs/ENGINEERING.md#6-scoring-scorets).
 
-## Private and simple
+## Free. Private. No catch.
 
 |  |  |
 | --- | --- |
+| 💸 **Free forever** | Every feature, on the web and on iPhone. No trial, no premium tier. |
+| 🚫 **No ads, no in-app purchases** | Nothing to upsell. Free is a core feature, not a launch promo. |
 | 🔒 **Stays on your device** | Your library and applications live in your browser (IndexedDB) or on your iPhone. Back up or export any time. |
 | 🚫 **No data collected** | No account, analytics, cookies or trackers. A strict Content-Security-Policy stops the site from talking to any other domain. |
 | 🧠 **No AI service** | Matching and scoring are deterministic rules running locally. |
 | ✈️ **Works offline** | Install it to your home screen as a PWA. |
-
-Elevé costs nothing, with no ads or purchases. It's a static site with nothing to monetize.
 
 ## How it works
 

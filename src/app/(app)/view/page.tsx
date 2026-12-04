@@ -4,14 +4,17 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Resume } from "@/lib/types";
 import { decodeResume } from "@/lib/share";
-import { useResumes } from "@/lib/store";
+import { useCareer } from "@/lib/store";
+import { libraryFromResume } from "@/lib/engine/import";
+import { mergeLibraries } from "@/lib/engine/career";
+import { toast } from "@/components/ui";
 import { ResumePreview } from "@/components/ResumePreview";
 import { DownloadMenu } from "@/components/ExportMenus";
 
 /** Read-only page for share links: the resume is decoded from the URL fragment. */
 export default function ViewPage() {
   const router = useRouter();
-  const add = useResumes((s) => s.add);
+  const setLibrary = useCareer((s) => s.setLibrary);
   const [state, setState] = useState<{ resume: Resume | null; ready: boolean }>({ resume: null, ready: false });
 
   useEffect(() => {
@@ -45,14 +48,14 @@ export default function ViewPage() {
           <button
             className="btn"
             onClick={() => {
-              const now = Date.now();
-              const copy = { ...r, label: `${r.basics.name || "Shared"} (shared)`, createdAt: now, updatedAt: now };
-              add(copy);
-              router.push(`/edit/?id=${copy.id}`);
+              if (!window.confirm("Add this resume's roles, achievements and skills to your career library on this device?")) return;
+              setLibrary((lib) => mergeLibraries(lib, libraryFromResume(r, "import")).library);
+              toast("Added to your career library");
+              router.push("/library/");
             }}
-            title="Save a copy into your own browser to edit"
+            title="Add this resume's content to your own career library"
           >
-            Save a copy
+            Add to my library
           </button>
           <DownloadMenu resume={r} />
         </div>

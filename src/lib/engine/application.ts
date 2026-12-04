@@ -127,6 +127,15 @@ export interface Application {
   baseline: { alignment: number; readiness: number } | null;
   history: ScorePoint[];
   versions: ResumeVersion[];
+  /** Examples added for this application only (not saved to the library). */
+  extras?: Extra[];
+}
+
+export interface Extra {
+  id: string;
+  text: string;
+  requirementId: string;
+  target: { kind: "role"; id: string } | { kind: "project"; id: string } | { kind: "loose" };
 }
 
 export const stepIndex = (s: Step) => STEPS.findIndex((x) => x.id === s);
@@ -452,7 +461,7 @@ export function sectionAdvice(section: ResumeSection, draft: Draft, job: JobProf
       if (bullets.length && verbs / bullets.length >= 0.75) strengths.push("Bullets start with clear action verbs.");
       const supported = score.requirements.filter((r) => r.status === "shown").length;
       if (supported) strengths.push(`Supports ${supported} of ${score.requirements.length} job requirements.`);
-      const unused = report.achievements.filter((a) => !draft.roles.some((r) => r.bullets.some((b) => b.sourceId === a.located.achievement.id))).length;
+      const unused = report.achievements.filter((a) => a.located.owner.kind === "role" && !draft.roles.some((r) => r.bullets.some((b) => b.sourceId === a.located.achievement.id))).length;
       if (unused) suggestions.push(`${unused} relevant achievement${unused > 1 ? "s" : ""} from your library ${unused > 1 ? "aren't" : "isn't"} included yet.`);
       break;
     }

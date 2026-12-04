@@ -55,6 +55,9 @@ export interface ScoreBreakdown {
   warnings: string[];
 }
 
+/** More mentions than this in one resume reads as keyword stuffing. */
+export const STUFFING_THRESHOLD = 8;
+
 export const WEIGHTS = { coverage: 0.65, keywords: 0.35, format: 0.5, quality: 0.5 } as const;
 
 function contentText(r: Resume): string {
@@ -102,10 +105,13 @@ export function scoreResume(r: Resume, job: JobProfile): ScoreBreakdown {
       const best = per.reduce((a, b) => (b.c > a.c ? b : a));
       const status: RequirementStatus = credit >= 0.8 ? "shown" : best.st === "listed" ? "listed" : credit > 0 ? "related" : "missing";
       const shown = per.filter((p) => p.st === "shown").map((p) => p.s);
+      const notShown = per.filter((p) => p.st !== "shown").map((p) => p.s);
       const why =
         status === "shown"
           ? `${shown.join(", ")} appear${shown.length === 1 ? "s" : ""} in your experience or summary`
-          : status === "listed"
+          : shown.length
+            ? `Shows ${shown.join(", ")}; not yet ${notShown.join(", ")}`
+            : status === "listed"
             ? `${per.filter((p) => p.st === "listed").map((p) => p.s).join(", ")} only in your skills list`
             : status === "related"
               ? `Related experience only${"via" in best && best.via ? ` (${best.via})` : ""}`
@@ -151,7 +157,7 @@ export function scoreResume(r: Resume, job: JobProfile): ScoreBreakdown {
   const kwMax = keywordHits.reduce((s, k) => s + k.weight, 0);
   const kwGot = keywordHits.reduce((s, k) => s + (k.where === "content" ? k.weight : k.where === "skills" ? k.weight * 0.5 : 0), 0);
   const keywordScore = pct(kwGot, kwMax);
-  const stuffed = keywordHits.filter((k) => k.count > 5);
+  const stuffed = keywordHits.filter((k) => k.count > STUFFING_THRESHOLD);
   if (stuffed.length) warnings.push(`${stuffed.map((k) => `${k.term} (${k.count}×)`).join(", ")} ${stuffed.length === 1 ? "appears" : "appear"} many times. Repeating a keyword doesn't raise this score and can read as stuffing.`);
   const skillCount = r.skills.reduce((n, g) => n + g.items.length, 0);
   if (skillCount > 30) warnings.push(`Your skills list has ${skillCount} items. A focused list of 10–20 is easier to read.`);

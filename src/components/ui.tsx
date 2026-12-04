@@ -174,7 +174,7 @@ export function toast(message: string) {
     el.id = "rt-toast";
     el.setAttribute("role", "status");
     el.className =
-      "fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-lg bg-fg px-4 py-2 text-sm text-bg shadow-lg transition-opacity print:hidden";
+      "pointer-events-none fixed bottom-5 left-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg bg-fg px-4 py-2 text-center text-sm text-bg shadow-lg transition-opacity print:hidden";
     document.body.appendChild(el);
   }
   el.textContent = message;

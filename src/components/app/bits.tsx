@@ -198,7 +198,7 @@ export function Chip({ children, tone = "neutral", onRemove, removeLabel }: { ch
     <span className={`chip ${cls}`}>
       {children}
       {onRemove && (
-        <button type="button" onClick={onRemove} className="-mr-1 ml-0.5 rounded-full px-1 opacity-70 hover:opacity-100" aria-label={removeLabel ?? "Remove"}>
+        <button type="button" onClick={onRemove} className="-my-1 -mr-2 ml-0 grid h-6 w-6 shrink-0 place-items-center rounded-full opacity-70 hover:bg-fg/10 hover:opacity-100" aria-label={removeLabel ?? "Remove"}>
           ×
         </button>
       )}

@@ -277,3 +277,18 @@ test("status changes are dated and follow-up hints appear only after a wait", ()
   assert.equal(followUpHint(a, t0 + 40 * day), null);
   assert.equal(a.statusLog?.length, 2);
 });
+
+test("bracketed date ranges on a role line import cleanly", () => {
+  const { library } = parseResumeText("Experience\nProduct Designer — Lumen Pay (2022 – Present)\n- Redesigned onboarding, raising activation 18%");
+  const r = library.roles[0];
+  assert.equal(r.title, "Product Designer");
+  assert.equal(r.company, "Lumen Pay");
+  assert.equal(r.start, "2022");
+  assert.equal(r.end, "Present");
+});
+
+test("story questions are never repeated word for word", () => {
+  const { app, lib, report } = start(PLATFORM_POSTING);
+  const prompts = storyQuestions(app, lib, report).map((q) => q.prompt);
+  assert.equal(new Set(prompts).size, prompts.length);
+});

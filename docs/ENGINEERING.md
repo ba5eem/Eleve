@@ -52,7 +52,7 @@ src/lib/engine/        Pure TypeScript, no React, no browser APIs (runs in Node 
   migrate.ts           Legacy (v1) data → library + applications
   samples.ts           Fictional sample profile (Alex Rivera) and sample postings
 src/lib/state/         Store factories shared by web and iOS (storage is injected)
-src/lib/skills-dictionary.ts  146 skills with aliases and kinds, grouped into 23 families
+src/lib/skills-dictionary.ts  153 skills with aliases and kinds, grouped into 24 families
 src/lib/ats.ts         Format and content checks reused by readiness scoring and the scanner
 src/components/app/    Web UI for the flow, library and applications
 mobile/src/            iPhone app (Expo Router) using the same engine via @shared/*
@@ -74,7 +74,8 @@ Weights by kind: required 3, responsibility 1.5, preferred 1 (`KIND_WEIGHT`).
 
 - **Aliases.** `k8s` → Kubernetes, `postgres` → PostgreSQL, "automating deployments" → CI/CD. Matching respects symbol boundaries (`c++`, `node.js`) and skips aliases that are too ambiguous on their own. Longer aliases are matched first and masked so "GitHub Actions" doesn't also count as "Actions".
 - **Families.** Skills belong to families (CI/CD tools, cloud providers, infrastructure as code, frontend frameworks…). A skill from the same family is *related* evidence, never a match. It shows up as "transferable".
-- **Similarity.** Light stemming (`automated` and `automation` share a stem), a stopword list that includes number words, and a token-overlap measure. Two achievements above `DUPLICATE_THRESHOLD` (0.72) are treated as possible duplicates.
+- **Audience is not a skill.** "Partner with product managers" or "present to leadership" name who you work with, not what you do, so `withoutAudience()` drops those team skills from collaboration lines. "About us" and "Who we are" sections are skipped entirely.
+- **Similarity.** Light stemming (`automated` and `automation` share a stem, and irregular verbs like `led`/`lead` and `built`/`build` are mapped), a stopword list that includes number words, and a token-overlap measure. Two achievements above `DUPLICATE_THRESHOLD` (0.72) are treated as possible duplicates.
 
 ## 5. Evidence matching (`match.ts`)
 
@@ -94,6 +95,8 @@ Coverage per requirement:
 - **Skill requirements:** *strong* when at least half of the named skills have exact evidence (or the person confirmed an example), *partial* when there is any weaker evidence, otherwise a *gap*.
 - **Education and certifications:** subject words are checked against the person's credentials, so a CS degree doesn't satisfy a nursing degree.
 - **Experience requirements without named skills:** strong only on confirmed, exact or highly similar evidence.
+- **Roles by title:** for requirements that ask for years "as a data analyst" or a "background in design", role titles that share the requirement's meaningful words count as evidence, and their years add up toward the number asked for.
+- **Quantitative fields:** "a degree in a quantitative field" is met by subjects such as economics, statistics, maths, physics or engineering.
 - **Years:** total experience merges overlapping role dates. If the person is short of the years asked for, strong coverage drops to partial. Years are only shown as evidence when there is other evidence.
 
 Rejected evidence is excluded everywhere. The report also groups matching skills, related skills, missing skills, helpful experiences and projects, gaps, and items to clarify, which feed the Matches step.
@@ -169,8 +172,8 @@ Old `/edit/?id=` links redirect to `/apply/?id=`. Backups use a v2 format (`{ li
 | Layer | Command | What it covers |
 | --- | --- | --- |
 | Type check | `npm run lint`, `cd mobile && npm run typecheck` | Web, shared engine and iPhone app |
-| Unit | `npm test` | 40 tests: parsing, aliases, families, matching strengths, coverage, scoring, stuffing, explanations, draft building, story questions, improvements never lowering scores, import, migration |
-| Browser journeys | `npm run build && npm run e2e` | 11 Playwright journeys against the static export (below) |
+| Unit | `npm test` | 48 tests: parsing, aliases, families, matching strengths, coverage, scoring, stuffing, explanations, draft building, story questions, improvements never lowering scores, import, migration |
+| Browser journeys | `npm run build && npm run e2e` | 12 Playwright journeys against the static export (below) |
 | iOS bundle | `cd mobile && npx expo export --platform ios` | The app bundles with the shared engine |
 
 The browser journeys, run in CI on every push:
@@ -186,6 +189,7 @@ The browser journeys, run in CI on every push:
 9. Migrating legacy data, including the old edit link
 10. Phone layout with no horizontal overflow
 11. Accessibility basics: every control has a name and each page has exactly one h1
+12. Review points to the biggest remaining gains, and contact details say they stay on the device
 
 ## 11. Known limitations
 

@@ -101,6 +101,15 @@ body {
   .link {
     @apply font-medium text-accent underline-offset-2 hover:underline;
   }
+  /* Text buttons stay small visually but get a finger-sized tap area. */
+  button.link {
+    position: relative;
+  }
+  button.link::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
   .eyebrow {
     @apply text-xs font-semibold tracking-wider text-muted uppercase;
   }

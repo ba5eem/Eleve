@@ -96,6 +96,8 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
+      hitSlop={small ? 8 : 4}
       disabled={disabled || loading}
       onPress={(e) => {
         tap();
@@ -170,6 +172,10 @@ export function Chip({ label, tone = "neutral", onPress, onLongPress, right }: {
     <Pressable
       onPress={onPress && (() => (tap(), onPress()))}
       onLongPress={onLongPress}
+      disabled={!onPress && !onLongPress}
+      accessibilityRole={onPress || onLongPress ? "button" : "text"}
+      accessibilityLabel={right ? `${label}, ${right}` : label}
+      hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
       style={({ pressed }) => ({
         backgroundColor: bg,
         borderColor: tone === "neutral" ? t.border : "transparent",

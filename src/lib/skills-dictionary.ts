@@ -133,10 +133,10 @@ export const SKILLS: SkillDef[] = [
   t("Agile", "scrum", "kanban"),
   t("Automation", "automate", "automated"),
   // Soft skills
-  s("Communication", "communication skills", "communicator"),
+  s("Communication", "communication skills", "communicator", "written and verbal", "verbal communication", "written communication"),
   s("Leadership", "lead", "leading"),
   s("Mentoring", "mentor", "mentorship", "coaching"),
-  s("Collaboration", "cross-functional", "teamwork"),
+  s("Collaboration", "cross-functional", "teamwork", "collaborate", "collaborated", "collaborating", "partnered with", "partnering with", "worked closely with"),
   s("Stakeholder Management", "stakeholders", "stakeholder"),
   s("Problem Solving", "problem-solving"),
   s("Ownership", "self-starter", "autonomous", "autonomy"),
@@ -145,10 +145,10 @@ export const SKILLS: SkillDef[] = [
   // Domains
   d("SaaS"),
   d("B2B"),
-  d("E-commerce", "ecommerce"),
+  d("E-commerce", "ecommerce", "online retail"),
   d("Fintech"),
   d("Payments", "stripe"),
-  d("Healthcare", "hipaa"),
+  d("Healthcare", "hipaa", "clinical", "clinician", "clinicians", "patient", "patients", "hospital", "hospitals", "medical", "healthtech", "health tech", "health startups"),
   d("Blockchain", "web3", "crypto"),
   d("Startup", "startups", "early-stage"),
   d("Remote", "remote-first", "distributed team"),
@@ -160,7 +160,14 @@ export const SKILLS: SkillDef[] = [
   t("Salesforce", "crm"),
   t("Jira", "confluence"),
   t("Figma"),
-  t("UX Design", "ux", "user experience", "ui/ux", "ux/ui", "user research"),
+  t("Prototyping", "prototype", "prototypes", "wireframes", "wireframing"),
+  t("Design Systems", "design system", "component library"),
+  t("Amplitude"),
+  t("Mixpanel"),
+  t("Google Analytics", "ga4"),
+  t("A/B Testing", "a/b testing", "a/b tests", "a/b test", "a/b experiments", "split testing", "experimentation"),
+  t("UX Design", "ux", "user experience", "ui/ux", "ux/ui"),
+  t("User Research", "user research", "usability testing", "usability tests", "usability test", "user interviews", "user testing"),
   t("SEO", "search engine optimization"),
   s("Project Management", "project manager", "pmp", "program management"),
   s("Product Management", "product manager", "roadmap", "roadmaps"),
@@ -170,7 +177,7 @@ export const SKILLS: SkillDef[] = [
   s("Budgeting", "budget", "budgets", "forecasting"),
   s("Training", "onboarding", "workshops"),
   s("Negotiation"),
-  s("Presentation", "presentations", "public speaking"),
+  s("Presentation", "presentations", "public speaking", "presented", "presenting", "present findings", "present insights", "present results"),
   s("Recruiting", "interviewing", "talent acquisition"),
 ];
 
@@ -202,7 +209,8 @@ export const FAMILIES: Record<string, string[]> = {
   "working with others": ["Collaboration", "Communication", "Stakeholder Management", "Presentation"],
   "architecture": ["System Design", "Distributed Systems", "Microservices", "Scalability", "Reliability", "Performance"],
   "security": ["Security", "IAM", "OAuth", "DevSecOps"],
-  "design": ["Figma", "UX Design", "Accessibility"],
+  "design": ["Figma", "UX Design", "User Research", "Prototyping", "Design Systems", "Accessibility"],
+  "product analytics": ["Amplitude", "Mixpanel", "Google Analytics", "A/B Testing", "Data Analysis"],
 };
 
 /** Aliases that are too ambiguous to count on their own in a posting. */

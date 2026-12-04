@@ -98,6 +98,18 @@ export function guessCompany(posting: string): string {
   return "";
 }
 
+/**
+ * Team and audience names aren't skills: "work with design, engineering and
+ * marketing", "collaborate with product managers", "present insights to
+ * leadership". Drop those skills when the line only names them as people.
+ */
+const TEAM_SKILLS = new Set(["Marketing", "Product Management", "Leadership", "Sales", "Project Management", "UX Design", "Customer Service"]);
+export function withoutAudience(line: string, skills: string[]): string[] {
+  const collab = /\b(work(?:ing)?|partner(?:ing)?|collaborat\w*|liais\w*|coordinat\w*)\s+(?:closely\s+|cross-functionally\s+)?(?:with|across|alongside)\b/i.test(line);
+  const toLeaders = /\b(?:to|with|for)\s+(?:the\s+|our\s+)?(?:senior\s+|executive\s+)?leadership\b/i.test(line);
+  return skills.filter((s) => !(collab && TEAM_SKILLS.has(s)) && !(toLeaders && s === "Leadership"));
+}
+
 function looksLikeSectionName(line: string): boolean {
   return /^(about|overview|responsibilities|requirements|qualifications|benefits|what|who|the role|job description|summary|description|location|remote|hybrid|full[- ]time|part[- ]time|contract)\b/i.test(line);
 }
@@ -128,26 +140,31 @@ export function parseJob(posting: string, ignored: string[] = []): JobProfile {
   const requirements: Requirement[] = [];
   const seen = new Set<string>();
   let sawSection = false;
+  let inAbout = false;
 
   tagged.forEach(({ text, mode }, i) => {
     const raw = text;
     if (!raw || looksLikeHeading(raw)) {
-      if (looksLikeHeading(raw)) sawSection = true;
+      if (looksLikeHeading(raw)) {
+        sawSection = true;
+        // "About the role", "About us", "Who we are": context, not requirements.
+        inAbout = /^(about\b|who we are|overview|our (company|team|mission|story)|company\b|the company)/i.test(cleanLine(raw));
+      }
       return;
     }
-    if (mode === "ignore") return;
+    if (mode === "ignore" || inAbout) return;
     const isBullet = BULLET.test(raw);
     const line = cleanLine(raw);
     if (line.length < 8 || line.length > 400) return;
     // Outside any section, only take bullets or lines that name skills or years.
-    const skills = skillsIn(line).filter((s) => !ignoredSet.has(s.toLowerCase()));
+    const skills = withoutAudience(line, skillsIn(line)).filter((s) => !ignoredSet.has(s.toLowerCase()));
     const years = yearsIn(line);
     if (!isBullet && mode === "mentioned" && !skills.length && !years) return;
     if (!isBullet && !sawSection && !years) return; // title and intro paragraph
     // Long paragraphs are split into sentences so each can be matched.
     const parts = line.length > 220 ? line.split(/(?<=[.;])\s+/).filter((p) => p.length >= 8) : [line];
     for (const part of parts) {
-      const partSkills = parts.length > 1 ? skillsIn(part).filter((s) => !ignoredSet.has(s.toLowerCase())) : skills;
+      const partSkills = parts.length > 1 ? withoutAudience(part, skillsIn(part)).filter((s) => !ignoredSet.has(s.toLowerCase())) : skills;
       if (parts.length > 1 && !partSkills.length && !yearsIn(part) && mode === "mentioned") continue;
       if (!tokenSet(part).size) continue;
       const id = `r${hash(part.toLowerCase())}`;

@@ -1,0 +1,98 @@
+import {
+  allAchievements,
+  findSimilarAchievements,
+  newAchievement,
+  newVariant,
+  sortRoles,
+  uniqueSkills,
+  type Achievement,
+  type CareerLibrary,
+  type Origin,
+} from "./career.ts";
+import { canonicalSkill, skillsIn } from "./skills.ts";
+import { normalizeText, similarity } from "./text.ts";
+
+/**
+ * Pure update functions for the career library. Each returns a new library
+ * and never mutates its input, so stores can use them directly and tests can
+ * check them in isolation.
+ */
+
+export type Target = { kind: "role"; id: string } | { kind: "project"; id: string } | { kind: "loose" };
+
+const touch = (lib: CareerLibrary): CareerLibrary => ({ ...lib, updatedAt: Date.now() });
+
+function mapAchievements(lib: CareerLibrary, fn: (list: Achievement[]) => Achievement[]): CareerLibrary {
+  return touch({
+    ...lib,
+    roles: lib.roles.map((r) => ({ ...r, achievements: fn(r.achievements) })),
+    projects: lib.projects.map((p) => ({ ...p, achievements: fn(p.achievements) })),
+    loose: fn(lib.loose),
+  });
+}
+
+export function addAchievement(lib: CareerLibrary, target: Target, text: string, origin: Origin = "manual", skills: string[] = []): { library: CareerLibrary; achievement: Achievement } {
+  const achievement = newAchievement(text, origin, skills.map(canonicalSkill));
+  const next = structuredClone(lib);
+  if (target.kind === "role") {
+    const r = next.roles.find((x) => x.id === target.id);
+    if (r) r.achievements.unshift(achievement);
+    else next.loose.unshift(achievement);
+  } else if (target.kind === "project") {
+    const p = next.projects.find((x) => x.id === target.id);
+    if (p) p.achievements.unshift(achievement);
+    else next.loose.unshift(achievement);
+  } else next.loose.unshift(achievement);
+  return { library: touch(next), achievement };
+}
+
+export function updateAchievement(lib: CareerLibrary, id: string, text: string): CareerLibrary {
+  return mapAchievements(lib, (list) => list.map((a) => (a.id === id ? { ...a, text, skills: [...new Set([...skillsIn(text), ...a.skills.filter((s) => !skillsIn(a.text).includes(s))])], updatedAt: Date.now() } : a)));
+}
+
+export function removeAchievement(lib: CareerLibrary, id: string): CareerLibrary {
+  return mapAchievements(lib, (list) => list.filter((a) => a.id !== id));
+}
+
+export function markUsed(lib: CareerLibrary, ids: string[], appId: string): CareerLibrary {
+  const set = new Set(ids);
+  return mapAchievements(lib, (list) => list.map((a) => (set.has(a.id) && !a.usedIn.includes(appId) ? { ...a, usedIn: [...a.usedIn, appId] } : a)));
+}
+
+/** Save a tailored wording next to the canonical achievement (the original stays as it is). */
+export function addWording(lib: CareerLibrary, id: string, text: string, appId: string): CareerLibrary {
+  return mapAchievements(lib, (list) =>
+    list.map((a) => (a.id === id && normalizeText(a.text) !== normalizeText(text) && !a.variants.some((v) => normalizeText(v.text) === normalizeText(text)) ? { ...a, variants: [...a.variants, { text, appId, at: Date.now() }] } : a)),
+  );
+}
+
+export function addSkills(lib: CareerLibrary, skills: string[]): CareerLibrary {
+  return touch({ ...lib, skills: uniqueSkills([...lib.skills, ...skills.map(canonicalSkill)]) });
+}
+
+export function removeSkill(lib: CareerLibrary, skill: string): CareerLibrary {
+  return touch({ ...lib, skills: lib.skills.filter((s) => s.toLowerCase() !== skill.toLowerCase()) });
+}
+
+export function addSummary(lib: CareerLibrary, text: string, label: string): CareerLibrary {
+  if (!text.trim() || lib.summaries.some((s) => similarity(s.text, text) >= 0.9)) return lib;
+  return touch({ ...lib, summaries: [newVariant(text, label), ...lib.summaries] });
+}
+
+export function addHeadline(lib: CareerLibrary, text: string, label: string): CareerLibrary {
+  if (!text.trim() || lib.headlines.some((s) => normalizeText(s.text) === normalizeText(text))) return lib;
+  return touch({ ...lib, headlines: [...lib.headlines, newVariant(text, label)] });
+}
+
+export function sortLibrary(lib: CareerLibrary): CareerLibrary {
+  return { ...lib, roles: sortRoles(lib.roles) };
+}
+
+/** Returns the most similar existing achievement, for "this looks like one you already have". */
+export function similarTo(lib: CareerLibrary, text: string) {
+  return findSimilarAchievements(lib, text)[0] ?? null;
+}
+
+export function achievementCount(lib: CareerLibrary): number {
+  return allAchievements(lib).length;
+}

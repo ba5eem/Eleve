@@ -72,7 +72,7 @@ export function containsAny(textLower: string, aliases: string[]): boolean {
 // ---------------------------------------------------------------------------
 
 const PREFERRED_HEADING = /(nice[\s-]to[\s-]have|preferred|bonus|good to have|desirable|a plus|extra credit)/i;
-const REQUIRED_HEADING = /(requirements|qualifications|must[\s-]have|what you(?:'ll)? (?:need|bring)|you (?:have|bring)|about you|who you are|required|skills)/i;
+const REQUIRED_HEADING = /(requirements|looking for|qualifications|must[\s-]have|what you(?:'ll)? (?:need|bring)|you (?:have|bring)|about you|who you are|required|skills)/i;
 const RESPONSIBILITY_HEADING = /(responsibilit|what you(?:'ll)? (?:do|work on)|the role|day[\s-]to[\s-]day|your impact|in this role)/i;
 const OTHER_HEADING = /(benefits|perks|compensation|salary|about us|who we are|our company|equal opportunity|why join)/i;
 

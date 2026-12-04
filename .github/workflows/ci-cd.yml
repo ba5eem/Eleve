@@ -81,7 +81,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      # The shared engine in ../src/lib resolves types (React, zustand) from the repo root.
+      - run: npm ci --ignore-scripts
+        working-directory: .
       - run: npm ci
       - run: npm run typecheck
       - run: npx expo export --platform ios --output-dir /tmp/expo-ios

@@ -16,6 +16,12 @@
       ],
       "lz-string": [
         "./node_modules/lz-string"
+      ],
+      "zustand": [
+        "./node_modules/zustand"
+      ],
+      "zustand/*": [
+        "./node_modules/zustand/*"
       ]
     }
   },

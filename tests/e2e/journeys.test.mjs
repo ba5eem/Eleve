@@ -312,14 +312,33 @@ test("data from the first version of Elevé migrates and old links still work", 
   await page.getByRole("heading", { name: "Review and export" }).waitFor();
 });
 
-test("phone layout: no horizontal scrolling on the main screens", async () => {
-  const page = await newPage({ width: 390, height: 844 });
-  await loadSample(page);
-  await startApplication(page, PLATFORM);
+test("phone layout: no horizontal scrolling or clipped content on the main screens", async () => {
+  const page = await newPage({ width: 375, height: 812 });
   const check = async (label) => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `${label} overflows by ${overflow}px`);
+    // A parent with overflow-hidden can hide the scrollbar while still cutting
+    // text off at the edge, so also look for in-flow elements past the screen.
+    const clipped = await page.evaluate(() => {
+      const w = document.documentElement.clientWidth;
+      return [...document.querySelectorAll("body *")]
+        .filter((e) => {
+          const s = getComputedStyle(e);
+          if (s.position === "absolute" || s.position === "fixed" || e.closest(".overflow-x-auto")) return false;
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.right > w + 1;
+        })
+        .map((e) => `${e.tagName} "${(e.textContent || "").trim().slice(0, 30)}"`)
+        .slice(0, 3);
+    });
+    assert.deepEqual(clipped, [], `${label} has content past the right edge`);
   };
+  for (const path of ["/", "/scan/", "/privacy/"]) {
+    await page.goto(`${BASE}${path}`);
+    await check(path);
+  }
+  await loadSample(page);
+  await startApplication(page, PLATFORM);
   await check("job");
   await toMatches(page);
   await check("matches");

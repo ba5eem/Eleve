@@ -56,7 +56,7 @@ export default function Landing() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[1.25fr_1fr] lg:pt-44 lg:pb-32">
           <div className="rt-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 100% free · No ads · No in-app purchases · No data collected
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Free · No ads · Private
             </p>
             <h1 className="mt-6 text-[2.6rem] leading-[1.05] font-bold tracking-tight sm:text-6xl lg:text-[3.7rem]">
               Tailor every resume.
@@ -81,37 +81,8 @@ export default function Landing() {
             <HeroDemo />
           </div>
         </div>
-        <div className="relative border-t border-white/10">
-          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-6 py-8 text-center sm:grid-cols-4">
-            {[
-              ["$0", "free forever, every feature"],
-              ["0", "ads or trackers"],
-              ["0", "in-app purchases or upsells"],
-              ["0", "personal data collected"],
-            ].map(([big, small]) => (
-              <div key={small}>
-                <p className="text-3xl font-bold tracking-tight">{big}</p>
-                <p className="mt-1 text-sm text-white/55">{small}</p>
-              </div>
-            ))}
-          </div>
-        </div>
       </section>
 
-      {/* Free promise */}
-      <section className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-6 py-8 text-center sm:flex-row sm:justify-between sm:text-left">
-          <div>
-            <p className="text-lg font-bold tracking-tight">Free. Private. No ads. No in-app purchases. Ever.</p>
-            <p className="text-sm text-muted">It&apos;s a core feature, not a launch promo. Every tool and the iPhone app are free, and we collect no data at all.</p>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            {["$0 forever", "No ads", "No in-app purchases", "No data collected", "No sign-up"].map((b) => (
-              <span key={b} className="chip border-good/40 bg-good-soft font-medium text-good">✓ {b}</span>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* Why */}
       <section className="mx-auto max-w-4xl px-6 py-24 text-center">
@@ -360,7 +331,7 @@ export default function Landing() {
         <Reveal>
           <div className="mx-auto max-w-4xl rounded-3xl border border-line bg-surface p-10 text-center sm:p-14">
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Your next interview starts with a better match.</h2>
-            <p className="mt-4 text-lg text-muted">Free forever. No ads, no in-app purchases, no sign-up.</p>
+            <p className="mt-4 text-lg text-muted">Free, private and ready in seconds. No sign-up required.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link href="/app/" className="btn btn-primary px-6 py-3 text-base">
                 Get started →

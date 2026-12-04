@@ -105,7 +105,7 @@ export function Meter({
           <p className="eyebrow">Job alignment</p>
           <p className={`mt-1 text-4xl font-semibold tabular-nums ${alignment != null ? tone(alignment) : "text-muted"} ${pop ? "rt-pop" : ""}`}>{alignment ?? "–"}</p>
         </div>
-        {start != null && (
+        {start != null && start !== alignment && (
           <div className="text-right text-sm text-muted">
             <p>Started at {start}</p>
             {delta != null && delta !== 0 && <p className={delta > 0 ? "font-medium text-good" : "font-medium text-bad"}>{delta > 0 ? `+${delta}` : delta}</p>}

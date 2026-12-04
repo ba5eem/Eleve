@@ -65,7 +65,7 @@ function FlowInner({ flow }: { flow: FlowT }) {
 
   return (
     <div ref={top} className="scroll-mt-20">
-      <div className="mb-6 space-y-4">
+      <div className={`mb-6 space-y-4 ${showMeter ? "" : "mx-auto max-w-3xl"}`}>
         <div className="flex items-center gap-3">
           <Link href="/app/" className="btn btn-ghost px-2" aria-label="Back to home">
             ←

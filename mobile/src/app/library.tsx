@@ -23,7 +23,8 @@ export default function LibraryScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 80 }}>
         <T muted>
-          Your work history, kept in one place and reused for every application. {size.roles} roles · {size.achievements} achievements · {size.skills} skills
+          Your work history, kept in one place and reused for every application.
+          {size.roles + size.achievements + size.skills > 0 ? ` ${size.roles} role${size.roles === 1 ? "" : "s"} · ${size.achievements} achievement${size.achievements === 1 ? "" : "s"} · ${size.skills} skill${size.skills === 1 ? "" : "s"}` : ""}
         </T>
         <Button kind="primary" title="Paste a resume to import" onPress={() => router.push("/import")} />
 

@@ -30,7 +30,7 @@ export const STEPS: { id: Step; label: string; title: string }[] = [
   { id: "job", label: "Job", title: "The opportunity" },
   { id: "matches", label: "Matches", title: "Your matches" },
   { id: "story", label: "Story", title: "Build your story" },
-  { id: "resume", label: "Resume", title: "Refine your resume" },
+  { id: "resume", label: "Refine", title: "Refine your resume" },
   { id: "review", label: "Review", title: "Review and export" },
 ];
 

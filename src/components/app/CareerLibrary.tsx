@@ -55,7 +55,9 @@ export function CareerLibraryPage() {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Career library</h1>
           <p className="mt-2 text-muted">
-            Your work history, kept in one place and reused for every application. {size.roles} roles · {size.achievements} achievements · {size.skills} skills
+            Your work history, kept in one place and reused for every application.
+            {size.roles + size.achievements + size.skills > 0 &&
+              ` ${plural(size.roles, "role")} · ${plural(size.achievements, "achievement")} · ${plural(size.skills, "skill")}`}
           </p>
         </div>
         <div className="flex gap-2">
@@ -166,7 +168,7 @@ export function CareerLibraryPage() {
         </Section>
       )}
 
-      <Section title="Skills">
+      <Section title="Skills" hint="Tools, technologies and strengths. Elevé puts the ones each job asks for first.">
         <div className="flex flex-wrap gap-1.5">
           {lib.skills.map((s) => (
             <Chip key={s} onRemove={() => setLibrary((l) => removeSkill(l, s))} removeLabel={`Remove ${s}`}>
@@ -255,15 +257,17 @@ export function CareerLibraryPage() {
   );
 }
 
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
 function Section({ title, hint, action, children }: { title: string; hint?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
+      <div className="mb-3 flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold">{title}</h2>
           {hint && <p className="text-sm text-muted">{hint}</p>}
         </div>
-        {action}
+        {action && <div className="shrink-0">{action}</div>}
       </div>
       {children}
     </section>

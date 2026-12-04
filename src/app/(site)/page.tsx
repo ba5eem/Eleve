@@ -30,7 +30,7 @@ const FAQ = [
   },
   {
     q: "Where is my data stored?",
-    a: "On your device and nowhere else: in your browser's own database (IndexedDB) on the web, and in the app's private storage on iPhone. There's no account and no server. Use Back up in the career library to save a file you can restore on another device. Share links carry the resume inside the link itself, after the #, which browsers never send to a server.",
+    a: "On your device and nowhere else: in your browser's own database (IndexedDB) on the web, and in the app's private storage on iPhone. There's no account and no server. Use Download backup in the career library to save a file you can restore on another device. Share links carry the resume inside the link itself, after the #, which browsers never send to a server.",
   },
   {
     q: "Will it make up experience to match the job?",

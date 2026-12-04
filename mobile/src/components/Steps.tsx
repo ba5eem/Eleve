@@ -26,7 +26,7 @@ import type { RequirementMatch } from "@shared/engine/match.ts";
 import { uid } from "@shared/resume.ts";
 import { useCareer } from "@/state/stores";
 import { actionMenu, notify } from "./menu";
-import { copyPlainText, shareDocx, shareMarkdown, sharePdf } from "@/lib/export";
+import { copyPlainText, shareDocx, shareLink, shareMarkdown, sharePdf, shareResumeLink } from "@/lib/export";
 import { Button, Card, Chip, Field, H, IconButton, Row, Segmented, T, useTheme } from "./ui";
 
 type P = { flow: FlowApi };
@@ -437,6 +437,7 @@ export function ReviewStep({ flow }: P) {
           <Button title="Markdown" style={{ flex: 1 }} disabled={busy} onPress={() => run("Markdown export", () => shareMarkdown(resume))} />
         </Row>
         <Button kind="ghost" title="Copy as plain text" onPress={() => copyPlainText(resume).then(() => notify("Copied", "Ready to paste into an application form."))} />
+        {shareLink(resume) && <Button kind="ghost" title="Share read-only link" onPress={() => shareResumeLink(resume)} />}
         <Button small kind="ghost" title={`Status: ${STATUSES.find((s) => s.id === app.status)?.label} ▾`} onPress={() => actionMenu("Application status", STATUSES.map((s) => ({ label: s.label, run: () => setApp((a) => ({ ...a, status: s.id })) })))} />
       </Card>
       <Card style={{ gap: 10 }}>

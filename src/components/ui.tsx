@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { KEYWORD_MIME } from "@/lib/dnd";
-import { padInsertedWord } from "@/lib/text-utils";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -29,7 +27,7 @@ export function Field({
   );
 }
 
-/** Textarea that grows with its content. Keywords can be dropped into it. */
+/** Textarea that grows with its content. */
 export function AutoTextarea({
   value,
   onChange,
@@ -42,7 +40,6 @@ export function AutoTextarea({
   minRows?: number;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  const droppedKeyword = useRef<string | null>(null);
   useIsoLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -54,14 +51,7 @@ export function AutoTextarea({
       ref={ref}
       rows={minRows}
       value={value}
-      onDrop={(e) => {
-        droppedKeyword.current = e.dataTransfer.getData(KEYWORD_MIME) || null;
-      }}
-      onChange={(e) => {
-        const term = droppedKeyword.current;
-        droppedKeyword.current = null;
-        onChange(term ? padInsertedWord(value, e.target.value, term) : e.target.value);
-      }}
+      onChange={(e) => onChange(e.target.value)}
       className={`input resize-none leading-relaxed ${className}`}
       {...rest}
     />
@@ -151,7 +141,7 @@ export function MenuItem({ onClick, children, hint }: { onClick: () => void; chi
   );
 }
 
-export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+export function Modal({ open, onClose, title, children, wide = false }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -161,10 +151,10 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onMouseDown={onClose}>
-      <div className="card max-h-[90vh] w-full max-w-lg overflow-auto p-5 shadow-xl" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div className={`card max-h-[90vh] w-full ${wide ? "max-w-2xl" : "max-w-lg"} overflow-auto p-5 shadow-xl`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold">{title}</h2>
-          <button className="btn-icon" onClick={onClose} aria-label="Close">
+          <button className="btn-icon" onClick={onClose} aria-label="Close" autoFocus>
             ✕
           </button>
         </div>

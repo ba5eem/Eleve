@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extractKeywords, matchResume, countAlias } from "../src/lib/keywords.ts";
 import { analyzeResume } from "../src/lib/ats.ts";
-import { tailorResume, TARGET_GROUP } from "../src/lib/tailor.ts";
 import { sampleResume, SAMPLE_POSTING } from "../src/lib/sample.ts";
 import { normalizeResume } from "../src/lib/resume.ts";
 
@@ -37,50 +36,20 @@ test("matches resume and computes score", () => {
   assert.ok(m.score > 0 && m.score < 100);
 });
 
-test("ATS report scores 0-100 and tailoring improves keyword score", () => {
+test("ATS report scores 0-100 and flags weak phrases", () => {
   const r = sampleResume();
   r.job.posting = SAMPLE_POSTING;
   r.job.title = "Senior Full-Stack Engineer";
-  const before = analyzeResume(r);
-  assert.ok(before.score >= 0 && before.score <= 100);
-  assert.ok(before.checks.find((c) => c.id === "weak-phrases")?.status !== "pass");
-  const t = tailorResume(r, {
-    addKeywords: ["TypeScript", "Next.js"],
-    reorderSkills: true,
-    reorderBullets: true,
-    useJobTitleAsHeadline: true,
-    asNewVersion: true,
-  });
-  assert.notEqual(t.id, r.id);
-  assert.equal(t.parentId, r.id);
-  assert.equal(t.skills.find((g) => g.name === TARGET_GROUP)?.items.length, 2);
-  assert.ok(analyzeResume(t).match!.score > before.match!.score);
+  const report = analyzeResume(r);
+  assert.ok(report.score >= 0 && report.score <= 100);
+  assert.ok(report.checks.find((c) => c.id === "weak-phrases")?.status !== "pass");
+  assert.ok(report.match!.score > 0);
 });
 
 test("normalizeResume fills missing fields", () => {
   const r = normalizeResume({ label: "x", experience: [{ company: "A" } as never] });
   assert.equal(r.experience[0].bullets.length, 0);
   assert.deepEqual(r.job.ignored, []);
-});
-
-test("normalizes spacing around a dropped keyword", async () => {
-  const { padInsertedWord } = await import("../src/lib/text-utils.ts");
-  assert.equal(padInsertedWord("owning end to end", "owning endTypeScript to end", "TypeScript"), "owning end TypeScript to end");
-  assert.equal(padInsertedWord("Built APIs.", "Built APIsGraphQL.", "GraphQL"), "Built APIs GraphQL.");
-  assert.equal(padInsertedWord("", "Go", "Go"), "Go");
-});
-
-test("content library harvests without duplicates and ranks by posting", async () => {
-  const { harvestResume, rankSnippets, newSnippet } = await import("../src/lib/snippets.ts");
-  const r = sampleResume();
-  const first = harvestResume(r, []);
-  assert.ok(first.some((s) => s.kind === "summary"));
-  assert.ok(first.filter((s) => s.kind === "bullet").length >= 8);
-  assert.equal(harvestResume(r, first).length, 0);
-  const lib = [newSnippet("summary", "Python data engineer."), newSnippet("summary", "React and TypeScript engineer with Kubernetes experience.")];
-  const ranked = rankSnippets(lib, extractKeywords(SAMPLE_POSTING));
-  assert.match(ranked[0].snippet.text, /React/);
-  assert.ok(ranked[0].hits.includes("TypeScript"));
 });
 
 test("text-based ATS scan of an uploaded resume", async () => {

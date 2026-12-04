@@ -90,7 +90,7 @@ export const SKILLS: SkillDef[] = [
   t("Helm"),
   t("Terraform", "infrastructure as code", "iac"),
   t("Ansible"),
-  t("CI/CD", "ci", "cd", "continuous integration", "continuous delivery", "continuous deployment", "ci/cd pipelines"),
+  t("CI/CD", "ci", "cd", "continuous integration", "continuous delivery", "continuous deployment", "ci/cd pipelines", "deployment pipeline", "deployment pipelines", "release pipeline", "release pipelines", "automated deployments", "automating deployments", "automate deployments", "deployment automation"),
   t("GitHub Actions"),
   t("GitLab CI", "gitlab"),
   t("Jenkins"),
@@ -152,7 +152,58 @@ export const SKILLS: SkillDef[] = [
   d("Blockchain", "web3", "crypto"),
   d("Startup", "startups", "early-stage"),
   d("Remote", "remote-first", "distributed team"),
+  // General professional skills (so non-engineering postings work too)
+  t("Excel", "microsoft excel", "spreadsheets", "spreadsheet"),
+  t("Power BI", "powerbi"),
+  t("Tableau"),
+  t("Data Analysis", "data analytics", "analytics", "data analyst"),
+  t("Salesforce", "crm"),
+  t("Jira", "confluence"),
+  t("Figma"),
+  t("UX Design", "ux", "user experience", "ui/ux", "ux/ui", "user research"),
+  t("SEO", "search engine optimization"),
+  s("Project Management", "project manager", "pmp", "program management"),
+  s("Product Management", "product manager", "roadmap", "roadmaps"),
+  s("Customer Service", "customer support", "client service"),
+  s("Sales", "business development", "account management"),
+  s("Marketing", "digital marketing", "content marketing"),
+  s("Budgeting", "budget", "budgets", "forecasting"),
+  s("Training", "onboarding", "workshops"),
+  s("Negotiation"),
+  s("Presentation", "presentations", "public speaking"),
+  s("Recruiting", "interviewing", "talent acquisition"),
 ];
+
+/**
+ * Skill families: skills in the same family count as "related" evidence for
+ * each other. A posting that wants GitHub Actions is partly supported by a
+ * Jenkins achievement, but never as strongly as an exact match.
+ */
+export const FAMILIES: Record<string, string[]> = {
+  "cloud platforms": ["AWS", "Azure", "GCP", "Serverless"],
+  "containers": ["Docker", "Kubernetes", "Helm"],
+  "CI/CD": ["CI/CD", "GitHub Actions", "GitLab CI", "Jenkins", "ArgoCD", "Automation", "DevOps"],
+  "infrastructure as code": ["Terraform", "Ansible", "Helm"],
+  "frontend frameworks": ["React", "Next.js", "Vue", "Nuxt", "Angular", "Svelte", "React Native"],
+  "JavaScript": ["JavaScript", "TypeScript", "Node.js"],
+  "backend frameworks": ["Node.js", "Express", "NestJS", "Django", "FastAPI", "Flask", "Spring", "Rails"],
+  "relational databases": ["PostgreSQL", "MySQL", "SQL"],
+  "NoSQL databases": ["MongoDB", "DynamoDB", "Redis", "Firebase", "Elasticsearch"],
+  "messaging": ["Kafka", "RabbitMQ"],
+  "APIs": ["REST APIs", "GraphQL", "gRPC", "WebSockets"],
+  "observability": ["Observability", "Prometheus", "Grafana", "Datadog", "SRE", "Incident Management"],
+  "testing": ["Testing", "Unit Testing", "TDD", "Jest", "Vitest", "Cypress", "Playwright"],
+  "AI": ["Machine Learning", "LLM", "AI", "OpenAI", "RAG"],
+  "data warehousing": ["Snowflake", "BigQuery", "ETL"],
+  "BI tools": ["Power BI", "Tableau", "Excel", "Data Analysis"],
+  "scripting": ["Bash", "PowerShell", "Python"],
+  "mobile": ["Swift", "Kotlin", "React Native"],
+  "people leadership": ["Leadership", "Mentoring", "Recruiting", "Training"],
+  "working with others": ["Collaboration", "Communication", "Stakeholder Management", "Presentation"],
+  "architecture": ["System Design", "Distributed Systems", "Microservices", "Scalability", "Reliability", "Performance"],
+  "security": ["Security", "IAM", "OAuth", "DevSecOps"],
+  "design": ["Figma", "UX Design", "Accessibility"],
+};
 
 /** Aliases that are too ambiguous to count on their own in a posting. */
 export const AMBIGUOUS_ALIASES = new Set([

@@ -6,42 +6,51 @@ import { MAKER, contactHref, makerLinks } from "@/lib/maker";
 const REPO = "https://github.com/ba5eem/Eleve";
 
 const FEATURES = [
-  { icon: "🎯", title: "Instant job match", body: "Paste any job posting. Elevé pulls out the skills that matter, sorts them into required and nice-to-have, and shows exactly what your resume is missing." },
-  { icon: "🧲", title: "Drag-and-drop keywords", body: "Drag a missing keyword into your summary, a bullet, or your skills. Spacing fixes itself. Reorder skills by dragging, too." },
-  { icon: "⚡", title: "One-click tailoring", body: "Quick tailor moves your most relevant skills and achievements to the top and aligns your headline with the role, saved as a new version." },
-  { icon: "📊", title: "ATS score with real tips", body: "A 0–100 score for keyword coverage, readable contact info, standard sections, quantified results, action verbs and weak phrases, with a fix for each." },
-  { icon: "🗂️", title: "Unlimited versions", body: "Keep a master resume and spin off a tailored copy for every application. See every version's score at a glance." },
-  { icon: "📚", title: "Content library", body: "Write ten summaries and fifty bullets once. For each new job, Elevé ranks them against the posting so you can drop in the best ones." },
-  { icon: "📄", title: "Clean PDF & Word export", body: "Single-column, text-based files that are easy for applicant tracking systems to parse. Also plain text, Markdown and JSON." },
-  { icon: "🔗", title: "Share anywhere", body: "Send a read-only link, or share the PDF straight to email, LinkedIn, WhatsApp or Telegram from your phone." },
+  { icon: "🎯", title: "Understands the job", body: "Paste a posting and Elevé pulls out the title, company, skills, years and education, sorted into required, part of the role, and nice to have. Fix anything it got wrong, or just continue." },
+  { icon: "🔎", title: "Finds your evidence", body: "Each requirement is matched to the roles, achievements and projects that support it, with the reason shown. Confirm what fits and dismiss what doesn't." },
+  { icon: "💬", title: "Asks, never invents", body: "For gaps, Elevé asks one question at a time. Pick an achievement you already have, write a new one, or skip. Nothing is added that you didn't write." },
+  { icon: "✍️", title: "Refine section by section", body: "Summary, experience, skills, projects and education, each with suggestions and strengths. A suggestion is only offered if it improves the result." },
+  { icon: "📊", title: "Scores you can read", body: "Job alignment and resume readiness are measured separately, and every change says why it moved. Repeating a keyword never adds points." },
+  { icon: "📚", title: "A career library that grows", body: "Your facts are kept once, separately from the wording you tailor for each job. Duplicates are caught, and every application starts further ahead." },
+  { icon: "📄", title: "Clean PDF and Word files", body: "Single-column, text-based files that applicant tracking systems can usually parse. Also Markdown and plain text, plus a saved version of each one." },
+  { icon: "🗂️", title: "Track every application", body: "See where each application stands, from draft and ready to applied, interviewing, offer or closed, and pick up any of them where you left off." },
 ];
 
 const STEPS = [
-  { n: "1", title: "Start from your resume", body: "Fill in the editor once, or start from the sample. It becomes your master version." },
-  { n: "2", title: "Paste the job posting", body: "See your match score, then add missing keywords by dragging, clicking, or with Quick tailor." },
-  { n: "3", title: "Download and apply", body: "Check the ATS score, export a clean PDF or Word file, and send it. Every version is kept for next time." },
+  { n: "1", title: "Paste the job", body: "Elevé reads the posting and shows what it understood. The original is kept with the application." },
+  { n: "2", title: "See your matches", body: "Strong matches, partial ones, transferable skills and honest gaps, each backed by your own experience." },
+  { n: "3", title: "Build your story", body: "Answer short questions about the gaps with real examples, or skip them. New examples can be saved for next time." },
+  { n: "4", title: "Refine and export", body: "Polish each section, review alignment from start to finish, and download a clean PDF or Word file." },
 ];
 
 const FAQ = [
   {
-    q: "Is it really free?",
-    a: "Yes. Free is a core feature, not a trial. No ads, no in-app purchases, no premium tier, no paywalled features and no sign-up, on the web and on iPhone. Elevé is a static website with no servers to pay for, so there's nothing to monetize. The code is open source.",
+    q: "What does it cost?",
+    a: "Nothing. There are no ads, purchases, premium tier or sign-up, on the web or on iPhone. Elevé is a static website with no servers, and the code is open source.",
   },
   {
     q: "Where is my data stored?",
-    a: "In your browser's own database (IndexedDB) on your device, and nowhere else. IndexedDB holds far more than older browser storage, and Elevé asks the browser to keep it from being cleared automatically. There's no account and no database. Use “Back up all” to save a file you can restore on another device. Share links carry the resume inside the link itself, after the #, which browsers never send to a server.",
+    a: "On your device and nowhere else: in your browser's own database (IndexedDB) on the web, and in the app's private storage on iPhone. There's no account and no server. Use Download backup in the career library to save a file you can restore on another device. Share links carry the resume inside the link itself, after the #, which browsers never send to a server.",
   },
   {
-    q: "Will applicant tracking systems (Workday, Greenhouse, Lever…) read my resume?",
-    a: "Elevé exports a simple format that applicant tracking systems generally parse well: one column, real text, standard headings, no tables or images. The score is a rough guide based on common ATS and recruiter practices, not a prediction of results. It flags common formatting and keyword issues so you can decide what to fix.",
+    q: "Will it make up experience to match the job?",
+    a: "No. Elevé only rearranges and words what you've told it. When a requirement has no evidence, it asks whether you have an example and lets you skip. Gaps are normal, and the score never blocks you from finishing.",
+  },
+  {
+    q: "What do the scores mean?",
+    a: "Job alignment estimates how well your resume shows what the posting asks for: requirement coverage, plus keywords backed by your experience. Resume readiness checks formatting and content quality. Both are estimates from fixed rules you can read on GitHub, not a prediction of how any employer's system will rank you.",
   },
   {
     q: "Does it use AI or send my resume to one?",
-    a: "No. Keyword matching and scoring run locally in your browser with transparent rules you can read on GitHub. Nothing is sent to an AI service or anywhere else.",
+    a: "No. Matching and scoring run on your device with dictionaries, skill families and transparent rules. Nothing is sent to an AI service or anywhere else.",
+  },
+  {
+    q: "I used Elevé before. Is my old work still there?",
+    a: "Yes. The first time you open the new version, your resumes are turned into a career library, and any resume that had a job posting becomes an application with its original saved as version 1. Your old data is left in place as well.",
   },
   {
     q: "Can I use it on my phone?",
-    a: "Yes. Add the site to your home screen and it works offline like an app. A native iPhone app is on the way.",
+    a: "Yes. The site works on any phone and can be added to your home screen. An iPhone app with the same guided flow is on the way.",
   },
 ];
 
@@ -56,26 +65,27 @@ export default function Landing() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[1.25fr_1fr] lg:pt-44 lg:pb-32">
           <div className="rt-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Free · No ads · Private
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Private · Open source
             </p>
             <h1 className="mt-6 text-[2.6rem] leading-[1.05] font-bold tracking-tight sm:text-6xl lg:text-[3.7rem]">
-              Tailor every resume.
+              Found a job you want?
               <br />
-              <span className="rt-gradient-text">Match it to the job.</span>
+              <span className="rt-gradient-text">Show them it fits.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70">
-              <em className="font-serif not-italic">Elevé</em> (French for “elevated”) matches your resume to any job posting in seconds,
-              shows the keywords you're missing, scores it like an applicant tracking system, and exports a clean PDF. All in your browser.
+              <em className="font-serif not-italic">Elevé</em> (French for “elevated”) walks you from a job posting to a tailored resume:
+              it finds the experience you already have that fits, asks about the gaps instead of inventing anything, and explains every
+              change. Each application makes the next one easier.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Link href="/app/" className="rounded-xl bg-white px-6 py-3 text-base font-semibold text-[#0b0d17] shadow-lg shadow-indigo-500/20 transition hover:-translate-y-0.5 hover:bg-white/90">
-                Get started, it's free →
+                Start an application →
               </Link>
               <Link href="/scan/" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-base font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/10">
                 Scan my resume
               </Link>
             </div>
-            <p className="mt-6 text-sm text-white/50">No sign-up, and your resume never leaves your device.</p>
+            <p className="mt-6 text-sm text-white/50">No sign-up. Everything stays on your device.</p>
           </div>
           <div className="rt-fade-up" style={{ animationDelay: "150ms" }}>
             <HeroDemo />
@@ -88,10 +98,11 @@ export default function Landing() {
       <section className="mx-auto max-w-4xl px-6 py-24 text-center">
         <Reveal>
           <p className="text-sm font-semibold tracking-wider text-accent uppercase">Why it matters</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Many resumes are read by software first.</h2>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">A strong fit is easy to miss on paper.</h2>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted">
-            Many employers use an applicant tracking system to sort applications, and recruiters often search them by keyword. Elevé
-            shows how your resume lines up with each posting and makes tailoring every application quick enough that you actually do it.
+            Recruiters and applicant tracking systems look for what the posting asks for. Your best evidence is often buried in an old
+            role or left out. Elevé connects each requirement to something you've actually done, so tailoring an application takes
+            minutes and stays honest.
           </p>
         </Reveal>
       </section>
@@ -101,7 +112,7 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-6">
           <Reveal className="text-center">
             <p className="text-sm font-semibold tracking-wider text-accent uppercase">Features</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Everything you need to tailor fast</h2>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">A guided path from posting to resume</h2>
           </Reveal>
           <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map((f, i) => (
@@ -121,9 +132,9 @@ export default function Landing() {
       <section className="mx-auto max-w-6xl px-6 py-24">
         <Reveal className="text-center">
           <p className="text-sm font-semibold tracking-wider text-accent uppercase">How it works</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">From job posting to tailored PDF in three steps</h2>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">From job posting to tailored resume, step by step</h2>
         </Reveal>
-        <div className="mt-14 grid gap-6 md:grid-cols-3">
+        <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
             <Reveal key={s.n} delay={i * 120}>
               <div className="relative h-full rounded-2xl border border-line bg-surface p-7">
@@ -145,7 +156,7 @@ export default function Landing() {
               <div className="max-w-2xl">
                 <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Free ATS resume scanner</h2>
                 <p className="mt-3 text-lg text-white/80">
-                  Drop in your current PDF or Word resume, paste a job posting, and get an instant score with fixes. Your file is read in
+                  Already have a resume? Drop in a PDF or Word file, paste a job posting, and see a score with suggested fixes. Your file is read in
                   your browser and never uploaded.
                 </p>
               </div>
@@ -164,8 +175,8 @@ export default function Landing() {
             <p className="text-sm font-semibold tracking-wider text-accent uppercase">Private by design</p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">No data collected. No account. No catch.</h2>
             <p className="mt-5 text-lg leading-relaxed text-muted">
-              Most resume tools want your email, your data and eventually your credit card. Elevé is a static site: it has no backend at
-              all. Everything you type is stored in your own browser, and you can export it any time. We never see it.
+              Elevé is a static site with no backend at all. Everything you type is stored on your own device, and you can back it up or
+              export it any time. Nobody else sees it.
             </p>
             <Link href="/privacy/" className="mt-6 inline-flex font-semibold text-accent hover:underline">
               Read the privacy policy →
@@ -176,7 +187,7 @@ export default function Landing() {
               {[
                 ["🔒", "Stays on your device", "Saved in your browser's built-in database. Nothing is uploaded."],
                 ["🚫", "No data collected", "No analytics, no cookies, no trackers, no third-party scripts. Nothing to sell."],
-                ["💸", "Free forever", "No in-app purchases, no premium tier, no paywall. Every feature is free."],
+                ["🧾", "No account", "No sign-up, no email, no password. Open it and start."],
                 ["✈️", "Works offline", "Install it to your home screen and use it anywhere."],
               ].map(([icon, title, body]) => (
                 <li key={title} className="rounded-2xl border border-line bg-surface p-5">
@@ -198,8 +209,9 @@ export default function Landing() {
               <p className="text-sm font-semibold tracking-wider text-indigo-300 uppercase">How it's built</p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Open source, fast, and refreshingly simple</h2>
               <p className="mt-5 text-lg leading-relaxed text-white/70">
-                Elevé is a fully static Next.js app. The keyword engine, ATS scoring and document export all run client-side in
-                TypeScript, so pages load instantly and keep working with no connection. The same engine powers the iPhone app.
+                Elevé is a fully static Next.js app. Job parsing, evidence matching, scoring and document export all run
+                client-side in plain TypeScript with no AI service, so pages load quickly and keep working offline. The same engine and
+                flow power the iPhone app.
               </p>
               <a href={REPO} target="_blank" rel="noreferrer" className="mt-8 inline-flex rounded-xl border border-white/20 bg-white/5 px-5 py-2.5 font-semibold hover:bg-white/10">
                 View the source on GitHub →
@@ -329,11 +341,11 @@ export default function Landing() {
       <section className="px-6 pb-24">
         <Reveal>
           <div className="mx-auto max-w-4xl rounded-3xl border border-line bg-surface p-10 text-center sm:p-14">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Tailor your next application in minutes.</h2>
-            <p className="mt-4 text-lg text-muted">Free, private and ready in seconds. No sign-up required.</p>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Ready for the next application?</h2>
+            <p className="mt-4 text-lg text-muted">Paste the job description and see what you already have that fits.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link href="/app/" className="btn btn-primary px-6 py-3 text-base">
-                Get started →
+                Start an application →
               </Link>
               <Link href="/scan/" className="btn px-6 py-3 text-base">
                 Try the ATS scanner

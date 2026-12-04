@@ -1,0 +1,390 @@
+import {
+  allAchievements,
+  parseYear,
+  roleLabel,
+  yearsOfExperience,
+  type CareerLibrary,
+  type LocatedAchievement,
+  type Role,
+  type Project,
+} from "./career.ts";
+import { KIND_WEIGHT, type JobProfile, type Requirement } from "./job.ts";
+import { canonicalSkill, familiesFor, mentions, sharedFamily, skillKind } from "./skills.ts";
+import { hasNumber, overlap, sharedTokens, stem, tokenSet, words } from "./text.ts";
+
+/**
+ * Evidence-backed matching: connects each job requirement to concrete items
+ * in the career library, and says why.
+ *
+ * Strength levels, from strongest to weakest:
+ * - exact:   the item names the skill (through any alias) or the user confirmed it
+ * - similar: the item describes the same kind of work (shared meaningful words)
+ * - related: the item uses a skill from the same family (Jenkins for GitHub Actions)
+ * - listed:  the skill is only in the skills list, with no example behind it
+ */
+
+export type Strength = "exact" | "similar" | "related" | "listed";
+export type EvidenceKind = "achievement" | "role" | "project" | "skill" | "credential" | "years";
+export type Coverage = "strong" | "partial" | "gap";
+
+export interface Evidence {
+  /** Library id of the item (achievement, role, project or credential id; "skill:<name>"; "years"). */
+  id: string;
+  kind: EvidenceKind;
+  text: string;
+  /** Where it lives, e.g. "Senior Engineer, Northwind". */
+  where: string;
+  strength: Strength;
+  /** Plain-language explanation shown to the user. */
+  reason: string;
+  score: number;
+  /** The requirement skill this evidence supports, if any. */
+  skill?: string;
+}
+
+export interface RequirementMatch {
+  requirement: Requirement;
+  coverage: Coverage;
+  evidence: Evidence[];
+  /** Requirement skills with exact evidence. */
+  coveredSkills: string[];
+  /** Requirement skills with no exact evidence. */
+  missingSkills: string[];
+  /** Short explanation of the coverage level. */
+  summary: string;
+  /** True when the user confirmed evidence for this requirement. */
+  confirmed: boolean;
+}
+
+export interface RankedAchievement {
+  located: LocatedAchievement;
+  score: number;
+  requirementIds: string[];
+  reasons: string[];
+}
+
+export interface MatchReport {
+  requirements: RequirementMatch[];
+  /** Job skills the library demonstrates or lists. */
+  matchingSkills: string[];
+  /** Job skills only supported by related skills, with the bridge. */
+  relatedSkills: { skill: string; via: string; family: string }[];
+  /** Job skills with no support at all. */
+  missingSkills: string[];
+  experiences: { role: Role; requirementIds: string[]; score: number }[];
+  projects: { project: Project; requirementIds: string[]; score: number }[];
+  achievements: RankedAchievement[];
+  transferable: string[];
+  gaps: RequirementMatch[];
+  /** Requirements where the user could add an example. */
+  clarify: RequirementMatch[];
+  years: number;
+}
+
+export interface MatchOptions {
+  /** Evidence ids the user said do not apply. */
+  rejected?: string[];
+  /** Requirement id → evidence ids the user confirmed or added. */
+  confirmed?: Record<string, string[]>;
+  now?: Date;
+}
+
+const STRENGTH_SCORE: Record<Strength, number> = { exact: 1, similar: 0.6, related: 0.45, listed: 0.3 };
+
+function recency(role: Role | undefined, now: Date): number {
+  if (!role) return 0.9;
+  const end = parseYear(role.end || "present", now);
+  if (end == null) return 0.85;
+  const ago = Math.max(0, now.getFullYear() + now.getMonth() / 12 - end);
+  return Math.max(0.6, 1 - ago * 0.06);
+}
+
+/** Original words in `text` whose stems are in `stems`, for readable reasons. */
+function originalWords(text: string, stems: string[]): string[] {
+  const out: string[] = [];
+  for (const w of words(text)) {
+    const s = stem(w);
+    if (stems.includes(s) && !out.some((o) => stem(o) === s)) out.push(w);
+  }
+  return out;
+}
+
+const quote = (ws: string[]) => ws.slice(0, 3).map((w) => `“${w}”`).join(", ");
+
+const DEGREE_WORDS = new Set(
+  ["bachelor", "master", "degree", "scienc", "science", "art", "arts", "b.s", "bs", "ba", "b.a", "ms", "m.s", "ma", "mba", "phd", "ph.d", "bsc", "msc", "equival", "equivalent", "field", "relat", "related", "prefer", "preferred", "requir", "or", "in", "of", "similar", "technical", "any", "higher", "minimum", "plu"].map((w) => w),
+);
+
+function degreeLevel(text: string): number {
+  const t = text.toLowerCase();
+  if (/ph\.?d|doctor/.test(t)) return 4;
+  if (/master|\bm\.?s\.?c?\b|\bmba\b|\bm\.?a\.?\b|\bmeng\b/.test(t)) return 3;
+  if (/bachelor|\bb\.?s\.?c?\b|\bb\.?a\.?\b|\bbeng\b|undergraduate/.test(t)) return 2;
+  if (/associate|diploma|certificate/.test(t)) return 1;
+  return 0;
+}
+
+function evidenceForSkill(skill: string, items: LocatedAchievement[], lib: CareerLibrary, now: Date): Evidence[] {
+  const out: Evidence[] = [];
+  for (const { achievement: a, owner, where } of items) {
+    const role = owner.kind === "role" ? owner.role : undefined;
+    const base = recency(role, now) * (hasNumber(a.text) ? 1.1 : 1);
+    if (a.skills.includes(skill) || mentions(a.text, skill)) {
+      out.push({ id: a.id, kind: "achievement", text: a.text, where, strength: "exact", reason: `Mentions ${skill}`, score: STRENGTH_SCORE.exact * base, skill });
+      continue;
+    }
+    const bridge = [...new Set([...a.skills])].map((s) => ({ s, f: sharedFamily(s, skill) })).find((x) => x.f && x.s !== skill);
+    if (bridge?.f) {
+      out.push({
+        id: a.id,
+        kind: "achievement",
+        text: a.text,
+        where,
+        strength: "related",
+        reason: `Uses ${bridge.s}, which is related (${bridge.f})`,
+        score: STRENGTH_SCORE.related * base,
+        skill,
+      });
+    }
+  }
+  for (const role of lib.roles) {
+    if (mentions(role.title, skill)) {
+      out.push({ id: role.id, kind: "role", text: roleLabel(role), where: [role.start, role.end].filter(Boolean).join(" – "), strength: "exact", reason: `Your job title mentions ${skill}`, score: STRENGTH_SCORE.exact * recency(role, now), skill });
+    }
+  }
+  for (const p of lib.projects) {
+    if (mentions(`${p.name} ${p.description}`, skill)) {
+      out.push({ id: p.id, kind: "project", text: p.name, where: "Project", strength: "exact", reason: `Project uses ${skill}`, score: STRENGTH_SCORE.exact * 0.9, skill });
+    }
+  }
+  for (const c of lib.credentials) {
+    if (mentions(`${c.title} ${c.org}`, skill)) {
+      out.push({ id: c.id, kind: "credential", text: [c.title, c.org, c.year].filter(Boolean).join(", "), where: c.kind === "education" ? "Education" : "Certification", strength: "exact", reason: `Your ${c.kind} mentions ${skill}`, score: STRENGTH_SCORE.exact * 0.9, skill });
+    }
+  }
+  if (!out.some((e) => e.strength === "exact")) {
+    const listed = lib.skills.find((s) => canonicalSkill(s) === skill || mentions(s, skill));
+    if (listed) out.push({ id: `skill:${skill}`, kind: "skill", text: listed, where: "Skills list", strength: "listed", reason: "In your skills list, but no example yet", score: STRENGTH_SCORE.listed, skill });
+    else {
+      const rel = lib.skills.map((s) => ({ s: canonicalSkill(s), f: sharedFamily(s, skill) })).find((x) => x.f);
+      if (rel?.f && !out.length) {
+        out.push({ id: `skill:${rel.s}`, kind: "skill", text: rel.s, where: "Skills list", strength: "related", reason: `You list ${rel.s}, which is related (${rel.f})`, score: STRENGTH_SCORE.related * 0.6, skill });
+      }
+    }
+  }
+  return out;
+}
+
+function evidenceByWording(req: Requirement, items: LocatedAchievement[], now: Date): Evidence[] {
+  const reqTokens = tokenSet(req.text);
+  if (reqTokens.size < 2) return [];
+  const out: Evidence[] = [];
+  for (const { achievement: a, owner, where } of items) {
+    const at = tokenSet(a.text);
+    const shared = sharedTokens(reqTokens, at);
+    if (shared.length < 2) continue;
+    const ov = overlap(reqTokens, at);
+    if (ov < 0.3) continue;
+    const role = owner.kind === "role" ? owner.role : undefined;
+    out.push({
+      id: a.id,
+      kind: "achievement",
+      text: a.text,
+      where,
+      strength: "similar",
+      reason: `Describes similar work: ${quote(originalWords(a.text, shared))}`,
+      score: (STRENGTH_SCORE.similar + ov * 0.3) * recency(role, now),
+    });
+  }
+  return out;
+}
+
+function credentialEvidence(req: Requirement, lib: CareerLibrary, years: number): Evidence[] {
+  const out: Evidence[] = [];
+  if (req.category === "education") {
+    const want = degreeLevel(req.text);
+    for (const c of lib.credentials.filter((c) => c.kind === "education")) {
+      const have = degreeLevel(c.title);
+      const subjectWords = [...tokenSet(req.text)].filter((t) => !DEGREE_WORDS.has(t));
+      const credTokens = tokenSet(`${c.title} ${c.org}`);
+      const subject = subjectWords.some((t) => credTokens.has(t));
+      const flexible = /equivalent|related field|or similar|technical field|any field/i.test(req.text);
+      // A named subject that doesn't match (e.g. Nursing vs Computer Science) is only related.
+      const ok = have >= want && want > 0 && (subject || flexible || subjectWords.length === 0);
+      out.push({
+        id: c.id,
+        kind: "credential",
+        text: [c.title, c.org, c.year].filter(Boolean).join(", "),
+        where: "Education",
+        strength: ok || subject ? "exact" : "related",
+        reason: ok ? "Your degree meets the stated level" : subject ? "Your education is in a related subject" : "Education on file, but the level or subject may differ",
+        score: ok ? 1 : 0.5,
+      });
+    }
+    if (!out.some((e) => e.strength === "exact") && /equivalent|or similar|or related experience/i.test(req.text) && years >= 4) {
+      out.push({ id: "years", kind: "years", text: `${years} years of experience`, where: "Your roles", strength: "related", reason: "The posting accepts equivalent experience", score: 0.5 });
+    }
+  }
+  if (req.category === "certification") {
+    for (const c of lib.credentials) {
+      const ov = overlap(tokenSet(req.text), tokenSet(c.title));
+      const sameSkill = req.skills.some((s) => mentions(c.title, s));
+      if (ov >= 0.6) out.push({ id: c.id, kind: "credential", text: c.title, where: "Certification", strength: "exact", reason: "Matching certification", score: 1 });
+      else if (sameSkill) out.push({ id: c.id, kind: "credential", text: c.title, where: "Certification", strength: "related", reason: "A certification in the same area, not the one named", score: 0.5 });
+    }
+  }
+  return out;
+}
+
+function bestPerItem(list: Evidence[]): Evidence[] {
+  const best = new Map<string, Evidence>();
+  for (const e of list) {
+    const k = `${e.id}|${e.skill ?? ""}`;
+    const prev = best.get(k);
+    if (!prev || e.score > prev.score) best.set(k, e);
+  }
+  // One entry per item, keeping its strongest reason.
+  const byItem = new Map<string, Evidence>();
+  for (const e of [...best.values()].sort((a, b) => b.score - a.score)) {
+    const prev = byItem.get(e.id);
+    if (!prev) byItem.set(e.id, e);
+    else if (e.skill && prev.skill && e.skill !== prev.skill && e.strength === "exact" && prev.strength === "exact" && !prev.reason.includes(e.skill)) {
+      byItem.set(e.id, { ...prev, reason: `${prev.reason}, ${e.skill}`, score: prev.score + 0.1 });
+    }
+  }
+  return [...byItem.values()].sort((a, b) => b.score - a.score);
+}
+
+export function matchRequirement(req: Requirement, lib: CareerLibrary, opts: MatchOptions = {}): RequirementMatch {
+  const now = opts.now ?? new Date();
+  const rejected = new Set(opts.rejected ?? []);
+  const items = allAchievements(lib).filter((x) => !rejected.has(x.achievement.id));
+  const years = yearsOfExperience(lib.roles, now);
+  const confirmedIds = opts.confirmed?.[req.id] ?? [];
+  let evidence: Evidence[] = [];
+
+  for (const skill of req.skills) evidence.push(...evidenceForSkill(skill, items, lib, now));
+  evidence.push(...evidenceByWording(req, items, now));
+  evidence.push(...credentialEvidence(req, lib, years));
+  evidence = evidence.filter((e) => !rejected.has(e.id));
+
+  // User-confirmed evidence counts as exact: they told us it supports this.
+  for (const id of confirmedIds) {
+    const hit = items.find((x) => x.achievement.id === id);
+    if (!hit) continue;
+    evidence = evidence.filter((e) => e.id !== id);
+    evidence.push({ id, kind: "achievement", text: hit.achievement.text, where: hit.where, strength: "exact", reason: "You confirmed this example", score: 1.5 });
+  }
+  evidence = bestPerItem(evidence);
+
+  const exactSkills = new Set(evidence.filter((e) => e.strength === "exact" && e.skill).map((e) => e.skill!));
+  const confirmed = evidence.some((e) => e.reason === "You confirmed this example");
+  const coveredSkills = req.skills.filter((s) => exactSkills.has(s) || confirmed);
+  const missingSkills = req.skills.filter((s) => !coveredSkills.includes(s));
+  const hasExact = evidence.some((e) => e.strength === "exact");
+  const hasSimilar = evidence.some((e) => e.strength === "similar");
+  const hasWeak = evidence.length > 0;
+
+  let coverage: Coverage;
+  let summary: string;
+  const yearsShort = req.years != null && years < req.years;
+  if (req.skills.length) {
+    const frac = coveredSkills.length / req.skills.length;
+    if (confirmed || frac >= 0.5) {
+      coverage = "strong";
+      summary = missingSkills.length ? `Backed by examples for ${coveredSkills.join(", ")}. Not shown yet: ${missingSkills.join(", ")}.` : "Backed by examples from your experience.";
+    } else if (hasExact || hasWeak) {
+      coverage = "partial";
+      summary = evidence.some((e) => e.strength === "listed")
+        ? "You list this skill, but there's no example of how you used it yet."
+        : coveredSkills.length
+          ? `Shown for ${coveredSkills.join(", ")}. Not shown yet: ${missingSkills.join(", ")}.`
+          : "Related experience found, but not an exact match.";
+    } else {
+      coverage = "gap";
+      summary = "Nothing in your career library covers this yet.";
+    }
+  } else if (req.category === "education" || req.category === "certification") {
+    coverage = confirmed || hasExact ? "strong" : hasWeak ? "partial" : "gap";
+    summary = coverage === "strong" ? "Covered by your education and certifications." : coverage === "partial" ? "Something close is on file. Check that it fits." : "Not in your library yet.";
+  } else {
+    coverage = confirmed || hasExact || evidence.some((e) => e.strength === "similar" && e.score >= 0.75) ? "strong" : hasSimilar || hasWeak ? "partial" : "gap";
+    summary = coverage === "strong" ? "You have examples of similar work." : coverage === "partial" ? "Possibly related experience. Worth confirming." : "No similar example yet.";
+  }
+  if (req.years != null && coverage !== "gap") {
+    evidence.push({ id: "years", kind: "years", text: `About ${years} years of experience`, where: "Your roles", strength: yearsShort ? "related" : "exact", reason: yearsShort ? `The posting asks for ${req.years}+ years` : `Meets the ${req.years}+ years asked for`, score: yearsShort ? 0.3 : 0.8 });
+    if (yearsShort && coverage === "strong" && !confirmed) {
+      coverage = "partial";
+      summary = `Your roles add up to about ${years} years; the posting asks for ${req.years}+.`;
+    }
+  }
+  return { requirement: req, coverage, evidence, coveredSkills, missingSkills, summary, confirmed };
+}
+
+/** Match a job against the whole career library. */
+export function matchCareer(job: JobProfile, lib: CareerLibrary, opts: MatchOptions = {}): MatchReport {
+  const now = opts.now ?? new Date();
+  const requirements = job.requirements.map((r) => matchRequirement(r, lib, { ...opts, now }));
+  const jobSkills = [...job.requiredSkills, ...job.preferredSkills];
+
+  const matchingSkills = jobSkills.filter((s) => requirements.some((m) => m.evidence.some((e) => e.skill === s && (e.strength === "exact" || e.strength === "listed"))));
+  const relatedSkills: MatchReport["relatedSkills"] = [];
+  for (const s of jobSkills.filter((x) => !matchingSkills.includes(x))) {
+    const ev = requirements.flatMap((m) => m.evidence).find((e) => e.skill === s && e.strength === "related");
+    const via = ev?.reason.match(/(?:Uses|You list) (.+?), which/)?.[1];
+    if (ev && via) relatedSkills.push({ skill: s, via, family: sharedFamily(via, s) ?? familiesFor(s)[0] ?? "" });
+  }
+  const missingSkills = jobSkills.filter((s) => !matchingSkills.includes(s) && !relatedSkills.some((r) => r.skill === s));
+
+  const achScores = new Map<string, RankedAchievement>();
+  const located = new Map(allAchievements(lib).map((l) => [l.achievement.id, l]));
+  for (const m of requirements) {
+    for (const e of m.evidence) {
+      if (e.kind !== "achievement") continue;
+      const l = located.get(e.id);
+      if (!l) continue;
+      const cur = achScores.get(e.id) ?? { located: l, score: 0, requirementIds: [], reasons: [] };
+      cur.score += e.score * KIND_WEIGHT[m.requirement.kind];
+      if (!cur.requirementIds.includes(m.requirement.id)) cur.requirementIds.push(m.requirement.id);
+      if (!cur.reasons.includes(e.reason)) cur.reasons.push(e.reason);
+      achScores.set(e.id, cur);
+    }
+  }
+  const achievements = [...achScores.values()].sort((a, b) => b.score - a.score);
+
+  const experiences = lib.roles
+    .map((role) => {
+      const ids = new Set(role.achievements.map((a) => a.id));
+      const hits = achievements.filter((a) => ids.has(a.located.achievement.id));
+      const titleHits = requirements.filter((m) => m.evidence.some((e) => e.id === role.id)).map((m) => m.requirement.id);
+      return { role, requirementIds: [...new Set([...hits.flatMap((h) => h.requirementIds), ...titleHits])], score: hits.reduce((s, h) => s + h.score, 0) + titleHits.length };
+    })
+    .filter((x) => x.requirementIds.length);
+  const projects = lib.projects
+    .map((project) => {
+      const ids = new Set(project.achievements.map((a) => a.id));
+      const hits = achievements.filter((a) => ids.has(a.located.achievement.id));
+      const direct = requirements.filter((m) => m.evidence.some((e) => e.id === project.id)).map((m) => m.requirement.id);
+      return { project, requirementIds: [...new Set([...hits.flatMap((h) => h.requirementIds), ...direct])], score: hits.reduce((s, h) => s + h.score, 0) + direct.length };
+    })
+    .filter((x) => x.requirementIds.length);
+
+  const transferable = [
+    ...relatedSkills.map((r) => `${r.via} (related to ${r.skill})`),
+    ...matchingSkills.filter((s) => skillKind(s) === "soft"),
+  ];
+
+  return {
+    requirements,
+    matchingSkills,
+    relatedSkills,
+    missingSkills,
+    experiences: experiences.sort((a, b) => b.score - a.score),
+    projects: projects.sort((a, b) => b.score - a.score),
+    achievements,
+    transferable: [...new Set(transferable)],
+    gaps: requirements.filter((m) => m.coverage === "gap"),
+    clarify: requirements.filter((m) => m.coverage === "partial"),
+    years: yearsOfExperience(lib.roles, now),
+  };
+}

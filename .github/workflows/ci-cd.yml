@@ -1,6 +1,6 @@
 name: CI/CD
 
-# - Every push and PR: type-check, unit tests, static build.
+# - Every push and PR: type-check, unit tests, static build, browser journeys.
 # - Push to main: deploy ./out to Azure Static Web Apps (production).
 # - Pull requests: deploy a preview environment, removed when the PR closes.
 # Deploy steps are skipped until the AZURE_STATIC_WEB_APPS_API_TOKEN secret exists.
@@ -41,6 +41,12 @@ jobs:
       - run: npm test
       - run: npm run build
 
+      - name: Browser journeys (Playwright)
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npm run e2e
+
       - name: Upload static site
         uses: actions/upload-artifact@v4
         with:
@@ -75,7 +81,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      # The shared engine in ../src/lib resolves types (React, zustand) from the repo root.
+      - run: npm ci --ignore-scripts
+        working-directory: .
       - run: npm ci
       - run: npm run typecheck
       - run: npx expo export --platform ios --output-dir /tmp/expo-ios

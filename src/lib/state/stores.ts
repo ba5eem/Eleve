@@ -1,0 +1,134 @@
+import { create } from "zustand";
+import { persist, type PersistStorage } from "zustand/middleware";
+import { emptyLibrary, normalizeLibrary, type CareerLibrary } from "../engine/career.ts";
+import type { Application } from "../engine/application.ts";
+import { migrateLegacy, readPersisted } from "../engine/migrate.ts";
+
+/**
+ * Persisted stores shared by the web app (IndexedDB) and the iPhone app
+ * (AsyncStorage). Each platform passes its own storage.
+ *
+ * - career:       the career library (canonical facts), key "eleve:career:v2"
+ * - applications: one entry per job, key "eleve:applications:v2"
+ *
+ * Data from the first version of Elevé ("eleve:v1" resumes and
+ * "eleve:library:v1" snippets) is migrated once and left in place.
+ */
+
+export const CAREER_KEY = "eleve:career:v2";
+export const APPS_KEY = "eleve:applications:v2";
+export const LEGACY_RESUMES_KEY = "eleve:v1";
+export const LEGACY_LIBRARY_KEY = "eleve:library:v1";
+
+export interface CareerState {
+  library: CareerLibrary;
+  /** Set once the one-time legacy migration has run. */
+  migrated: boolean;
+  /** What the migration brought over, shown once on the home screen. */
+  migrationNote: string | null;
+  hydrated: boolean;
+  setLibrary: (fn: (lib: CareerLibrary) => CareerLibrary) => void;
+  replaceLibrary: (lib: CareerLibrary) => void;
+  dismissNote: () => void;
+}
+
+export interface AppsState {
+  apps: Application[];
+  hydrated: boolean;
+  add: (app: Application) => void;
+  update: (id: string, fn: (app: Application) => Application) => void;
+  remove: (id: string) => void;
+  importMany: (apps: Application[]) => number;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyStorage = PersistStorage<any>;
+
+export function createStores(storage: AnyStorage, readRaw: (key: string) => Promise<string | null>) {
+  const useCareer = create<CareerState>()(
+    persist(
+      (set) => ({
+        library: emptyLibrary(),
+        migrated: false,
+        migrationNote: null,
+        hydrated: false,
+        setLibrary: (fn) => set((s) => ({ library: { ...fn(s.library), updatedAt: Date.now() } })),
+        replaceLibrary: (library) => set({ library: normalizeLibrary(library) }),
+        dismissNote: () => set({ migrationNote: null }),
+      }),
+      {
+        name: CAREER_KEY,
+        version: 2,
+        storage,
+        partialize: ({ library, migrated, migrationNote }) => ({ library, migrated, migrationNote }) as CareerState,
+        merge: (persisted, current) => {
+          const p = (persisted ?? {}) as Partial<CareerState>;
+          return { ...current, ...p, library: normalizeLibrary(p.library) };
+        },
+        onRehydrateStorage: () => () => {
+          useCareer.setState({ hydrated: true });
+        },
+      },
+    ),
+  );
+
+  const useApplications = create<AppsState>()(
+    persist(
+      (set, get) => ({
+        apps: [],
+        hydrated: false,
+        add: (app) => set((s) => ({ apps: [app, ...s.apps] })),
+        update: (id, fn) => set((s) => ({ apps: s.apps.map((a) => (a.id === id ? { ...fn(a), updatedAt: Date.now() } : a)) })),
+        remove: (id) => set((s) => ({ apps: s.apps.filter((a) => a.id !== id) })),
+        importMany: (apps) => {
+          const have = new Set(get().apps.map((a) => a.id));
+          const fresh = apps.filter((a) => a && a.id && !have.has(a.id));
+          set((s) => ({ apps: [...fresh, ...s.apps] }));
+          return fresh.length;
+        },
+      }),
+      {
+        name: APPS_KEY,
+        version: 2,
+        storage,
+        partialize: ({ apps }) => ({ apps }) as AppsState,
+        onRehydrateStorage: () => () => {
+          useApplications.setState({ hydrated: true });
+        },
+      },
+    ),
+  );
+
+  /**
+   * One-time migration from version 1. Safe to call repeatedly: it only runs
+   * when nothing has been migrated yet and the new stores are empty.
+   */
+  async function migrateIfNeeded(): Promise<void> {
+    const career = useCareer.getState();
+    if (career.migrated) return;
+    const appsEmpty = useApplications.getState().apps.length === 0;
+    const libEmpty = career.library.roles.length === 0 && career.library.skills.length === 0;
+    if (!appsEmpty || !libEmpty) {
+      useCareer.setState({ migrated: true });
+      return;
+    }
+    try {
+      const [rawResumes, rawLibrary] = await Promise.all([readRaw(LEGACY_RESUMES_KEY), readRaw(LEGACY_LIBRARY_KEY)]);
+      const result = migrateLegacy({ resumes: readPersisted(rawResumes, "resumes"), snippets: readPersisted(rawLibrary, "snippets") });
+      const moved = result.summary.resumes + result.summary.snippets;
+      useCareer.setState({
+        library: moved ? result.library : useCareer.getState().library,
+        migrated: true,
+        migrationNote: moved
+          ? `We moved your saved resumes into your new career library${result.applications.length ? ` and ${result.applications.length} tailored version${result.applications.length > 1 ? "s" : ""} into Applications` : ""}. Nothing was deleted.`
+          : null,
+      });
+      if (result.applications.length) useApplications.getState().importMany(result.applications);
+    } catch {
+      // Never block the app on migration; the old data stays where it was.
+      useCareer.setState({ migrated: true });
+    }
+  }
+
+  return { useCareer, useApplications, migrateIfNeeded };
+}

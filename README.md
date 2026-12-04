@@ -4,19 +4,17 @@
 
 # Elevé
 
-**Tailor every resume. Match it to the job.**
+**Found a job you want? Show them it fits.**
 
-Match your resume to any job posting in seconds, see the keywords you're missing, drag them in,<br/>
-check an ATS-style score, and download a clean PDF or Word file. All in your browser.
+Paste a job description, discover the experience you already have that fits,<br/>
+answer a few questions about the gaps, and finish with a targeted, ATS-friendly resume.
 
 [![CI/CD](https://github.com/ba5eem/Eleve/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/ba5eem/Eleve/actions/workflows/ci-cd.yml)
-![Free](https://img.shields.io/badge/price-free%20forever-16a34a)
-![No ads](https://img.shields.io/badge/ads-none-16a34a)
-![No in-app purchases](https://img.shields.io/badge/in--app%20purchases-none-16a34a)
 ![No data collected](https://img.shields.io/badge/data%20collected-none-16a34a)
+![No account](https://img.shields.io/badge/account-not%20needed-16a34a)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**[Open the app](https://eleve.cyclebyte.dev/app/)** · **[Free ATS scanner](https://eleve.cyclebyte.dev/scan/)** · **[Website](https://eleve.cyclebyte.dev/)** · **[Privacy](https://eleve.cyclebyte.dev/privacy/)**
+**[Open the app](https://eleve.cyclebyte.dev/app/)** · **[ATS scanner](https://eleve.cyclebyte.dev/scan/)** · **[Website](https://eleve.cyclebyte.dev/)** · **[Privacy](https://eleve.cyclebyte.dev/privacy/)** · **[Engineering notes](docs/ENGINEERING.md)**
 
 <br/>
 
@@ -26,146 +24,167 @@ check an ATS-style score, and download a clean PDF or Word file. All in your bro
 
 <br/>
 
-*Elevé* is French for "elevated". Keep one master resume, spin off a tailored version for every application, and let the app show you exactly what each job posting is looking for.
+*Elevé* is French for "elevated". It is a guided job-application flow rather than a resume editor: you start from the job, and Elevé helps you show the experience you already have that fits it. Your career history is kept once, in a reusable library, so every application starts further ahead than the last.
 
-## Free. Private. No catch.
+All screenshots use a fictional sample profile.
 
-|  |  |
-| --- | --- |
-| 💸 **Free forever** | Every feature, on the web and on iPhone. No trial, no premium tier. |
-| 🚫 **No ads, no in-app purchases** | Nothing to upsell. Free is a core feature, not a launch promo. |
-| 🔒 **No data collected** | No account, no analytics, no cookies, no trackers. A strict Content-Security-Policy stops the site from talking to any other domain. |
-| 📱 **Yours, on your device** | Resumes live in your browser (IndexedDB) or on your iPhone. Export or back up any time. |
-| ✈️ **Works offline** | Install it to your home screen as a PWA. |
+## The journey
 
-## See it in action
+### Start from the job
+The home screen asks one question: found your next opportunity? Paste the description and go. First-time users can import a resume or enter their experience, but nothing is required up front.
 
-### Job match: what the posting wants, and what you're missing
-Paste a job posting and Elevé pulls out the keywords, weighs them by importance (required, mentioned, nice to have) and shows which ones your resume covers. Drag a missing keyword straight into your summary, a bullet or a skill group.
-
-<img src="docs/screenshots/editor-match.png" alt="Job match tab with matched and missing keywords" width="100%" />
+<img src="docs/screenshots/home.png" alt="Home screen with a pasted job description" width="100%" />
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### ATS check
-A 0–100 score with concrete fixes: keyword coverage, quantified results, action verbs, weak phrases, section headings, dates and more.
+### 1 · The opportunity
+Title, company, skills, requirements, years and education, sorted into required, part of the role, and nice to have. Fix anything that looks wrong, or just continue. The original posting is kept.
 
-<img src="docs/screenshots/editor-ats.png" alt="ATS check with score and tips" />
+<img src="docs/screenshots/step-job.png" alt="Step 1: what Elevé understood from the job" />
 
 </td>
 <td width="50%" valign="top">
 
-### Content library
-Save summaries, bullets, headlines and skills over time. For each job they're ranked against the posting, so the best pieces are one click away.
+### 2 · Your matches
+Each requirement is matched to roles, achievements and projects from your library, with the reason shown. Strong matches, partial ones, transferable skills and honest gaps. Confirm what fits, dismiss what doesn't.
 
-<img src="docs/screenshots/editor-library.png" alt="Content library ranked against the job" />
+<img src="docs/screenshots/step-matches.png" alt="Step 2: evidence-backed matches" />
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### Clean, ATS-friendly export
-A single-column, text-based PDF (selectable text, no tables or images), plus Word, Markdown, plain text and JSON.
+### 3 · Build your story
+One question at a time about what's missing. Pick an existing achievement, write a new one, or skip. Nothing is ever added that you didn't write, and new examples can be saved for next time.
 
-<img src="docs/screenshots/editor-preview.png" alt="Resume preview ready for PDF export" />
+<img src="docs/screenshots/step-story.png" alt="Step 3: targeted questions about gaps" />
 
 </td>
 <td width="50%" valign="top">
 
-### A version for every application
-Master resume plus tailored copies, each with its own target job and live ATS and match scores.
+### 4 · Refine your resume
+Summary, experience, skills, projects and education, one section at a time, with strengths, suggestions and an "Improve this section" option that is only offered when it helps.
 
-<img src="docs/screenshots/dashboard.png" alt="Dashboard with resume versions" />
+<img src="docs/screenshots/step-refine.png" alt="Step 4: section-by-section refinement" />
 
 </td>
 </tr>
 </table>
 
-### Free ATS scanner
-Drop in any PDF or Word resume and a job posting to see your score, missing keywords and what to fix. The file is read in your browser and never uploaded. [Try it](https://eleve.cyclebyte.dev/scan/).
+### 5 · Review and export
+A preview, alignment from start to finish, the requirements you support and the gaps that remain, format checks, and ATS-friendly PDF, Word and text exports. Each export saves a version and marks the application Ready.
 
-<img src="docs/screenshots/scanner.png" alt="ATS scanner results" width="100%" />
+<img src="docs/screenshots/step-review.png" alt="Step 5: review, scores and export" width="100%" />
 
-### On your phone
-Fully responsive on the web, plus a native iPhone app built with Expo that shares the same engine.
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Career library
+Roles, achievements, projects, skills, education and certifications, kept as canonical facts, separate from the wording you tailor for each job. Duplicates are detected, and you can see where each achievement was used.
+
+<img src="docs/screenshots/library.png" alt="Career library" />
+
+</td>
+<td width="50%" valign="top">
+
+### Applications
+Every application with its status (Draft, Ready, Applied, Interviewing, Offer, Closed), ready to pick up where you left off.
+
+<img src="docs/screenshots/applications.png" alt="Application history" />
+
+</td>
+</tr>
+</table>
+
+### On iPhone
+A native Expo app runs the same engine and the same five steps, with PDF, Word and Markdown sharing through the iOS share sheet.
 
 <p align="center">
-  <img src="docs/screenshots/iphone-landing.png" alt="Elevé on iPhone: landing page" width="32%" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/iphone-match.png" alt="Elevé on iPhone: job match" width="32%" />
+  <img src="docs/screenshots/iphone-matches.png" alt="iPhone app: matches" width="30%" />
+  &nbsp;
+  <img src="docs/screenshots/iphone-story.png" alt="iPhone app: build your story" width="30%" />
+  &nbsp;
+  <img src="docs/screenshots/iphone-review.png" alt="iPhone app: review and export" width="30%" />
 </p>
 
-## All the features
+### ATS scanner
+Already have a resume file? Drop in a PDF or Word resume and a posting to see a score and suggested fixes. The file is read in your browser and never uploaded. [Try it](https://eleve.cyclebyte.dev/scan/).
 
-- **Free ATS scanner** at `/scan/`. Upload a PDF, Word or text resume (parsed in the browser with pdf.js and mammoth, never uploaded), optionally paste a job posting, and get a score, missing keywords and fixes.
+## Scores you can read
 
-- **Multiple versions.** Master resume plus tailored copies, each with its own target job. Duplicate, rename, switch between versions, and see each one's ATS and match score on the dashboard.
-- **Job matching.** Paste a job posting and keywords are extracted instantly, in the browser. A dictionary of ~170 skills with aliases (`k8s` → Kubernetes, `postgres` → PostgreSQL…) is combined with detection of unknown tool names. Keywords are weighted by where they appear (requirements > responsibilities > nice-to-have).
-- **Drag-and-drop keywords.** Drag a missing keyword into your summary, any bullet (spacing is fixed automatically), or a skill group. Click a keyword to add it to skills. Drag skills to reorder them or move them between groups. Hide keywords that don't apply.
-- **Content library.** Save summaries, headlines, bullets and skills as you write them (☆ buttons, "Save all from resume", or the Library page). In the editor's Library tab everything is ranked against the current job posting, so you can click *Use*/*Add* or drag the best pieces into your resume. Swapped-out summaries are saved automatically, so nothing you write is lost.
-- **Quick tailor.** One click reorders skills and bullets by relevance, sets your headline to the job title, and adds any missing skills you tick, saved as a new version. It never invents experience.
-- **ATS checker.** A 0–100 score with actionable tips: keyword coverage, keywords backed by experience (not just listed), job title in headline, contact info, summary length, quantified bullets, action verbs, weak phrases ("responsible for"), bullet length, standard sections, page length, odd characters, and consistent dates.
-- **Fast export.** Text-based single-column PDF (selectable text, ATS friendly), Word `.docx`, plain text, Markdown, and JSON. Every dashboard card has a one-click PDF button.
-- **Sharing.** A read-only share link that carries the resume *inside the URL fragment* (compressed, never sent to any server), native share sheet with the PDF attached on mobile, copy as plain text, and Email, LinkedIn, WhatsApp, Telegram and X buttons.
-- **Backup and import.** Export all versions and your library to one JSON file and import them in another browser.
-- Installable on phones and desktops (PWA) and works offline after the first visit.
-- Dark mode, responsive layout, print stylesheet.
+Elevé reports two numbers and explains both.
+
+- **Job alignment** = 65% requirement coverage + 35% evidence-backed keywords. A skill shown in your experience counts fully; one that only appears in your skills list counts for less.
+- **Resume readiness** = formatting and parsing + content quality (quantified results, action verbs, weak phrases, structure).
+
+Every change says why the score moved. Repeating a keyword never adds points, and heavy repetition triggers a warning. The score never blocks export. These are estimates from fixed rules, not a prediction of how any employer will rank you. The full method is in [the engineering notes](docs/ENGINEERING.md#6-scoring-scorets).
+
+## Private and simple
+
+|  |  |
+| --- | --- |
+| 🔒 **Stays on your device** | Your library and applications live in your browser (IndexedDB) or on your iPhone. Back up or export any time. |
+| 🚫 **No data collected** | No account, analytics, cookies or trackers. A strict Content-Security-Policy stops the site from talking to any other domain. |
+| 🧠 **No AI service** | Matching and scoring are deterministic rules running locally. |
+| ✈️ **Works offline** | Install it to your home screen as a PWA. |
+
+Elevé costs nothing, with no ads or purchases. It's a static site with nothing to monetize.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  P[Job posting] --> K[Keyword engine<br/>~170 skills + aliases<br/>importance weighting]
-  R[Your resume] --> M[Match + ATS scoring]
-  K --> M
-  L[Content library] --> T[Rank snippets<br/>against the posting]
-  K --> T
-  M --> E[Fix it: drag keywords,<br/>quick tailor, reuse snippets]
-  T --> E
-  E --> X[Export PDF / Word<br/>or share a link]
+  P[Job posting] --> J[parseJob<br/>requirements, skills,<br/>years, education]
+  L[(Career library)] --> M[matchCareer<br/>evidence per requirement]
+  J --> M
+  M --> S[Story questions<br/>pick · write · skip]
+  S --> L
+  S --> D[buildDraft<br/>tailored copy with sourceIds]
+  D --> C[scoreResume<br/>alignment + readiness<br/>explainChange]
+  C --> X[Export PDF / Word<br/>save version]
 ```
 
-Everything above runs client-side in TypeScript. There is no backend: the site is plain static files, so it loads instantly, works offline and costs almost nothing to host.
+Everything runs client-side in TypeScript. There is no backend, so the site is plain static files. See **[docs/ENGINEERING.md](docs/ENGINEERING.md)** for parsing, matching strengths, the scoring formula, the data model, migration from earlier versions and the test plan.
 
 ## Tech stack
 
 | Layer | Tools |
 | --- | --- |
 | Web app | Next.js 16 (App Router, static export), React 19, TypeScript, Tailwind CSS 4 |
-| State and storage | Zustand, persisted to IndexedDB (auto-migrates from older localStorage data) |
-| Documents | jsPDF (PDF out), docx (Word out), pdf.js and mammoth (reading PDF and Word in the scanner) |
-| Sharing | lz-string compressed share links in the URL fragment |
+| Engine | Pure TypeScript shared by web and iPhone: job parsing, skill aliases and families, evidence matching, scoring |
+| State and storage | Zustand store factories with injected storage: IndexedDB on the web, AsyncStorage on iPhone |
+| Documents | jsPDF (PDF), docx (Word), pdf.js and mammoth (reading PDF and Word) |
 | iPhone | Expo SDK 58, React Native, expo-router, EAS Build and Submit |
-| Hosting and CI/CD | Azure Static Web Apps, GitHub Actions (type-check, tests, build, deploy, PR previews) |
+| Testing | node:test unit tests, Playwright browser journeys |
+| Hosting and CI/CD | Azure Static Web Apps, GitHub Actions (type-check, unit tests, build, browser journeys, deploy, PR previews) |
 
 ### Code map
 
 | Path | What it does |
 | --- | --- |
-| `src/lib/skills-dictionary.ts` | Known skills and aliases. Add your own here. |
-| `src/lib/keywords.ts` | Posting analysis (importance tagging, alias matching, unknown-term detection) and resume matching. |
-| `src/lib/ats.ts` | ATS checks and scoring. Each check is self-contained and easy to tune. |
-| `src/lib/snippets.ts`, `src/lib/library.ts` | Content library: harvesting, de-duplication, ranking against a posting, persisted store. |
-| `src/lib/ats-text.ts`, `src/lib/extract-text.ts` | ATS scanner: text extraction from PDF/DOCX and text-based scoring. |
-| `src/lib/tailor.ts` | Quick tailor: reordering and confirmed keyword insertion. |
-| `src/lib/export/` | PDF (jsPDF), DOCX (docx), Markdown and plain text, loaded on demand. |
-| `src/lib/share.ts` | Share links via lz-string in the URL fragment. |
-| `src/lib/store.ts` | Zustand store persisted to IndexedDB (see `src/lib/idb-storage.ts`). |
-| `src/components/` | Dashboard, editor, match and ATS panels, preview, menus. |
-
+| `src/lib/engine/` | The engine: `job.ts`, `match.ts`, `score.ts`, `application.ts`, `flow.ts`, `career.ts`, `import.ts`, `migrate.ts` |
+| `src/lib/skills-dictionary.ts` | Known skills, aliases and families. Add your own here. |
+| `src/lib/state/` | Store factories and the `useFlow` hook, shared by web and iPhone |
+| `src/lib/ats.ts`, `src/lib/ats-text.ts` | Format and content checks, and the text-based scanner |
+| `src/lib/export/` | PDF, DOCX, Markdown and plain text, loaded on demand |
+| `src/components/app/` | Web UI: home, the five steps, career library, applications |
+| `mobile/src/` | iPhone app screens and components |
+| `tests/`, `tests/e2e/` | Unit tests and browser journeys |
 
 ## Run it locally
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # unit tests for the keyword and ATS engine
+npm test           # unit tests for the engine
 npm run lint       # type-check
 npm run build      # static site in ./out
 npm start          # serve ./out locally
+npm run e2e        # browser journeys against ./out (needs Playwright + Chromium)
 ```
 
 Requires Node.js 22+. The iPhone app lives in [`mobile/`](mobile/README.md), with its own setup and App Store steps.
@@ -176,7 +195,7 @@ Requires Node.js 22+. The iPhone app lives in [`mobile/`](mobile/README.md), wit
 
 ### Azure Static Web Apps (CI/CD included)
 
-`.github/workflows/ci-cd.yml` type-checks, tests and builds every push and pull request, deploys `main` to production, and creates a preview URL for each pull request (removed when it closes).
+`.github/workflows/ci-cd.yml` type-checks, runs unit tests, builds, and runs the browser journeys on every push and pull request, deploys `main` to production, and creates a preview URL for each pull request (removed when it closes).
 
 1. In the Azure portal, create a **Static Web App** (Free plan). For **Deployment source** choose **Other**, so Azure doesn't add a workflow of its own.
 2. Open the app, choose **Manage deployment token**, and copy the token.
@@ -192,7 +211,7 @@ Until the secret exists, the workflow still builds and tests but skips deploymen
 
 ## Privacy
 
-Nothing is uploaded and nothing is collected. Resumes stay in your browser's IndexedDB (database `eleve`) or in the iPhone app's storage until you export or share them. Share links keep the data after the `#`, which browsers don't send to the host. Clearing site data deletes your resumes, so use **Back up all** now and then. Full details are in the [privacy policy](https://eleve.cyclebyte.dev/privacy/).
+Nothing is uploaded and nothing is collected. Your career library and applications stay in your browser's IndexedDB (database `eleve`) or in the iPhone app's storage until you export or share them. Share links keep the data after the `#`, which browsers don't send to the host. Clearing site data deletes them, so use **Download backup** in the career library now and then. Full details are in the [privacy policy](https://eleve.cyclebyte.dev/privacy/).
 
 ## Who made it
 

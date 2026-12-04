@@ -5,7 +5,7 @@ Copy these into App Store Connect. Apple's guideline 2.3.7 bars pricing terms in
 | Field | Value |
 | --- | --- |
 | Name | Elevé |
-| Subtitle (30 chars) | Tailor your resume to any job |
+| Subtitle (30 chars) | Fit your resume to the job |
 | Price | Free (tier 0) |
 | In-app purchases | None |
 | Category | Business (secondary: Productivity) |
@@ -14,36 +14,39 @@ Copy these into App Store Connect. Apple's guideline 2.3.7 bars pricing terms in
 
 ## Promotional text (170 chars)
 
-Tailor your resume to any job in minutes. Free and private: no ads, no in-app purchases, no account, no data collected. Your resume stays on your iPhone.
+Paste a job, see the experience you already have that fits, and build a tailored resume step by step. Free and private: no ads, no account, no data collected.
 
 ## Description
 
-Elevé (French for "elevated") helps you tailor your resume to every job posting.
+Elevé (French for "elevated") guides you from a job posting to a tailored resume.
 
-Paste a job description and Elevé shows which keywords you're missing, scores your resume like an applicant tracking system (ATS), and helps you fix it. Keep a master resume, make a tailored copy for each application, and export a clean PDF or Word file in seconds.
+Paste a job description. Elevé shows what the role asks for, finds the roles, achievements and projects from your history that support each requirement, and asks about the gaps one question at a time. It never adds anything you didn't write. Then refine each section and export a clean PDF or Word file.
 
-FREE IS A CORE FEATURE
-• No ads. Ever.
+Your career history is saved once in a reusable library, so every application starts further ahead.
+
+FREE
+• No ads.
 • No in-app purchases, no subscription, no premium tier.
 • No account or sign-up.
-• Every feature is free.
 
-FEATURES
-• Job match: see matched and missing keywords from any posting, with a match score.
-• One-tap tailoring: add missing skills and reorder bullets for the job.
-• ATS check: a score with specific fixes for formatting, keywords and wording.
-• Content library: save summaries, bullets, headlines and skills, and reuse the best ones for each job.
-• Multiple versions: a master resume plus a version per application.
-• Export: share a PDF or Word file, or back up everything to a file.
+HOW IT WORKS
+• The job: title, company, skills, requirements, years and education, ready to correct if needed.
+• Your matches: evidence from your own experience for each requirement, with the reason shown.
+• Your story: short questions about gaps. Pick an example, write a new one, or skip.
+• Refine: summary, experience, skills, projects and education, one section at a time.
+• Review: alignment from start to finish, supported requirements, remaining gaps, format checks, and PDF, Word or Markdown export.
+• Applications: track each one as Draft, Ready, Applied, Interviewing, Offer or Closed.
+
+Scores are transparent estimates that explain every change. They are not a prediction of any employer's decision.
 
 PRIVATE BY DESIGN: NO DATA COLLECTED
-Your resumes are stored only on your iPhone and are never uploaded. Elevé has no account, no analytics, no trackers and no ads, and makes no network requests of its own. We collect nothing.
+Your career library and applications are stored only on your iPhone and are never uploaded. Elevé has no account, no analytics, no trackers and no ads, and makes no network requests of its own. We collect nothing.
 
 Also on the web, free, at eleve.cyclebyte.dev.
 
 ## Keywords (100 chars)
 
-resume,cv,ats,job,tailor,keywords,career,builder,match,pdf,application,hiring
+resume,cv,ats,job,tailor,career,builder,match,pdf,application,interview,library
 
 ## URLs
 

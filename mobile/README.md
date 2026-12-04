@@ -1,10 +1,10 @@
 # Elevé for iPhone (Expo / React Native)
 
-The native app. It shares the keyword matching, ATS scoring, quick tailor and content-library logic with the web app (`../src/lib`), so scores are identical on both. Data is stored on the device (AsyncStorage), and backups use the same JSON format as the web app, so you can move between them.
+The native app. It runs the same engine and flow transitions as the web app (`../src/lib/engine`), so parsing, matching and scores are identical on both. Data is stored on the device (AsyncStorage). Backups use the same v2 JSON format as the web app (`{ library, applications }`), and older backups are migrated on restore.
 
-**Features:** multiple resume versions, job posting keyword match (tap a missing keyword to add it), quick tailor, content library ranked against the posting, ATS check, preview, and PDF / Word / Markdown export through the iOS share sheet (Mail, Files, AirDrop, LinkedIn…). It also has copy-as-text, an optional read-only share link, and backup/restore through Files.
+**The flow:** paste a job description, check what Elevé understood, review evidence-backed matches, answer questions about gaps (pick an example, write one, or skip), refine each section, then share a PDF, Word or Markdown file through the iOS share sheet. Also: a career library, application history with statuses, resume import by pasting text, copy as plain text, and backup and restore through Files.
 
-Free is a core feature: no ads, no in-app purchases, no account. The App Store listing text is in [`store/app-store.md`](store/app-store.md).
+There are no ads, purchases or accounts. The App Store listing text is in [`store/app-store.md`](store/app-store.md).
 
 ## Run it
 
@@ -41,8 +41,9 @@ Set the EAS environment variable `EXPO_PUBLIC_WEB_URL` to the web app's URL (e.g
 
 | Path | What |
 | --- | --- |
-| `src/app/` | Screens (Expo Router): resume list, resume editor with tabs, content library |
-| `src/components/` | Edit, Match, Library, ATS and Preview tabs, UI kit, menus |
-| `src/state/` | Zustand stores persisted to AsyncStorage |
+| `src/app/` | Screens (Expo Router): home, `apply/[id]` (the five steps), library, applications, import |
+| `src/components/Steps.tsx` | The five step screens |
+| `src/components/` | UI kit and menus |
+| `src/state/stores.ts` | Shared store factory (`../src/lib/state`) bound to AsyncStorage |
 | `src/lib/export.ts` | PDF (expo-print), DOCX, Markdown, share sheet, backups |
 | `../src/lib/` | Shared engine, imported as `@shared/*` (see `metro.config.js`) |

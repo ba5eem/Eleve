@@ -1,100 +1,158 @@
-import { useMemo, useState } from "react";
-import { FlatList, View } from "react-native";
-import type { Snippet, SnippetKind } from "@shared/types.ts";
-import { KIND_LABEL } from "@shared/snippets.ts";
-import { useLibrary } from "@/state/library";
-import { useResumes } from "@/state/resumes";
-import { actionMenu, confirm, notify } from "@/components/menu";
-import { Button, Card, Empty, Field, H, Row, Segmented, T } from "@/components/ui";
+import { useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { router } from "expo-router";
+import { librarySize, newCredential, newRole, roleLabel, sortRoles, type Achievement } from "@shared/engine/career.ts";
+import { addAchievement, addSkills, removeAchievement, removeSkill, updateAchievement, type Target } from "@shared/engine/library-ops.ts";
+import { useCareer } from "@/state/stores";
+import { confirm } from "@/components/menu";
+import { Button, Card, Chip, Field, H, IconButton, Row, T, useTheme } from "@/components/ui";
 
-const KINDS: SnippetKind[] = ["summary", "bullet", "headline", "skill"];
-
+/** Career library: canonical facts reused by every application. */
 export default function LibraryScreen() {
-  const { snippets, save, update, remove, harvest } = useLibrary();
-  const resumes = useResumes((s) => s.resumes);
-  const [kind, setKind] = useState<SnippetKind>("summary");
-  const [draft, setDraft] = useState("");
-  const [label, setLabel] = useState("");
-  const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
-
-  const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return snippets.filter((s) => s.kind === kind && (!q || `${s.text} ${s.context}`.toLowerCase().includes(q))).sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [snippets, kind, query]);
-
-  const add = () => {
-    const parts = kind === "skill" ? draft.split(",") : [draft];
-    const n = parts.filter((p) => save(kind, p.trim(), label.trim())).length;
-    if (n) setDraft("");
-    else notify("Already in your library");
-  };
-
-  const rowMenu = (sn: Snippet) =>
-    actionMenu(sn.text.slice(0, 60), [
-      { label: "Edit", run: () => setEditing(sn.id) },
-      ...KINDS.filter((k) => k !== sn.kind).map((k) => ({ label: `Move to ${KIND_LABEL[k]}`, run: () => update(sn.id, { kind: k }) })),
-      { label: "Delete", destructive: true, run: () => confirm("Delete from library?", "", "Delete", () => remove(sn.id)) },
-    ]);
+  const lib = useCareer((s) => s.library);
+  const setLibrary = useCareer((s) => s.setLibrary);
+  const [adding, setAdding] = useState(false);
+  const [role, setRole] = useState({ title: "", company: "", start: "", end: "", bullets: "" });
+  const [skill, setSkill] = useState("");
+  const size = librarySize(lib);
+  const p = lib.profile;
+  const setProfile = (k: "name" | "email" | "phone" | "location", v: string) => setLibrary((l) => ({ ...l, profile: { ...l.profile, [k]: v } }));
 
   return (
-    <FlatList
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 60 }}
-      data={list}
-      keyExtractor={(s) => s.id}
-      ListHeaderComponent={
-        <View style={{ gap: 12 }}>
-          <T muted>Build up summaries, bullets and skills over time. In a resume's Library tab they're ranked against the job posting.</T>
-          <Segmented value={kind} onChange={setKind} options={KINDS.map((k) => ({ id: k, label: { summary: "Summary", bullet: "Bullets", headline: "Titles", skill: "Skills" }[k] }))} />
-          <Card style={{ gap: 8 }}>
-            <H>New {KIND_LABEL[kind].replace(/s$/, "").toLowerCase()}</H>
-            <Field
-              multiline={kind === "summary" || kind === "bullet"}
-              value={draft}
-              onChangeText={setDraft}
-              placeholder={kind === "skill" ? "Kubernetes, Terraform (comma separated)" : kind === "headline" ? "Senior Full-Stack Engineer" : "Write it once, reuse it forever…"}
-            />
-            <Field value={label} onChangeText={setLabel} placeholder="Label (optional), e.g. “DevOps roles”" />
-            <Button kind="primary" title="Save" disabled={!draft.trim()} onPress={add} />
-          </Card>
-          <Row>
-            <Button
-              small
-              title="Collect from all resumes"
-              onPress={() => {
-                const n = resumes.reduce((sum, r) => sum + harvest(r), 0);
-                notify(n ? `Saved ${n} item${n > 1 ? "s" : ""}` : "Everything is already in your library");
-              }}
-            />
-          </Row>
-          <Field placeholder="Search…" value={query} onChangeText={setQuery} />
-          {!list.length && <Empty>{snippets.some((s) => s.kind === kind) ? "Nothing matches." : "Nothing saved here yet."}</Empty>}
-        </View>
-      }
-      renderItem={({ item: sn }) => (
-        <Card style={{ gap: 6 }}>
-          {editing === sn.id ? (
-            <>
-              <Field multiline autoFocus value={sn.text} onChangeText={(text) => update(sn.id, { text })} />
-              <Field value={sn.context} onChangeText={(context) => update(sn.id, { context })} placeholder="Label" />
-              <Button small title="Done" onPress={() => setEditing(null)} style={{ alignSelf: "flex-end" }} />
-            </>
-          ) : (
-            <>
-              <T>{sn.text}</T>
-              <Row>
-                <T muted small style={{ flex: 1 }} numberOfLines={1}>
-                  {[sn.context, sn.usedCount ? `used ${sn.usedCount}×` : ""].filter(Boolean).join(" · ")}
-                </T>
-                <Button small kind="ghost" title="Edit" onPress={() => setEditing(sn.id)} />
-                <Button small kind="ghost" title="⋯" onPress={() => rowMenu(sn)} />
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 80 }}>
+        <T muted>
+          Your work history, kept in one place and reused for every application. {size.roles} roles · {size.achievements} achievements · {size.skills} skills
+        </T>
+        <Button kind="primary" title="Paste a resume to import" onPress={() => router.push("/import")} />
+
+        <Section title="Contact details">
+          <Field label="Full name" value={p.name} onChangeText={(v) => setProfile("name", v)} />
+          <Field label="Email" value={p.email} onChangeText={(v) => setProfile("email", v)} keyboardType="email-address" autoCapitalize="none" />
+          <Field label="Phone" value={p.phone} onChangeText={(v) => setProfile("phone", v)} keyboardType="phone-pad" />
+          <Field label="Location" value={p.location} onChangeText={(v) => setProfile("location", v)} />
+          <Field label="Links (one per line)" multiline autoCapitalize="none" value={p.links.join("\n")} onChangeText={(v) => setLibrary((l) => ({ ...l, profile: { ...l.profile, links: v.split("\n").map((x) => x.trim()).filter(Boolean) } }))} />
+        </Section>
+
+        <Section title="Experience">
+          {lib.roles.map((r) => (
+            <Card key={r.id} style={{ gap: 8 }}>
+              <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+                <View style={{ flex: 1 }}>
+                  <T style={{ fontWeight: "600" }}>{roleLabel(r)}</T>
+                  <T muted small>{[r.start, r.end].filter(Boolean).join(" – ")}</T>
+                </View>
+                <IconButton icon="✕" label={`Delete ${roleLabel(r)}`} onPress={() => confirm(`Delete ${roleLabel(r)}?`, "Applications you already made keep their copy.", "Delete", () => setLibrary((l) => ({ ...l, roles: l.roles.filter((x) => x.id !== r.id) })))} />
               </Row>
-            </>
+              <Achievements items={r.achievements} target={{ kind: "role", id: r.id }} />
+            </Card>
+          ))}
+          {adding ? (
+            <Card style={{ gap: 8 }}>
+              <Field label="Job title" value={role.title} onChangeText={(v) => setRole({ ...role, title: v })} />
+              <Field label="Company" value={role.company} onChangeText={(v) => setRole({ ...role, company: v })} />
+              <Row>
+                <Field label="Start" value={role.start} onChangeText={(v) => setRole({ ...role, start: v })} placeholder="Mar 2021" style={{ flex: 1 }} />
+                <Field label="End" value={role.end} onChangeText={(v) => setRole({ ...role, end: v })} placeholder="Present" style={{ flex: 1 }} />
+              </Row>
+              <Field label="What did you do there? One achievement per line" multiline value={role.bullets} onChangeText={(v) => setRole({ ...role, bullets: v })} style={{ minHeight: 100 }} />
+              <Button
+                kind="primary"
+                title="Add role"
+                disabled={!role.title.trim() && !role.company.trim()}
+                onPress={() => {
+                  setLibrary((l) => ({ ...l, roles: sortRoles([...l.roles, newRole(role, role.bullets.split("\n"), "manual")]) }));
+                  setRole({ title: "", company: "", start: "", end: "", bullets: "" });
+                  setAdding(false);
+                }}
+              />
+            </Card>
+          ) : (
+            <Button title="+ Add a role" onPress={() => setAdding(true)} />
           )}
-        </Card>
-      )}
-    />
+        </Section>
+
+        {lib.projects.length > 0 && (
+          <Section title="Projects">
+            {lib.projects.map((pr) => (
+              <Card key={pr.id} style={{ gap: 6 }}>
+                <T style={{ fontWeight: "600" }}>{pr.name}</T>
+                {!!pr.description && <T muted small>{pr.description}</T>}
+                <Achievements items={pr.achievements} target={{ kind: "project", id: pr.id }} />
+              </Card>
+            ))}
+          </Section>
+        )}
+
+        {lib.loose.length > 0 && (
+          <Section title="Other achievements">
+            <Card>
+              <Achievements items={lib.loose} target={{ kind: "loose" }} />
+            </Card>
+          </Section>
+        )}
+
+        <Section title="Skills">
+          <Row wrap>
+            {lib.skills.map((s) => (
+              <Chip key={s} label={s} right="✕" onPress={() => setLibrary((l) => removeSkill(l, s))} />
+            ))}
+          </Row>
+          <Row>
+            <Field value={skill} onChangeText={setSkill} placeholder="Add skills, separated by commas" style={{ flex: 1 }} accessibilityLabel="Add skills" onSubmitEditing={() => { setLibrary((l) => addSkills(l, skill.split(","))); setSkill(""); }} />
+            <Button title="Add" disabled={!skill.trim()} onPress={() => { setLibrary((l) => addSkills(l, skill.split(","))); setSkill(""); }} />
+          </Row>
+        </Section>
+
+        <Section title="Education and certifications">
+          {lib.credentials.map((c, i) => (
+            <Card key={c.id} style={{ gap: 6 }}>
+              <Field label={c.kind === "education" ? "Degree" : "Certification"} value={c.title} onChangeText={(v) => setLibrary((l) => ({ ...l, credentials: l.credentials.map((x, j) => (j === i ? { ...x, title: v } : x)) }))} />
+              <Row>
+                <Field label={c.kind === "education" ? "School" : "Issuer"} value={c.org} style={{ flex: 1 }} onChangeText={(v) => setLibrary((l) => ({ ...l, credentials: l.credentials.map((x, j) => (j === i ? { ...x, org: v } : x)) }))} />
+                <Field label="Year" value={c.year} style={{ width: 80 }} onChangeText={(v) => setLibrary((l) => ({ ...l, credentials: l.credentials.map((x, j) => (j === i ? { ...x, year: v } : x)) }))} />
+              </Row>
+              <Button small kind="danger" title="Delete" onPress={() => setLibrary((l) => ({ ...l, credentials: l.credentials.filter((x) => x.id !== c.id) }))} />
+            </Card>
+          ))}
+          <Row>
+            <Button small title="+ Education" onPress={() => setLibrary((l) => ({ ...l, credentials: [...l.credentials, newCredential("education", "")] }))} />
+            <Button small title="+ Certification" onPress={() => setLibrary((l) => ({ ...l, credentials: [...l.credentials, newCredential("certification", "")] }))} />
+          </Row>
+        </Section>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <H style={{ fontSize: 18 }}>{title}</H>
+      {children}
+    </View>
+  );
+}
+
+function Achievements({ items, target }: { items: Achievement[]; target: Target }) {
+  const t = useTheme();
+  const setLibrary = useCareer((s) => s.setLibrary);
+  const [text, setText] = useState("");
+  return (
+    <View style={{ gap: 6 }}>
+      {items.map((a) => (
+        <Row key={a.id} style={{ alignItems: "flex-start" }}>
+          <View style={{ flex: 1 }}>
+            <Field multiline value={a.text} onChangeText={(v) => setLibrary((l) => updateAchievement(l, a.id, v))} accessibilityLabel="Achievement" />
+            {a.usedIn.length > 0 && <T muted small style={{ color: t.muted }}>Used in {a.usedIn.length} application{a.usedIn.length > 1 ? "s" : ""}</T>}
+          </View>
+          <IconButton icon="✕" label="Delete achievement" onPress={() => setLibrary((l) => removeAchievement(l, a.id))} />
+        </Row>
+      ))}
+      <Row>
+        <Field value={text} onChangeText={setText} placeholder="Add an achievement" style={{ flex: 1 }} accessibilityLabel="New achievement" />
+        <Button small title="Add" disabled={!text.trim()} onPress={() => { setLibrary((l) => addAchievement(l, target, text, "manual").library); setText(""); }} />
+      </Row>
+    </View>
   );
 }

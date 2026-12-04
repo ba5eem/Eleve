@@ -14,7 +14,7 @@ Copy these into App Store Connect. Apple's guideline 2.3.7 bars pricing terms in
 
 ## Promotional text (170 chars)
 
-Paste a job, see the experience you already have that fits, and build a tailored resume step by step. Free and private: no ads, no account, no data collected.
+Paste a job, see the experience you already have that fits, and build a tailored resume step by step. Free and private: no ads, no in-app purchases, no data collected.
 
 ## Description
 
@@ -24,10 +24,11 @@ Paste a job description. Elevé shows what the role asks for, finds the roles, a
 
 Your career history is saved once in a reusable library, so every application starts further ahead.
 
-FREE
-• No ads.
+FREE IS A CORE FEATURE
+• No ads. Ever.
 • No in-app purchases, no subscription, no premium tier.
 • No account or sign-up.
+• Every feature is free.
 
 HOW IT WORKS
 • The job: title, company, skills, requirements, years and education, ready to correct if needed.

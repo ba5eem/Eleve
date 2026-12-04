@@ -135,7 +135,7 @@ export default function Home() {
           </View>
         )}
         <T muted small style={{ textAlign: "center" }}>
-          Everything stays on this device.
+          Elevé is free and private. No ads, no in-app purchases, no account, no data collected. Everything stays on this device.
         </T>
       </ScrollView>
     </KeyboardAvoidingView>

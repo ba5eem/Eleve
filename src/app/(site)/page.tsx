@@ -12,7 +12,7 @@ const FEATURES = [
   { icon: "📊", title: "ATS score with real tips", body: "A 0–100 score for keyword coverage, readable contact info, standard sections, quantified results, action verbs and weak phrases, with a fix for each." },
   { icon: "🗂️", title: "Unlimited versions", body: "Keep a master resume and spin off a tailored copy for every application. See every version's score at a glance." },
   { icon: "📚", title: "Content library", body: "Write ten summaries and fifty bullets once. For each new job, Elevé ranks them against the posting so you can drop in the best ones." },
-  { icon: "📄", title: "Clean PDF & Word export", body: "Single-column, text-based files that applicant tracking systems can actually read. Also plain text, Markdown and JSON." },
+  { icon: "📄", title: "Clean PDF & Word export", body: "Single-column, text-based files that are easy for applicant tracking systems to parse. Also plain text, Markdown and JSON." },
   { icon: "🔗", title: "Share anywhere", body: "Send a read-only link, or share the PDF straight to email, LinkedIn, WhatsApp or Telegram from your phone." },
 ];
 
@@ -32,8 +32,8 @@ const FAQ = [
     a: "In your browser's own database (IndexedDB) on your device, and nowhere else. IndexedDB holds far more than older browser storage, and Elevé asks the browser to keep it from being cleared automatically. There's no account and no database. Use “Back up all” to save a file you can restore on another device. Share links carry the resume inside the link itself, after the #, which browsers never send to a server.",
   },
   {
-    q: "Will my resume pass Workday, Greenhouse, Lever…?",
-    a: "Elevé exports the format every ATS handles best: one column, real text, standard headings, no tables or images. The score is a heuristic modeled on how ATS and recruiters screen, not a guarantee, but it catches the mistakes that most often get resumes filtered out.",
+    q: "Will applicant tracking systems (Workday, Greenhouse, Lever…) read my resume?",
+    a: "Elevé exports a simple format that applicant tracking systems generally parse well: one column, real text, standard headings, no tables or images. The score is a rough guide based on common ATS and recruiter practices, not a prediction of results. It flags common formatting and keyword issues so you can decide what to fix.",
   },
   {
     q: "Does it use AI or send my resume to one?",
@@ -61,7 +61,7 @@ export default function Landing() {
             <h1 className="mt-6 text-[2.6rem] leading-[1.05] font-bold tracking-tight sm:text-6xl lg:text-[3.7rem]">
               Tailor every resume.
               <br />
-              <span className="rt-gradient-text">Land more interviews.</span>
+              <span className="rt-gradient-text">Match it to the job.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70">
               <em className="font-serif not-italic">Elevé</em> (French for “elevated”) matches your resume to any job posting in seconds,
@@ -88,11 +88,10 @@ export default function Landing() {
       <section className="mx-auto max-w-4xl px-6 py-24 text-center">
         <Reveal>
           <p className="text-sm font-semibold tracking-wider text-accent uppercase">Why it matters</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Software reads your resume before a person does.</h2>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Many resumes are read by software first.</h2>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted">
-            Most companies run applications through an applicant tracking system that ranks them by how well they match the job. A
-            great resume with the wrong keywords can sink to the bottom of the pile. Elevé makes tailoring every application fast enough
-            that you actually do it.
+            Many employers use an applicant tracking system to sort applications, and recruiters often search them by keyword. Elevé
+            shows how your resume lines up with each posting and makes tailoring every application quick enough that you actually do it.
           </p>
         </Reveal>
       </section>
@@ -330,7 +329,7 @@ export default function Landing() {
       <section className="px-6 pb-24">
         <Reveal>
           <div className="mx-auto max-w-4xl rounded-3xl border border-line bg-surface p-10 text-center sm:p-14">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Your next interview starts with a better match.</h2>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Tailor your next application in minutes.</h2>
             <p className="mt-4 text-lg text-muted">Free, private and ready in seconds. No sign-up required.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link href="/app/" className="btn btn-primary px-6 py-3 text-base">

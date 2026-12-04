@@ -4,7 +4,7 @@
 
 # Elevé
 
-**Tailor every resume. Land more interviews.**
+**Tailor every resume. Match it to the job.**
 
 Match your resume to any job posting in seconds, see the keywords you're missing, drag them in,<br/>
 check an ATS-style score, and download a clean PDF or Word file. All in your browser.

@@ -43,7 +43,7 @@ Also on the web, free, at eleve.cyclebyte.dev.
 
 ## Keywords (100 chars)
 
-resume,cv,ats,job,tailor,keywords,career,interview,builder,match,pdf,application,hiring
+resume,cv,ats,job,tailor,keywords,career,builder,match,pdf,application,hiring
 
 ## URLs
 

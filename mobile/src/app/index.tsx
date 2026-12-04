@@ -1,3 +1,4 @@
+import * as Clipboard from "expo-clipboard";
 import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { Stack, router } from "expo-router";
@@ -73,6 +74,15 @@ export default function Home() {
           style={{ minHeight: 180, maxHeight: 320 }}
         />
         <Button kind="primary" title="Find my matches →" disabled={words < 15} onPress={start} />
+        {!posting && (
+          <Button
+            title="Paste from clipboard"
+            onPress={async () => {
+              const text = (await Clipboard.getStringAsync()).trim();
+              if (text) setPosting(text);
+            }}
+          />
+        )}
         {!posting && <Button kind="ghost" title="Try it with a sample job" onPress={trySample} />}
 
         {empty ? (

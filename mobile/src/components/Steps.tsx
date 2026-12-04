@@ -6,6 +6,7 @@ import {
   draftToResume,
   recordScore,
   saveVersion,
+  setStatus,
   SECTION_LABEL,
   sectionAdvice,
   sectionsFor,
@@ -15,7 +16,8 @@ import {
   type Draft,
   type ResumeSection,
 } from "@shared/engine/application.ts";
-import { answerWithNew, confirmEvidence, finishExport, rejectEvidence, setDraft, skipRequirement, unconfirmEvidence } from "@shared/engine/flow.ts";
+import { answerWithNew, confirmEvidence, finishExport, rejectEvidence, setDraft, skipRequirement, unconfirmEvidence, unskipRequirement } from "@shared/engine/flow.ts";
+import { biggestGains } from "@shared/engine/score.ts";
 import { findSimilarAchievements, isLibraryEmpty, roleLabel } from "@shared/engine/career.ts";
 import { addSkills } from "@shared/engine/library-ops.ts";
 import type { Target } from "@shared/engine/library-ops.ts";
@@ -438,7 +440,7 @@ export function ReviewStep({ flow }: P) {
         </Row>
         <Button kind="ghost" title="Copy as plain text" onPress={() => copyPlainText(resume).then(() => notify("Copied", "Ready to paste into an application form."))} />
         {shareLink(resume) && <Button kind="ghost" title="Share read-only link" onPress={() => shareResumeLink(resume)} />}
-        <Button small kind="ghost" title={`Status: ${STATUSES.find((s) => s.id === app.status)?.label} ▾`} onPress={() => actionMenu("Application status", STATUSES.map((s) => ({ label: s.label, run: () => setApp((a) => ({ ...a, status: s.id })) })))} />
+        <Button small kind="ghost" title={`Status: ${STATUSES.find((s) => s.id === app.status)?.label} ▾`} onPress={() => actionMenu("Application status", STATUSES.map((s) => ({ label: s.label, run: () => setApp((a) => setStatus(a, s.id)) })))} />
       </Card>
       <Card style={{ gap: 10 }}>
         <Row style={{ justifyContent: "space-between" }}>
@@ -455,6 +457,27 @@ export function ReviewStep({ flow }: P) {
         {bar("Content quality", score.quality)}
         <T muted small>Estimates from fixed rules, not a prediction of any employer&apos;s system.</T>
       </Card>
+      {biggestGains(score, 3).length > 0 && (
+        <Card style={{ gap: 10 }}>
+          <H>Where your score could still grow</H>
+          <T small muted>Only act on these if they&apos;re true for you.</T>
+          {biggestGains(score, 3).map((g) => (
+            <View key={g.requirementId} style={{ gap: 4, borderTopWidth: 1, borderColor: t.border, paddingTop: 8 }}>
+              <Row style={{ justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
+                <T small style={{ flex: 1, fontWeight: "600" }}>{g.text}</T>
+                <T small style={{ color: t.accent, fontWeight: "700" }}>about +{g.points}</T>
+              </Row>
+              <T small muted>{g.advice}</T>
+              <Button
+                small
+                title={g.action === "add-example" ? "Add an example" : "Edit experience"}
+                style={{ alignSelf: "flex-start" }}
+                onPress={() => setApp((a) => (g.action === "add-example" ? { ...unskipRequirement(a, g.requirementId), step: "story" } : { ...a, step: "resume", section: "experience" }))}
+              />
+            </View>
+          ))}
+        </Card>
+      )}
       <Card style={{ gap: 6 }}>
         <H>Requirements</H>
         <T small style={{ color: t.good }}>✓ {supported.length} of {score.requirements.length} fully supported</T>

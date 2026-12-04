@@ -228,7 +228,7 @@ function Alt({ label, text, onUse }: { label: string; text: string; onUse: () =>
     <li className="rounded-lg border border-line px-3 py-2">
       <p className="text-xs text-muted">{label}</p>
       <p className="mt-1">{text}</p>
-      <button className="link mt-1 text-xs" onClick={onUse}>
+      <button className="btn btn-sm btn-soft mt-2" onClick={onUse}>
         Use this
       </button>
     </li>

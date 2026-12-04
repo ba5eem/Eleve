@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { STATUSES, STEPS, stepIndex } from "@shared/engine/application.ts";
+import { followUpHint, setStatus, statusSince, STATUSES, STEPS, stepIndex } from "@shared/engine/application.ts";
 import { useApplications } from "@/state/stores";
 import { actionMenu, confirm } from "@/components/menu";
 import { Card, Empty, Row, T } from "@/components/ui";
@@ -23,7 +23,7 @@ export default function ApplicationsScreen() {
           onPress={() => router.push(`/apply/${a.id}`)}
           onLongPress={() =>
             actionMenu(a.job.title || "Application", [
-              ...STATUSES.map((s) => ({ label: `Mark as ${s.label}`, run: () => update(a.id, (x) => ({ ...x, status: s.id })) })),
+              ...STATUSES.map((s) => ({ label: `Mark as ${s.label}`, run: () => update(a.id, (x) => setStatus(x, s.id)) })),
               { label: "Delete", destructive: true, run: () => confirm("Delete this application?", "Your career library is not affected.", "Delete", () => remove(a.id)) },
             ])
           }
@@ -38,6 +38,7 @@ export default function ApplicationsScreen() {
               </View>
               <T muted small>{STATUSES.find((s) => s.id === a.status)?.label}</T>
             </Row>
+            {followUpHint(a) ? <T small style={{ marginTop: 4, opacity: 0.8 }}>{followUpHint(a)}</T> : statusSince(a) != null && a.status !== "draft" ? <T muted small style={{ marginTop: 4 }}>{`Since ${new Date(statusSince(a)!).toLocaleDateString()}`}</T> : null}
           </Card>
         </Pressable>
       )}

@@ -144,7 +144,7 @@ function QuestionCard({
                     {s.where} · {s.reason}
                   </p>
                 </div>
-                <button className="btn shrink-0" onClick={() => onUse(s.id)}>
+                <button className="btn btn-soft shrink-0" onClick={() => onUse(s.id)}>
                   Use this
                 </button>
               </li>

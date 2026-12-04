@@ -360,3 +360,24 @@ test("accessibility basics: every control has a name on every step", async () =>
   await toReview(page);
   await audit("review");
 });
+
+test("review points to the biggest remaining gains, and contact details say they stay on the device", async () => {
+  const page = await newPage();
+  await loadSample(page);
+  await startApplication(page, PLATFORM);
+  await toMatches(page);
+  await toStory(page);
+  await toResume(page);
+  await toReview(page);
+  const panel = page.locator("section", { has: page.getByRole("heading", { name: "Where your score could still grow" }) });
+  await panel.waitFor();
+  assert.ok((await panel.locator("li").count()) >= 1);
+  const action = panel.getByRole("button", { name: /Add an example|Edit experience/ }).first();
+  const label = await action.innerText();
+  await action.click();
+  await page.getByRole("heading", { name: label.includes("example") ? "Build your story" : "Refine your resume" }).waitFor();
+
+  await page.goto(`${BASE}/library/`);
+  await page.getByText("Stored only in this browser.").waitFor();
+  assert.ok(await page.getByText(/never sent to us/).isVisible());
+});

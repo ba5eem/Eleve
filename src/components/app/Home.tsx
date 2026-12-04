@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApplications, useCareer, useReady } from "@/lib/store";
@@ -22,6 +22,8 @@ export function Home() {
   const note = useCareer((s) => s.migrationNote);
   const dismissNote = useCareer((s) => s.dismissNote);
   const [posting, setPosting] = useState("");
+  const [canPaste, setCanPaste] = useState(false);
+  useEffect(() => setCanPaste(typeof navigator !== "undefined" && !!navigator.clipboard?.readText), []);
   const [importOpen, setImportOpen] = useState(false);
   const [roleOpen, setRoleOpen] = useState(false);
 
@@ -82,6 +84,23 @@ export function Home() {
             <button type="submit" className="btn btn-primary btn-lg" disabled={words < 15}>
               Find my matches →
             </button>
+            {!posting && canPaste && (
+              <button
+                type="button"
+                className="btn btn-lg"
+                onClick={async () => {
+                  try {
+                    const text = (await navigator.clipboard.readText()).trim();
+                    if (text) setPosting(text);
+                    else toast("Your clipboard is empty. Copy the job description first.");
+                  } catch {
+                    toast("Couldn't read the clipboard. Paste into the box instead.");
+                  }
+                }}
+              >
+                Paste from clipboard
+              </button>
+            )}
             {!posting && (
               <button type="button" className="link text-sm" onClick={trySample}>
                 Try it with a sample job

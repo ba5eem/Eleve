@@ -82,7 +82,7 @@ export function JobStep({ flow, onNext }: P & { onNext: () => void }) {
         {all && job.requirements.map((r) => <T key={r.id} small>• {r.text} <T small muted>({KIND[r.kind]})</T></T>)}
         {app.ignored.length > 0 && <Button small kind="ghost" title={`Ignoring ${app.ignored.join(", ")} · Undo`} onPress={() => setApp((a) => ({ ...a, ignored: [] }))} />}
       </Card>
-      <Button kind="primary" title="Find my matches →" onPress={onNext} />
+      <Button kind="primary" title="Looks right: show my matches →" onPress={onNext} />
     </View>
   );
 }
@@ -161,7 +161,11 @@ export function MatchesStep({ flow, onNext }: P & { onNext: () => void }) {
 
 function ReqCard({ m, confirmed, onUse, onUndo, onReject }: { m: RequirementMatch; confirmed: string[]; onUse: (id: string) => void; onUndo: (id: string) => void; onReject: (id: string) => void }) {
   const t = useTheme();
-  const ev = m.evidence.filter((e) => e.kind === "achievement").slice(0, m.coverage === "strong" ? 1 : 2);
+  const all = m.evidence.filter((e) => e.kind === "achievement");
+  // Strong matches need no action, so their evidence starts folded to keep the screen short.
+  const folded = m.coverage === "strong" && !confirmed.length;
+  const [open, setOpen] = useState(!folded);
+  const ev = open ? all.slice(0, 2) : [];
   return (
     <Card style={{ gap: 6 }}>
       <T style={{ fontWeight: "600" }}>{m.requirement.text}</T>
@@ -182,6 +186,7 @@ function ReqCard({ m, confirmed, onUse, onUndo, onReject }: { m: RequirementMatc
           </View>
         );
       })}
+      {folded && all.length > 0 && <Button small kind="ghost" title={open ? "Hide the evidence" : `See the evidence (${all.length})`} onPress={() => setOpen((v) => !v)} style={{ alignSelf: "flex-start" }} />}
     </Card>
   );
 }
@@ -389,7 +394,7 @@ export function ResumeStep({ flow, onNext, scrollTop }: P & { onNext: () => void
       <Card style={{ gap: 6, backgroundColor: t.surface2 }}>
         {advice.strengths.map((s, i) => <T key={`s${i}`} small style={{ color: t.good }}>✓ {s}</T>)}
         {advice.suggestions.map((s, i) => <T key={`i${i}`} small>→ {s}</T>)}
-        <Button small title="✨ Improve this section" onPress={improve} style={{ marginTop: 4 }} />
+        <Button small title="Suggest an improvement" onPress={improve} style={{ marginTop: 4 }} />
       </Card>
       <Button kind="primary" title={idx < sections.length - 1 ? `Continue: ${short[sections[idx + 1]]} →` : "Review my resume →"} onPress={() => (idx < sections.length - 1 ? goSection(sections[idx + 1]) : (goSection(section), onNext()))} />
     </View>

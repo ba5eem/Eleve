@@ -112,7 +112,7 @@ async function startApplication(page, posting) {
 }
 
 async function toMatches(page) {
-  await page.getByRole("button", { name: "Find my matches →" }).click();
+  await page.getByRole("button", { name: "Looks right: show my matches →" }).click();
   await page.getByRole("heading", { name: "Your matches" }).waitFor();
 }
 
@@ -188,6 +188,7 @@ test("returning user: detailed posting is analyzed and matched against the libra
   await toMatches(page);
   await page.getByText(/We found \d+ matching skills? and \d+ experiences?/).waitFor();
   assert.ok(await page.getByText("Docker → Kubernetes").isVisible(), "transferable skill is explained");
+  for (let b = page.getByRole("button", { name: /See the evidence/ }); await b.count(); ) await b.first().click();
   assert.ok(await page.getByText(/Mentions CI\/CD/).first().isVisible(), "evidence says why it matched");
   assert.ok((await alignment(page)) > 0);
 });
@@ -232,7 +233,7 @@ test("reusing achievements from a previous application, without re-entering anyt
   await startApplication(page, `Site Reliability Engineer\nAcme Cloud\n\nRequirements\n- Experience running Kubernetes in production\n- Terraform for infrastructure`);
   await toMatches(page);
   const card = page.locator("li.card", { hasText: "Experience running Kubernetes in production" });
-  const more = card.getByRole("button", { name: /Show \d+ more/ });
+  const more = card.getByRole("button", { name: /Show \d+ more|See the evidence/ });
   if (await more.count()) await more.click();
   await card.getByText(/Moved 12 services onto Kubernetes/).waitFor();
   assert.ok(await card.getByText("Mentions Kubernetes").isVisible());
@@ -257,7 +258,7 @@ test("leaving midway and resuming later, then revisiting an earlier step keeps e
   await page.getByRole("button", { name: /Story/ }).first().click();
   await page.getByRole("heading", { name: "Build your story" }).waitFor();
   await addExample(page, "Ran the on-call rotation and added Grafana dashboards with Prometheus alerts for 30 services.");
-  await page.getByRole("navigation", { name: "Application steps" }).getByRole("button", { name: /Resume/ }).click();
+  await page.getByRole("navigation", { name: "Application steps" }).getByRole("button", { name: /Refine/ }).click();
   await page.getByRole("heading", { name: "Refine your resume" }).waitFor();
   assert.equal(await page.getByLabel("Professional summary").inputValue(), "Engineer who automates the boring parts. Custom summary for this job.", "earlier edits survive");
   await page.getByRole("button", { name: "2. Experience" }).click();

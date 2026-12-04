@@ -99,7 +99,7 @@ export function JobStep({ flow, onNext }: { flow: Flow; onNext: () => void }) {
 
       <StepFooter>
         <button className="btn btn-primary btn-lg" onClick={onNext}>
-          Find my matches →
+          Looks right: show my matches →
         </button>
       </StepFooter>
     </div>

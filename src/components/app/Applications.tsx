@@ -36,7 +36,17 @@ export function ApplicationsPage() {
         </div>
       )}
       {list.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-muted">{apps.length ? "Nothing with this status." : "No applications yet. Paste a job description on the home screen to start one."}</p>
+        <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-muted">{apps.length ? (
+            "Nothing with this status."
+          ) : (
+            <>
+              No applications yet.{" "}
+              <Link href="/app/" className="link">
+                Paste a job description
+              </Link>{" "}
+              to start one.
+            </>
+          )}</p>
       ) : (
         <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
           {list.map((a) => (

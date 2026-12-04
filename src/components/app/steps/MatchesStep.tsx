@@ -42,7 +42,7 @@ export function MatchesStep({ flow, onBack, onNext }: { flow: Flow; onBack: () =
         </div>
         <ImportResume open={importOpen} onClose={() => setImportOpen(false)} />
         {roleOpen && <RoleForm open onClose={() => setRoleOpen(false)} />}
-        <StepFooter onBack={onBack}>
+        <StepFooter onBack={onBack} backLabel="Job">
           <button className="btn" onClick={onNext}>
             Skip and answer questions instead
           </button>
@@ -146,7 +146,7 @@ export function MatchesStep({ flow, onBack, onNext }: { flow: Flow; onBack: () =
         </details>
       )}
 
-      <StepFooter onBack={onBack}>
+      <StepFooter onBack={onBack} backLabel="Job">
         <button className="btn btn-primary btn-lg" onClick={onNext}>
           Continue: build your story →
         </button>
@@ -202,10 +202,13 @@ interface CardActions {
   onReject: (e: Evidence) => void;
 }
 
+const confirmed0 = (app: CardActions["app"], m: RequirementMatch) => (app.confirmed[m.requirement.id] ?? []).length > 0;
+
 function RequirementCard({ m, app, onConfirm, onUnconfirm, onReject }: { m: RequirementMatch } & CardActions) {
   const [more, setMore] = useState(false);
   const ev = m.evidence.filter((e) => e.kind !== "years" || m.evidence.length === 1);
-  const initial = m.coverage === "strong" ? 1 : 2;
+  // Strong matches need no action, so their evidence starts folded to keep the page short.
+  const initial = m.coverage === "strong" && !confirmed0(app, m) ? 0 : 2;
   const shown = more ? ev : ev.slice(0, initial);
   const confirmed = new Set(app.confirmed[m.requirement.id] ?? []);
   return (
@@ -253,7 +256,7 @@ function RequirementCard({ m, app, onConfirm, onUnconfirm, onReject }: { m: Requ
       )}
       {ev.length > initial && (
         <button className="link mt-2 text-xs" onClick={() => setMore((v) => !v)}>
-          {more ? "Show fewer" : `Show ${ev.length - initial} more`}
+          {initial === 0 ? (more ? "Hide the evidence" : `See the evidence (${ev.length})`) : more ? "Show fewer" : `Show ${ev.length - initial} more`}
         </button>
       )}
     </li>

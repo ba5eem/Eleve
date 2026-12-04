@@ -47,10 +47,9 @@ export function StoryStep({ flow, onBack, onNext }: { flow: Flow; onBack: () => 
             onSkip={() => setApp((a) => skipRequirement(a, q.requirementId))}
           />
           <p className="text-sm text-muted">
-            {questions.length - 1 > 0 ? `${questions.length - 1} more after this.` : "This is the last one."}{" "}
-            <button className="link" onClick={onNext}>
-              Skip the rest and build my resume
-            </button>
+            {questions.length - 1 > 0
+              ? `${questions.length - 1} more after this. Skip any you like, or build your resume whenever you're ready.`
+              : "This is the last one."}
           </p>
         </>
       ) : (
@@ -219,7 +218,7 @@ function QuestionCard({
       </div>
 
       <div className="mt-5 border-t border-line pt-4">
-        <button className="text-sm text-muted hover:text-fg hover:underline" onClick={onSkip}>
+        <button className="btn btn-ghost -ml-3 text-muted" onClick={onSkip}>
           I don&apos;t have this. Skip for now
         </button>
       </div>

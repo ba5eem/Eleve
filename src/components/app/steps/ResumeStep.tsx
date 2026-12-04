@@ -151,7 +151,7 @@ export function ResumeStep({ flow, onBack, onNext }: { flow: Flow; onBack: () =>
             </div>
           )}
           <button className="btn w-full" onClick={improve}>
-            ✨ Improve this section
+            Suggest an improvement
           </button>
         </aside>
       </div>
@@ -364,8 +364,8 @@ function SkillsEditor({ flow, draft, edit }: EditorProps) {
             <span key={s} className="inline-flex items-center">
               <Chip tone={jobSkills.has(canonicalSkill(s).toLowerCase()) ? "good" : "neutral"} onRemove={() => edit((d) => void d.skills.splice(i, 1))} removeLabel={`Remove ${s}`}>
                 {i > 0 && (
-                  <button className="-ml-1 mr-0.5 opacity-60 hover:opacity-100" aria-label={`Move ${s} earlier`} onClick={() => edit((d) => { [d.skills[i - 1], d.skills[i]] = [d.skills[i], d.skills[i - 1]]; })}>
-                    ‹
+                  <button className="-ml-1 mr-0.5 opacity-60 hover:opacity-100" aria-label={`Move ${s} earlier`} title="Move earlier" onClick={() => edit((d) => { [d.skills[i - 1], d.skills[i]] = [d.skills[i], d.skills[i - 1]]; })}>
+                    ←
                   </button>
                 )}
                 {s}

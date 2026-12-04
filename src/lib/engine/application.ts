@@ -13,8 +13,8 @@ import {
 import { parseJob, type JobProfile } from "./job.ts";
 import { matchCareer, type MatchReport } from "./match.ts";
 import { scoreResume, type ScoreBreakdown } from "./score.ts";
-import { canonicalSkill, mentions } from "./skills.ts";
-import { overlap, tokenSet } from "./text.ts";
+import { canonicalSkill, mentions, skillKind } from "./skills.ts";
+import { overlap, sharedTokens, tokenSet } from "./text.ts";
 
 /**
  * A job application: one opportunity, the user's decisions about it, and a
@@ -391,25 +391,40 @@ export interface Question {
   suggestions: Suggestion[];
 }
 
-const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] ?? "");
+const list = (xs: string[], joiner = "or") => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} ${joiner} ${xs[xs.length - 1]}` : xs[0] ?? "");
 
 function promptFor(m: MatchReport["requirements"][number]): { prompt: string; hint: string } {
   const r = m.requirement;
   const missing = m.missingSkills.length ? m.missingSkills : r.skills;
   const listedOnly = m.evidence.some((e) => e.strength === "listed");
+  const listed = [...new Set(m.evidence.filter((e) => e.strength === "listed" && e.skill).map((e) => e.skill!))];
+  // "4+ years in product management": ask about roles, not a single anecdote.
+  if (r.years != null && r.category !== "education")
+    return {
+      prompt: `The posting asks for “${r.text}”. Which of your roles or projects involved this?`,
+      hint: "Pick an example below or describe one. If you're short of the years, strong examples still help.",
+    };
+  // Industries read better as "have you worked in…" than "have you used…".
+  if (r.category === "skill" && missing.length && missing.every((x) => skillKind(x) === "domain"))
+    return {
+      prompt: `The employer would like experience in ${list(missing)}. Have you worked in ${missing.length > 1 ? "any of these" : "this area"} before?`,
+      hint: "A job, client project, volunteer role or product you worked on in this area all count.",
+    };
   switch (r.category) {
     case "education":
       return { prompt: `The posting mentions: “${r.text}”. Do you have this, or something equivalent?`, hint: "Add a degree, course or equivalent experience. If you don't have it, skip this. Many employers are flexible." };
     case "certification":
       return { prompt: `The posting mentions a certification: “${r.text}”. Do you hold it or a similar one?`, hint: "Only add certifications you actually hold, or note one you're working toward." };
     case "skill":
-      if (listedOnly) return { prompt: `You list ${list(missing)} as a skill. Can you share a time you used it?`, hint: "One sentence is enough: what you did, with what, and the result. Add a number if you have one." };
+      if (listedOnly) return { prompt: `You list ${list(listed.length ? listed : missing, "and")} as ${(listed.length || missing.length) > 1 ? "skills" : "a skill"}. Can you share a time you used it?`, hint: "One sentence is enough: what you did, with what, and the result. Add a number if you have one." };
       if (m.coverage === "partial" && m.evidence.some((e) => e.strength === "related"))
         return { prompt: `The employer is looking for ${list(missing)}. You've used something related. Have you worked with ${list(missing)} directly?`, hint: "If you haven't, the related example can still help. Pick it below or skip." };
       return { prompt: `The employer is looking for experience with ${list(missing)}. Have you used ${missing.length > 1 ? "any of these" : "it"} in a previous role or a personal project?`, hint: "Describe what you did and what changed because of it. Side projects and coursework count." };
     case "soft":
       return { prompt: `They want someone who shows: “${r.text}”. Can you think of an example?`, hint: "A short story works well: the situation, what you did, and the outcome." };
     default:
+      if (r.kind !== "responsibility")
+        return { prompt: `The posting asks for: “${r.text}”. What have you done that shows this?`, hint: "Think about past jobs, volunteering or personal projects. Add a number if you can." };
       return { prompt: `The role involves: “${r.text}”. Have you done anything similar?`, hint: "Think about past jobs, volunteering or personal projects. Add a number if you can." };
   }
 }
@@ -430,8 +445,12 @@ export function storyQuestions(app: Application, lib: CareerLibrary, report: Mat
       const rt = tokenSet(m.requirement.text);
       const extra: Suggestion[] = items
         .filter((x) => !fromEvidence.some((f) => f.id === x.achievement.id))
-        .map((x) => ({ x, ov: overlap(rt, tokenSet(x.achievement.text)) }))
-        .filter((y) => y.ov >= 0.2)
+        .map((x) => {
+          const at = tokenSet(x.achievement.text);
+          return { x, ov: overlap(rt, at), shared: sharedTokens(rt, at).length };
+        })
+        // Two shared meaningful words, so one generic word like "design" isn't enough.
+        .filter((y) => y.ov >= 0.2 && y.shared >= 2)
         .sort((a, b) => b.ov - a.ov)
         .slice(0, 3)
         .map(({ x }) => ({ id: x.achievement.id, text: x.achievement.text, where: x.where, reason: "Might be relevant" }));
@@ -446,7 +465,9 @@ export function storyQuestions(app: Application, lib: CareerLibrary, report: Mat
         skills: m.missingSkills.length ? m.missingSkills : m.requirement.skills,
         suggestions: [...fromEvidence, ...extra].slice(0, 4),
       };
-    });
+    })
+    // Two requirements can produce the same question ("You list Data Analysis…"); ask once.
+    .filter((q, i, all) => all.findIndex((o) => o.prompt === q.prompt) === i);
 }
 
 // ---------------------------------------------------------------------------

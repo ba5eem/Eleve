@@ -138,3 +138,39 @@ test("matching is deterministic", () => {
   const strip = (r: typeof a) => r.requirements.map((m) => [m.coverage, m.evidence.map((e) => [e.strength, e.reason, e.text])]);
   assert.deepEqual(strip(a), strip(b));
 });
+
+test("job titles count toward years asked for in a role", () => {
+  const lib = emptyLibrary();
+  lib.roles = [
+    newRole({ title: "Data Analyst", company: "Acme", start: "Jan 2019", end: "Dec 2021" }, ["Built weekly retention dashboards"]),
+    newRole({ title: "Senior Data Analyst", company: "Globex", start: "Jan 2022", end: "Present" }, ["Owned pricing reports"]),
+  ];
+  const m = matchCareer(parseJob("Requirements:\n- 4+ years of experience as a data analyst"), lib, { now: NOW }).requirements[0];
+  assert.equal(m.coverage, "strong");
+  assert.ok(m.evidence.some((e) => /job title|role as/i.test(e.reason)));
+});
+
+test("a quantitative degree satisfies a quantitative-field requirement", () => {
+  const lib = emptyLibrary();
+  lib.credentials.push(newCredential("education", "BA, Economics", "State University", "2017"));
+  const m = matchCareer(parseJob("Requirements:\n- Bachelor's degree in a quantitative field"), lib, { now: NOW }).requirements[0];
+  assert.equal(m.coverage, "strong");
+});
+
+test("the people you work with are not skills, and About sections are skipped", () => {
+  const job = parseJob(
+    "Product Designer at Lumen\nAbout the role\nYou will join a 12-person design team building tools for clinics.\nRequirements:\n- Partner closely with product managers and engineers\n- Present design work to leadership\n- Run usability testing with real users",
+  );
+  assert.equal(job.requirements.length, 3, "the About intro is not a requirement");
+  const skills = job.requirements.flatMap((r) => r.skills);
+  assert.ok(!skills.includes("Product Management"));
+  assert.ok(!skills.includes("Leadership"));
+  assert.ok(skills.includes("User Research"));
+  assert.ok(!skills.includes("Testing"), "usability testing is not software testing");
+});
+
+test("irregular verbs share a stem", () => {
+  assert.equal(stem("led"), stem("leading"));
+  assert.equal(stem("built"), stem("build"));
+  assert.equal(stem("analysis"), stem("analytics"));
+});

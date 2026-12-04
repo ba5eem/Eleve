@@ -198,7 +198,7 @@ export function parseResumeText(raw: string, origin: Origin = "import"): ParseRe
       case "experience": {
         const range = text.match(RANGE);
         if (range) {
-          const before = text.slice(0, range.index).replace(/[\s|,–—-]+$/, "").trim();
+          const before = text.slice(0, range.index).replace(/[\s|,–—(\[-]+$/, "").trim();
           const after = text.slice((range.index ?? 0) + range[0].length);
           if (before && !(role && !(role as Role).start && !(role as Role).achievements.length && !pendingTitle)) {
             startRole(before, range, after);

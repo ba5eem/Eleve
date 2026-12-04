@@ -199,6 +199,16 @@ function evidenceByWording(req: Requirement, items: LocatedAchievement[], now: D
   return out;
 }
 
+const QUANT_SUBJECTS = /econom|math|statistic|computer|physics|engineer|financ|data|accounting|actuar|operations research|chemistr|science/i;
+const TITLE_NOISE = new Set(["senior", "junior", "lead", "principal", "staff", "head", "role", "experience", "year", "years", "level", "associate", "assistant"]);
+
+/** Roles whose job title matches what the line asks for ("3+ years in a data or analytics role" ↔ "Operations Analyst"). */
+function rolesByTitle(req: Requirement, lib: CareerLibrary): Role[] {
+  if (req.years == null && !/\b(role|position|background|experience as|worked as)\b/i.test(req.text)) return [];
+  const want = new Set([...tokenSet(req.text)].filter((t) => !TITLE_NOISE.has(t)));
+  return lib.roles.filter((r) => [...tokenSet(r.title)].some((t) => !TITLE_NOISE.has(t) && want.has(t)));
+}
+
 function credentialEvidence(req: Requirement, lib: CareerLibrary, years: number): Evidence[] {
   const out: Evidence[] = [];
   if (req.category === "education") {
@@ -207,7 +217,9 @@ function credentialEvidence(req: Requirement, lib: CareerLibrary, years: number)
       const have = degreeLevel(c.title);
       const subjectWords = [...tokenSet(req.text)].filter((t) => !DEGREE_WORDS.has(t));
       const credTokens = tokenSet(`${c.title} ${c.org}`);
-      const subject = subjectWords.some((t) => credTokens.has(t));
+      // "A quantitative field" is satisfied by any quantitative subject.
+      const quant = /quantitative|\bstem\b|analytical field|numerate/i.test(req.text) && QUANT_SUBJECTS.test(`${c.title}`);
+      const subject = quant || subjectWords.some((t) => credTokens.has(t));
       const flexible = /equivalent|related field|or similar|technical field|any field/i.test(req.text);
       // A named subject that doesn't match (e.g. Nursing vs Computer Science) is only related.
       const ok = have >= want && want > 0 && (subject || flexible || subjectWords.length === 0);
@@ -266,6 +278,11 @@ export function matchRequirement(req: Requirement, lib: CareerLibrary, opts: Mat
   for (const skill of req.skills) evidence.push(...evidenceForSkill(skill, items, lib, now));
   evidence.push(...evidenceByWording(req, items, now));
   evidence.push(...credentialEvidence(req, lib, years));
+  const titled = rolesByTitle(req, lib);
+  for (const r of titled) {
+    evidence.push({ id: r.id, kind: "role", text: roleLabel(r), where: [r.start, r.end].filter(Boolean).join(" – "), strength: "similar", reason: `Your role as ${r.title}`, score: STRENGTH_SCORE.similar * recency(r, now) });
+  }
+  const titledYears = titled.length ? yearsOfExperience(titled, now) : 0;
   evidence = evidence.filter((e) => !rejected.has(e.id));
 
   // User-confirmed evidence counts as exact: they told us it supports this.
@@ -310,6 +327,11 @@ export function matchRequirement(req: Requirement, lib: CareerLibrary, opts: Mat
   } else {
     coverage = confirmed || hasExact || evidence.some((e) => e.strength === "similar" && e.score >= 0.75) ? "strong" : hasSimilar || hasWeak ? "partial" : "gap";
     summary = coverage === "strong" ? "You have examples of similar work." : coverage === "partial" ? "Possibly related experience. Worth confirming." : "No similar example yet.";
+  }
+  // Years spent in roles with a matching title answer "N+ years in a … role" directly.
+  if (req.years != null && titled.length && titledYears >= req.years && coverage !== "strong") {
+    coverage = "strong";
+    summary = `Your roles as ${titled.map((r) => r.title).slice(0, 2).join(" and ")} add up to about ${Math.round(titledYears)} years.`;
   }
   if (req.years != null && coverage !== "gap") {
     evidence.push({ id: "years", kind: "years", text: `About ${years} years of experience`, where: "Your roles", strength: yearsShort ? "related" : "exact", reason: yearsShort ? `The posting asks for ${req.years}+ years` : `Meets the ${req.years}+ years asked for`, score: yearsShort ? 0.3 : 0.8 });

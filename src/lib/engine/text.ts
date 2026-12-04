@@ -20,8 +20,18 @@ const STOP = new Set(
  * (no dictionary), which is enough for comparing resume bullets with
  * job requirements.
  */
+/** Irregular past tenses common in resumes, so "led" matches "lead" and "built" matches "build". */
+const IRREGULAR: Record<string, string> = {
+  led: "lead", ran: "run", built: "build", wrote: "write", grew: "grow", drove: "drive", made: "make", taught: "teach",
+  brought: "bring", began: "begin", spoke: "speak", won: "win", sold: "sell", kept: "keep", met: "meet", oversaw: "oversee",
+  undertook: "undertake", shipped: "ship", planned: "plan", managed: "manage",
+};
+
 export function stem(word: string): string {
   let w = word.toLowerCase();
+  if (IRREGULAR[w]) w = IRREGULAR[w];
+  // analyst, analysis, analytics, analyze, analysed: one family of words.
+  if (/^analy[sz]|^analyt/.test(w)) return "analy";
   if (w.length <= 3) return w;
   const rules: [RegExp, string][] = [
     [/ies$/, "y"],

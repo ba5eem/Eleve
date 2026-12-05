@@ -12,7 +12,8 @@ still the Expo app.
 | M3 Home, Job and Matches | Done |
 | M4 Story and Refine | Done |
 | M5 Review and export (PDF, Word, text) | Done |
-| M6–M8 | To do |
+| M6 Career library, applications, resume import | Done |
+| M7–M8 | To do |
 
 ## How it fits together
 

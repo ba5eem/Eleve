@@ -1,8 +1,9 @@
 import Foundation
 import JavaScriptCore
 
-/// Makes Word (.docx) files with the web app's exporter (`docx.js`), in a
-/// JavaScript context of its own that is only created the first time.
+/// Makes and reads Word (.docx) files with `docx.js` (the web app's exporter
+/// plus a reader for importing), in a JavaScript context of its own that is
+/// only created the first time.
 ///
 /// The exporter returns a Promise but never waits on a timer, so the Promise
 /// settles while JavaScriptCore drains its job queue at the end of the call.
@@ -34,18 +35,38 @@ public final class DocxExporter: @unchecked Sendable {
         return data
     }
 
+    /// The text of a Word file, one paragraph per line, list items marked with "• ".
+    public func text(docx data: Data) throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        _ = try loaded()
+        guard let read = namespace?.objectForKeyedSubscript("readDocx"), read.isObject else { throw EngineError.load("EleveDocx.readDocx was not found") }
+        failure.message = nil
+        let result = read.call(withArguments: [data.base64EncodedString()])
+        if let message = failure.message { throw EngineError.call(function: "readDocx", message: message) }
+        guard let text = result?.toString() else { throw EngineError.call(function: "readDocx", message: "no result") }
+        return text
+    }
+
+    private final class Failure: @unchecked Sendable { var message: String? }
+    private let failure = Failure()
+    private var namespace: JSValue?
+
     private func loaded() throws -> JSValue {
         if let function { return function }
         guard let url = Bundle.module.url(forResource: "docx", withExtension: "js") else { throw EngineError.missingBundle }
         let source = try String(contentsOf: url, encoding: .utf8)
         guard let context = JSContext() else { throw EngineError.load("could not create a JavaScript context") }
-        var failure: String?
-        context.exceptionHandler = { _, exception in failure = exception?.toString() ?? "unknown error" }
+        let failure = self.failure
+        failure.message = nil
+        context.exceptionHandler = { _, exception in failure.message = exception?.toString() ?? "unknown error" }
         context.evaluateScript(source, withSourceURL: url)
-        if let failure { throw EngineError.load(failure) }
-        guard let fn = context.objectForKeyedSubscript("EleveDocx")?.objectForKeyedSubscript("toDocx"), fn.isObject else {
+        if let message = failure.message { throw EngineError.load(message) }
+        let namespace = context.objectForKeyedSubscript("EleveDocx")
+        guard let fn = namespace?.objectForKeyedSubscript("toDocx"), fn.isObject else {
             throw EngineError.load("EleveDocx.toDocx was not found")
         }
+        self.namespace = namespace
         function = fn
         return fn
     }

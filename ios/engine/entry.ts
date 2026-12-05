@@ -354,6 +354,124 @@ api.__revisit = ((app: App, step: application.Step, section: application.ResumeS
   return { ...base, step, ...(section ? { section } : {}), updatedAt: Date.now() };
 }) as Fn;
 
+// ---------------------------------------------------------------------------
+// Career library, applications list and import (M6)
+// ---------------------------------------------------------------------------
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const achievementRow = (a: career.Achievement) => ({
+  id: a.id,
+  text: a.text,
+  meta: [a.skills.slice(0, 4).join(", "), a.usedIn.length ? `used in ${plural(a.usedIn.length, "application")}` : "", a.variants.length ? `${plural(a.variants.length, "tailored wording")}` : ""].filter(Boolean).join(" · "),
+});
+
+/** The career library as its screen shows it. */
+api.__libraryView = ((lib: Lib) => {
+  const size = career.librarySize(lib);
+  return {
+    profile: lib.profile,
+    size: { roles: size.roles, achievements: size.achievements, skills: size.skills },
+    empty: career.isLibraryEmpty(lib),
+    roles: lib.roles.map((r) => ({
+      id: r.id,
+      label: career.roleLabel(r),
+      title: r.title,
+      company: r.company,
+      location: r.location,
+      start: r.start,
+      end: r.end,
+      dates: [[r.start, r.end].filter(Boolean).join(" – "), r.location].filter(Boolean).join(" · "),
+      achievements: r.achievements.map(achievementRow),
+    })),
+    projects: lib.projects.map((p) => ({ id: p.id, name: p.name, link: p.link, description: p.description, achievements: p.achievements.map(achievementRow) })),
+    loose: lib.loose.map(achievementRow),
+    skills: lib.skills,
+    credentials: lib.credentials,
+    summaries: lib.summaries.map((v) => ({ id: v.id, label: v.label, text: v.text })),
+    headlines: lib.headlines.map((v) => ({ id: v.id, label: v.label, text: v.text })),
+  };
+}) as Fn;
+
+type ListKey = "roles" | "projects" | "credentials" | "summaries" | "headlines";
+const touchLib = (lib: Lib): Lib => ({ ...lib, updatedAt: Date.now() });
+
+/** Add an achievement to a role, a project, or the loose list. */
+api.__addAchievement = ((lib: Lib, target: libraryOps.Target, text: string) => (text.trim() ? libraryOps.addAchievement(lib, target, text.trim(), "manual").library : lib)) as Fn;
+
+/** Add or edit a role, like the web's role form: new achievements one per line, roles kept in date order. */
+api.__saveRole = ((lib: Lib, roleId: string | null, fields: Pick<career.Role, "title" | "company" | "location" | "start" | "end">, lines: string[]) => {
+  const bullets = lines.map((l) => l.trim()).filter(Boolean);
+  const added = career.newRole({}, bullets, "manual").achievements;
+  const roles = roleId
+    ? lib.roles.map((r) => (r.id === roleId ? { ...r, ...fields, achievements: [...r.achievements, ...added] } : r))
+    : [...lib.roles, career.newRole(fields, bullets, "manual")];
+  return touchLib({ ...lib, roles: career.sortRoles(roles) });
+}) as Fn;
+
+/** Delete an item from one of the library's lists. */
+api.__removeFromLibrary = ((lib: Lib, key: ListKey, id: string) => touchLib({ ...lib, [key]: (lib[key] as { id: string }[]).filter((x) => x.id !== id) })) as Fn;
+
+/** Change one field of a project or credential. */
+api.__setInLibrary = ((lib: Lib, key: "projects" | "credentials", id: string, field: string, value: string) =>
+  touchLib({ ...lib, [key]: (lib[key] as { id: string }[]).map((x) => (x.id === id ? { ...x, [field]: value } : x)) })) as Fn;
+
+api.__addProject = ((lib: Lib) => touchLib({ ...lib, projects: [...lib.projects, career.newProject({ name: "New project" })] })) as Fn;
+api.__addLibraryCredential = ((lib: Lib, kind: career.Credential["kind"]) => touchLib({ ...lib, credentials: [...lib.credentials, career.newCredential(kind, "")] })) as Fn;
+
+/** Change a contact detail; links come as one per line. */
+api.__setProfile = ((lib: Lib, field: keyof career.Profile, value: string) =>
+  touchLib({ ...lib, profile: { ...lib.profile, [field]: field === "links" ? value.split("\n").map((x) => x.trim()).filter(Boolean) : value } })) as Fn;
+
+/** Rows for the Applications list. */
+api.__applicationRows = ((apps: App[]) =>
+  apps.map((a) => {
+    const i = ORDER.indexOf(a.step);
+    const since = application.statusSince(a);
+    return {
+      id: a.id,
+      detail: [a.job.company, i < 4 ? `step ${i + 1} of ${ORDER.length}` : a.versions.length ? plural(a.versions.length, "saved version") : ""].filter(Boolean).join(" · "),
+      statusSince: since,
+      followUp: application.followUpHint(a),
+    };
+  })) as Fn;
+
+/** What a resume's text would add to the library, before anything is saved. */
+api.__importPreview = ((text: string) => {
+  const r = imports.parseResumeText(text);
+  const lib = r.library;
+  return {
+    library: lib,
+    unplaced: r.unplaced,
+    counts: { roles: lib.roles.length, achievements: career.allAchievements(lib).length, skills: lib.skills.length, credentials: lib.credentials.length },
+    contact: [lib.profile.name, lib.profile.email, lib.profile.location].filter(Boolean).join(" · "),
+    roles: lib.roles.map((x) => ({ id: x.id, label: career.roleLabel(x), dates: [x.start, x.end].filter(Boolean).join(" – "), achievements: x.achievements.map((a) => a.text) })),
+  };
+}) as Fn;
+
+/** Add an imported library to the user's, skipping duplicates, with the web's message. */
+api.__importMerge = ((base: Lib, incoming: Lib) => {
+  const { library, report } = career.mergeLibraries(base, incoming);
+  const parts = [report.rolesAdded && plural(report.rolesAdded, "role"), report.achievementsAdded && plural(report.achievementsAdded, "achievement"), report.skillsAdded && plural(report.skillsAdded, "skill")].filter(Boolean);
+  let message = parts.length ? `Added ${parts.join(", ")} to your career library.` : "Everything in that resume was already in your library.";
+  if (report.duplicatesSkipped) message += ` Skipped ${plural(report.duplicatesSkipped, "duplicate")}.`;
+  return { library, message };
+}) as Fn;
+
+/** A backup file in the web app's format. */
+api.__backup = ((lib: Lib, apps: App[]) => JSON.stringify({ app: "eleve", version: 2, exportedAt: new Date().toISOString(), library: lib, applications: apps }, null, 2)) as Fn;
+
+/** Read a backup file: its library (normalized) and applications, or null if it isn't one. */
+api.__readBackup = ((text: string) => {
+  try {
+    const data = JSON.parse(text) as { library?: unknown; applications?: unknown };
+    if (!data?.library) return null;
+    const apps = Array.isArray(data.applications) ? data.applications.filter((a) => a && typeof a === "object" && typeof (a as { id?: unknown }).id === "string") : [];
+    return { library: career.normalizeLibrary(data.library), applications: apps };
+  } catch {
+    return null;
+  }
+}) as Fn;
+
 /** Length of an array (0 for anything else), so Swift can walk engine arrays without modelling them. */
 api.__length = ((value: unknown) => (Array.isArray(value) ? value.length : 0)) as Fn;
 /** Read one field of a value, so Swift can pass parts of engine data along without modelling them. */

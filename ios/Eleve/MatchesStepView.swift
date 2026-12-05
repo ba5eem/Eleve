@@ -138,7 +138,7 @@ struct MatchesStepView: View {
                 Text("To find your matches, Elevé needs your work history. The quickest way is to import a resume you already have. You only do this once: it's saved in your career library for every future application.")
                     .font(.system(size: 16))
                     .foregroundStyle(Theme.muted)
-                Button("Import my resume") { router.push(.library) }
+                Button("Import my resume") { router.push(.importResume) }
                     .buttonStyle(.eleveSoft)
                 Button("Enter it myself") { router.push(.library) }
                     .buttonStyle(.eleveSoft)

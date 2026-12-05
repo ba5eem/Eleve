@@ -29,6 +29,7 @@ struct EleveApp: App {
 /// `-demoSample` to fill an empty library with the fictional sample profile.
 /// `-demoExport pdf` (or docx, txt) exports from Review, opens the Done
 /// screen, and copies the file to Documents for checking.
+/// `-demoRoute library` (or applications, import) opens that screen instead.
 enum DemoLaunch {
     @MainActor
     static func run(store: AppStore, router: Router) async {
@@ -36,6 +37,22 @@ enum DemoLaunch {
         guard args.contains("-demo") else { return }
         if args.contains("-demoSample"), store.librarySummary.roles.isEmpty {
             try? await store.useSampleLibrary()
+        }
+        if let r = args.firstIndex(of: "-demoRoute"), r + 1 < args.count {
+            switch args[r + 1] {
+            case "library": router.push(.library)
+            case "import": router.push(.importResume)
+            case "applications":
+                if let postings = try? await store.engine.call("samplePostings", as: [String: String].self) {
+                    for (i, posting) in postings.values.sorted().enumerated() {
+                        guard let id = try? await store.createApplication(posting: posting) else { continue }
+                        if i == 1 { try? await store.setStatus(id, .applied) }
+                    }
+                }
+                router.push(.applications)
+            default: break
+            }
+            return
         }
         guard let postings = try? await store.engine.call("samplePostings", as: [String: String].self),
               let id = try? await store.createApplication(posting: postings["sample"] ?? "") else { return }

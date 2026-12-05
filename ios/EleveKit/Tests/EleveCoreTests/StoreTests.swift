@@ -151,3 +151,63 @@ private func tempDir() -> URL {
         #expect(store.phase == .ready)
     }
 }
+
+@MainActor
+@Suite struct FlowActionTests {
+    private func storeWithSample() async throws -> (AppStore, String) {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        try await store.useSampleLibrary()
+        let postings = try await store.engine.call("samplePostings", as: [String: String].self)
+        let id = try await store.createApplication(posting: postings["sample"]!)
+        return (store, id)
+    }
+
+    @Test func flowViewMatchesTheWeb() async throws {
+        let (store, id) = try await storeWithSample()
+        let view = try await store.flowView(id)
+        #expect(view.job.title == "Senior Full-Stack Engineer")
+        #expect(Int(view.score.alignment) == 58, "the web shows 58 for the sample profile and posting")
+        #expect(!view.libraryEmpty)
+        #expect(view.report.matchingSkills.contains("React"))
+        #expect(!view.examplesToCheck.isEmpty)
+    }
+
+    @Test func confirmingAndDismissingExamples() async throws {
+        let (store, id) = try await storeWithSample()
+        let before = try await store.flowView(id)
+        let first = try #require(before.examplesToCheck.first)
+        let revision = store.revision
+        try await store.confirmEvidence(id, requirement: first.match.id, evidence: first.evidence.id)
+        #expect(store.revision > revision)
+        let afterConfirm = try await store.flowView(id)
+        #expect(afterConfirm.detail.confirmed[first.match.id] == [first.evidence.id])
+        #expect(!afterConfirm.examplesToCheck.contains(first))
+
+        let next = try #require(afterConfirm.examplesToCheck.first)
+        try await store.rejectEvidence(id, evidence: next.evidence.id)
+        let afterReject = try await store.flowView(id)
+        #expect(afterReject.hidden.map(\.id).contains(next.evidence.id))
+        try await store.restoreEvidence(id, evidence: next.evidence.id)
+        #expect(try await store.flowView(id).hidden.isEmpty)
+    }
+
+    @Test func editingTheJob() async throws {
+        let (store, id) = try await storeWithSample()
+        try await store.setJobField(id, .company, to: "Northwind Analytics")
+        #expect(store.application(id)?.summary.job.company == "Northwind Analytics")
+        let view = try await store.flowView(id)
+        #expect(!view.detail.job.posting.isEmpty, "the rest of the job is kept")
+        try await store.setIgnored(id, ["React"])
+        let ignored = try await store.flowView(id)
+        #expect(!ignored.job.requiredSkills.contains("React"))
+        #expect(ignored.detail.ignored == ["React"])
+    }
+
+    @Test func emptyLibrary() async throws {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        let id = try await store.createApplication(posting: "Engineer at Acme\nRequirements:\n- 3+ years of Swift")
+        #expect(try await store.flowView(id).libraryEmpty)
+    }
+}

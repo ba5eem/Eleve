@@ -115,9 +115,14 @@ public struct Chip: View {
 
     let text: String
     let kind: Kind
-    public init(_ text: String, kind: Kind) {
+    let onRemove: (() -> Void)?
+    let removeLabel: String
+    /// With `onRemove`, the chip shows an × that calls it (for example to ignore a skill).
+    public init(_ text: String, kind: Kind, removeLabel: String? = nil, onRemove: (() -> Void)? = nil) {
         self.text = text
         self.kind = kind
+        self.onRemove = onRemove
+        self.removeLabel = removeLabel ?? "Remove \(text)"
     }
 
     public var body: some View {
@@ -128,10 +133,23 @@ public struct Chip: View {
         case .have: (Theme.good, Theme.goodSoft, nil)
         case .related: (Theme.warn, Theme.warnSoft, nil)
         }
-        Text(text)
+        HStack(spacing: 4) {
+            Text(text)
+            if let onRemove {
+                Button(action: onRemove) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .frame(width: 18, height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(removeLabel)
+            }
+        }
             .font(.system(size: 14))
             .foregroundStyle(fg)
-            .padding(.horizontal, 10)
+            .padding(.leading, 10)
+            .padding(.trailing, onRemove == nil ? 10 : 6)
             .padding(.vertical, 6)
             .background(bg, in: Capsule())
             .overlay { if let stroke { Capsule().stroke(stroke, lineWidth: 1) } }

@@ -22,6 +22,9 @@ public final class AppStore {
     public private(set) var librarySummary: LibrarySummary = .empty
     /// Most recently changed first.
     public private(set) var applications: [AppRecord] = []
+    /// Goes up with every saved change. Screens that derive views from the
+    /// data (`flowView`) recompute when it changes.
+    public private(set) var revision = 0
     /// Shown once on Home after data was brought over from the Expo app.
     public private(set) var importNote: String?
 
@@ -137,11 +140,13 @@ public final class AppStore {
         try await files.writeApplication(id: record.id, raw.text)
         applications.removeAll { $0.id == record.id }
         applications.insert(record, at: 0)
+        revision += 1
     }
 
     private func saveLibrary(_ raw: RawJSON) async throws {
         try await files.writeCareer(raw.text)
         setLibrary(raw)
+        revision += 1
     }
 
     private func setLibrary(_ raw: RawJSON) {

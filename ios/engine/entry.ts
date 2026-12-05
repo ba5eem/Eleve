@@ -49,6 +49,37 @@ api.__persistedState = ((raw: string | null, key: string) => {
 }) as Fn;
 /** Shallow-merge plain fields into a value (for simple edits such as a job title). */
 api.__merge = ((value: Record<string, unknown>, patch: Record<string, unknown>) => ({ ...value, ...patch })) as Fn;
+/** Set one nested field without changing the rest: `__setIn(app, ["job", "title"], "Engineer")`. */
+api.__setIn = ((value: unknown, path: (string | number)[], next: unknown): unknown => {
+  if (!path.length) return next;
+  const [head, ...rest] = path;
+  const base = (value && typeof value === "object" ? value : {}) as Record<string | number, unknown>;
+  const copy = Array.isArray(base) ? [...base] : { ...base };
+  (copy as Record<string | number, unknown>)[head] = (api.__setIn as (v: unknown, p: (string | number)[], n: unknown) => unknown)(base[head], rest, next);
+  return copy;
+}) as Fn;
+/**
+ * Everything a step screen shows, in one call: the job as analysed, the
+ * evidence report, the current scores, and the application's decisions.
+ * The score is the draft's once there is one, else the untailored library's,
+ * as on the web.
+ */
+api.__flowView = ((app: application.Application, rawLib: career.CareerLibrary) => {
+  const lib = flow.effectiveLibrary(app, rawLib);
+  const job = application.analyze(app);
+  const report = application.match(app, lib, job);
+  const s = app.draft ? application.scoreDraft(app.draft, lib, app, job) : score.scoreResume(application.draftToResume(application.baselineDraft(lib), lib, app), job);
+  const rejected = new Set(app.rejected);
+  const hidden = career.allAchievements(rawLib).filter((a) => rejected.has(a.achievement.id)).map((a) => ({ id: a.achievement.id, text: a.achievement.text }));
+  return {
+    job,
+    report: { requirements: report.requirements, matchingSkills: report.matchingSkills, relatedSkills: report.relatedSkills, missingSkills: report.missingSkills, experiences: report.experiences.map((x) => ({ id: x.role.id, label: career.roleLabel(x.role), supports: x.requirementIds.length })), projects: report.projects.map((x) => ({ id: x.project.id, label: x.project.name, supports: x.requirementIds.length })) },
+    score: { alignment: s.alignment, readiness: s.readiness, coverage: s.coverage, keywords: s.keywords, format: s.format, quality: s.quality },
+    libraryEmpty: career.isLibraryEmpty(rawLib),
+    hidden,
+    detail: { job: app.job, ignored: app.ignored, confirmed: app.confirmed, rejected: app.rejected, hasDraft: !!app.draft, baseline: app.baseline },
+  };
+}) as Fn;
 /** Length of an array (0 for anything else), so Swift can walk engine arrays without modelling them. */
 api.__length = ((value: unknown) => (Array.isArray(value) ? value.length : 0)) as Fn;
 /** Read one field of a value, so Swift can pass parts of engine data along without modelling them. */

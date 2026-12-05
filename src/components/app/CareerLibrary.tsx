@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useApplications, useCareer, useReady } from "@/lib/store";
-import { librarySize, newCredential, newProject, normalizeLibrary, roleLabel, type Achievement, type Role } from "@/lib/engine/career";
+import { librarySize, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type Role } from "@/lib/engine/career";
 import { addAchievement, addSkills, removeAchievement, removeSkill, updateAchievement } from "@/lib/engine/library-ops";
-import type { Application } from "@/lib/engine/application";
+import { readBackup, restoreMessage } from "@/lib/engine/backup";
 import { saveBlob } from "@/lib/export";
 import { ImportResume } from "./ImportResume";
 import { RoleForm } from "./RoleForm";
@@ -19,7 +19,6 @@ export function CareerLibraryPage() {
   const ready = useReady();
   const lib = useCareer((s) => s.library);
   const setLibrary = useCareer((s) => s.setLibrary);
-  const replaceLibrary = useCareer((s) => s.replaceLibrary);
   const apps = useApplications((s) => s.apps);
   const importApps = useApplications((s) => s.importMany);
   const [importOpen, setImportOpen] = useState(false);
@@ -38,12 +37,12 @@ export function CareerLibraryPage() {
   };
   const restore = async (file: File) => {
     try {
-      const data = JSON.parse(await file.text());
-      if (!data?.library) throw new Error("Not an Elevé backup");
-      if (!window.confirm("Replace your career library with the one in this backup? Applications in the backup are added alongside yours.")) return;
-      replaceLibrary(normalizeLibrary(data.library));
-      const n = importApps((data.applications ?? []) as Application[]);
-      toast(`Restored your library${n ? ` and ${n} application${n > 1 ? "s" : ""}` : ""}.`);
+      const contents = readBackup(JSON.parse(await file.text()));
+      if (!contents) throw new Error("Not an Elevé backup");
+      if (!window.confirm("Add the career library and applications in this backup to the ones on this device? Nothing here is removed.")) return;
+      setLibrary((l) => mergeLibraries(l, contents.library).library);
+      const { added, updated } = importApps(contents.applications);
+      toast(restoreMessage(contents, added, updated));
     } catch {
       toast("That file isn't an Elevé backup.");
     }

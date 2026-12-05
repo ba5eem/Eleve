@@ -10,10 +10,8 @@ import { toHtml } from "@shared/export/html.ts";
 import { toMarkdown, toPlainText } from "@shared/export/text.ts";
 import { toDocxBase64 } from "@shared/export/docx";
 import { encodeResume } from "@shared/share";
-import { normalizeLibrary } from "@shared/engine/career.ts";
-import { migrateLegacy } from "@shared/engine/migrate.ts";
 import { mergeLibraries } from "@shared/engine/career.ts";
-import type { Application } from "@shared/engine/application.ts";
+import { readBackup, restoreMessage } from "@shared/engine/backup.ts";
 import { useApplications, useCareer } from "../state/stores";
 
 /** Public URL of the web app, used for read-only share links. Optional. */
@@ -95,20 +93,14 @@ export async function shareBackup() {
 /**
  * Restore a backup made on the web or the phone. Version 2 backups carry the
  * career library and applications; older backups (resumes + snippets) are
- * migrated the same way as on first launch.
+ * migrated the same way as on first launch. Everything is merged in.
  */
 export async function importBackup(): Promise<string> {
   const res = await DocumentPicker.getDocumentAsync({ type: ["application/json", "public.json", "*/*"], copyToCacheDirectory: true });
   if (res.canceled || !res.assets?.length) return "";
-  const data = JSON.parse(await new File(res.assets[0].uri).text());
-  if (data?.library && !Array.isArray(data.library)) {
-    useCareer.getState().setLibrary((lib) => mergeLibraries(lib, normalizeLibrary(data.library)).library);
-    const n = useApplications.getState().importMany((data.applications ?? []) as Application[]);
-    return `Restored your career library${n ? ` and ${n} application${n === 1 ? "" : "s"}` : ""}.`;
-  }
-  const resumes = Array.isArray(data) ? data : Array.isArray(data.resumes) ? data.resumes : data.basics ? [data] : [];
-  const result = migrateLegacy({ resumes, snippets: Array.isArray(data.library) ? data.library : [] });
-  useCareer.getState().setLibrary((lib) => mergeLibraries(lib, result.library).library);
-  const n = useApplications.getState().importMany(result.applications);
-  return `Imported ${result.summary.resumes} resume${result.summary.resumes === 1 ? "" : "s"} into your career library${n ? ` and ${n} application${n === 1 ? "" : "s"}` : ""}.`;
+  const contents = readBackup(JSON.parse(await new File(res.assets[0].uri).text()));
+  if (!contents) throw new Error("That file isn't an Elevé backup.");
+  useCareer.getState().setLibrary((lib) => mergeLibraries(lib, contents.library).library);
+  const { added, updated } = useApplications.getState().importMany(contents.applications);
+  return restoreMessage(contents, added, updated);
 }

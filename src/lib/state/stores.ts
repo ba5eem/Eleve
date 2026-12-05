@@ -3,6 +3,7 @@ import { persist, type PersistStorage } from "zustand/middleware";
 import { emptyLibrary, normalizeLibrary, type CareerLibrary } from "../engine/career.ts";
 import type { Application } from "../engine/application.ts";
 import { migrateLegacy, readPersisted } from "../engine/migrate.ts";
+import { mergeApplications } from "../engine/backup.ts";
 
 /**
  * Persisted stores shared by the web app (IndexedDB) and the iPhone app
@@ -38,7 +39,8 @@ export interface AppsState {
   add: (app: Application) => void;
   update: (id: string, fn: (app: Application) => Application) => void;
   remove: (id: string) => void;
-  importMany: (apps: Application[]) => number;
+  /** Add applications; one already here is replaced only by a more recently changed copy. */
+  importMany: (apps: Application[]) => { added: number; updated: number };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -80,11 +82,10 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
         add: (app) => set((s) => ({ apps: [app, ...s.apps] })),
         update: (id, fn) => set((s) => ({ apps: s.apps.map((a) => (a.id === id ? { ...fn(a), updatedAt: Date.now() } : a)) })),
         remove: (id) => set((s) => ({ apps: s.apps.filter((a) => a.id !== id) })),
-        importMany: (apps) => {
-          const have = new Set(get().apps.map((a) => a.id));
-          const fresh = apps.filter((a) => a && a.id && !have.has(a.id));
-          set((s) => ({ apps: [...fresh, ...s.apps] }));
-          return fresh.length;
+        importMany: (incoming) => {
+          const { apps, added, updated } = mergeApplications(get().apps, incoming);
+          if (added || updated) set({ apps });
+          return { added, updated };
         },
       }),
       {

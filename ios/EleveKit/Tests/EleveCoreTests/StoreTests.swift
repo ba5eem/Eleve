@@ -211,3 +211,103 @@ private func tempDir() -> URL {
         #expect(try await store.flowView(id).libraryEmpty)
     }
 }
+
+@MainActor
+@Suite struct StoryRefineTests {
+    private func store() async throws -> (AppStore, String) {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        try await store.useSampleLibrary()
+        let postings = try await store.engine.call("samplePostings", as: [String: String].self)
+        let id = try await store.createApplication(posting: postings["sample"]!)
+        return (store, id)
+    }
+
+    @Test func storyQuestionsAndAnswers() async throws {
+        let (store, id) = try await store()
+        try await store.goStep(id, .story)
+        #expect(try await store.flowView(id).detail.baseline != nil, "reaching Story records the starting score")
+        let story = try await store.storyView(id)
+        let q = try #require(story.questions.first)
+        #expect(story.questionNumber == 1)
+        #expect(story.targets.last?.target.kind == "loose")
+
+        try await store.skipRequirement(id, q.requirementId)
+        let skipped = try await store.storyView(id)
+        #expect(skipped.skipped.map(\.id) == [q.requirementId])
+        try await store.unskipRequirement(id, q.requirementId)
+
+        let text = "Built a GraphQL gateway for 12 services used by 3 product teams"
+        let help = try await store.exampleHelp(text, skills: q.skills)
+        #expect(help.hasNumber)
+        let roles = store.librarySummary.roles.count
+        try await store.answerWithNew(id, requirement: q.requirementId, text: text, target: story.targets[0].target, saveToLibrary: true, skills: help.mentioned)
+        #expect(try await store.storyView(id).questions.count == story.questions.count - 1)
+        #expect(store.librarySummary.roles.count == roles)
+        #expect(store.library.text.contains("GraphQL gateway"), "saved to the career library")
+    }
+
+    @Test func keepingAnExampleForThisApplicationOnly() async throws {
+        let (store, id) = try await store()
+        try await store.goStep(id, .story)
+        let q = try #require(try await store.storyView(id).questions.first)
+        let loose = ExampleTarget.Ref(kind: "loose", id: nil)
+        try await store.answerWithNew(id, requirement: q.requirementId, text: "Ran a study group on distributed systems for 20 people", target: loose, saveToLibrary: false, skills: [])
+        #expect(!store.library.text.contains("study group"))
+        #expect(store.application(id)!.raw.text.contains("study group"))
+    }
+
+    @Test func refineEditsTheDraft() async throws {
+        let (store, id) = try await store()
+        #expect(try await store.resumeView(id) == nil, "no draft before Refine")
+        try await store.goStep(id, .resume)
+        let view = try #require(try await store.resumeView(id))
+        #expect(view.sections.first == .summary)
+        let bullet = try #require(view.draft.roles.first?.bullets.first)
+
+        try await store.editDraft(id, [
+            .set(["headline"], value: .string("Full-Stack Engineer")),
+            .set(["roles", 0, "bullets", .id(bullet.id), "text"], value: .string("Rewrote the dashboard in React, 40% faster")),
+            .move(["roles", 0, "bullets", .id(bullet.id)], by: 1),
+            .pushBullet(["roles", 0, "bullets"], text: "A new bullet", sourceId: nil),
+        ])
+        let edited = try #require(try await store.resumeView(id))
+        #expect(edited.draft.headline == "Full-Stack Engineer")
+        let bullets = edited.draft.roles[0].bullets
+        #expect(bullets[1].text == "Rewrote the dashboard in React, 40% faster")
+        #expect(bullets.last?.text == "A new bullet")
+        #expect(bullets.last?.id.isEmpty == false)
+        #expect(edited.roles[0].bullets[1].canSaveWording)
+
+        try await store.saveBulletToLibrary(id, role: edited.draft.roles[0].roleId, bullet: bullets.last!.id)
+        #expect(try await store.resumeView(id)?.draft.roles[0].bullets.last?.sourceId != nil)
+
+        try await store.addSkill(id, "rust")
+        #expect(try await store.resumeView(id)?.draft.skills.last == "Rust")
+        try await store.addCredential(id, kind: "certification", title: "CKA", org: "CNCF", year: "2024")
+        #expect(try await store.resumeView(id)?.draft.credentials.last?.title == "CKA")
+
+        try await store.goSection(id, .experience, markDone: true)
+        let moved = try #require(try await store.resumeView(id))
+        #expect(moved.section == .experience)
+        #expect(moved.reviewed == [.summary])
+
+        try await store.rebuildDraft(id)
+        let rebuilt = try #require(try await store.resumeView(id))
+        #expect(rebuilt.reviewed.isEmpty)
+        #expect(rebuilt.draft.headline != "Full-Stack Engineer")
+    }
+
+    @Test func improvementsApplyOnlyWhenAccepted() async throws {
+        let (store, id) = try await store()
+        try await store.goStep(id, .resume)
+        for section in ResumeSection.allCases {
+            guard let (imp, draft) = try await store.suggestImprovement(id, section) else { continue }
+            #expect(imp.after.alignment >= imp.before.alignment)
+            let before = try await store.resumeView(id)?.draft
+            try await store.applyDraft(id, draft, label: "Improved \(section.rawValue)")
+            #expect(try await store.resumeView(id)?.draft != before)
+            return
+        }
+    }
+}

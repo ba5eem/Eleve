@@ -105,12 +105,12 @@ public final class AppStore {
     }
 
     /// Run a flow function that changes the application and the library
-    /// together, such as `finishExport({ app, lib })`.
-    public func transition(_ id: String, _ function: String) async throws {
+    /// together, such as `finishExport({ app, lib })`. `extra` follows the state.
+    public func transition(_ id: String, _ function: String, _ extra: [EngineArg] = []) async throws {
         try await serializedThrowing { [self] in
             guard let current = application(id) else { throw StoreError.noSuchApplication(id) }
             let state = RawJSON(#"{"app":\#(current.raw.text),"lib":\#(library.text)}"#)
-            let next = try await engine.call(function, [.raw(state)])
+            let next = try await engine.call(function, [.raw(state)] + extra)
             let app = try await engine.call("__pick", [.raw(next), "app"])
             let lib = try await engine.call("__pick", [.raw(next), "lib"])
             try await saveApplication(app)

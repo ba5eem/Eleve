@@ -18,7 +18,7 @@ struct StepScreen: View {
     @State private var moving = false
     @State private var failure: String?
 
-    private var next: Step? { Step.allCases.first { $0.number == step.number + 1 } }
+    private var nextStep: Step? { Step.allCases.first { $0.number == step.number + 1 } }
 
     var body: some View {
         if let app = store.application(id)?.summary {
@@ -30,7 +30,6 @@ struct StepScreen: View {
                     score: step == .job ? nil : flow.map { Int($0.score.alignment.rounded()) },
                     onScore: { showScore = true }
                 )
-                .bottomAction { bottom }
                 .task(id: store.revision) { await reload() }
                 .sheet(isPresented: $showScore) {
                     if let flow { ScoreSheet(score: flow.score, baseline: flow.detail.baseline) }
@@ -48,37 +47,38 @@ struct StepScreen: View {
     @ViewBuilder private var content: some View {
         if let flow {
             switch step {
-            case .job: JobStepView(id: id, flow: flow, act: act)
-            case .matches: MatchesStepView(id: id, flow: flow, act: act)
-            case .story, .resume, .review: PlaceholderStep(step: step)
+            case .job:
+                JobStepView(id: id, flow: flow, act: act).bottomAction { primary("Looks right, continue") }
+            case .matches:
+                MatchesStepView(id: id, flow: flow, act: act).bottomAction {
+                    primary(flow.libraryEmpty ? "Skip and answer questions instead" : "Continue")
+                    if !flow.libraryEmpty, flow.needMore > 0 {
+                        Text("Next: \(flow.needMore) quick question\(flow.needMore == 1 ? "" : "s") about what's missing")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+            case .story:
+                StoryStepView(id: id, act: act, next: next)
+            case .resume:
+                RefineStepView(id: id, act: act, next: next)
+            case .review:
+                PlaceholderStep(step: step).bottomAction { primary("Finish") }
             }
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    @ViewBuilder private var bottom: some View {
-        Button {
-            Task { await advance() }
-        } label: {
-            Text(buttonLabel)
-        }
-        .buttonStyle(.elevePrimary)
-        .disabled(moving || flow == nil)
-        if step == .matches, let flow, !flow.libraryEmpty, flow.needMore > 0 {
-            Text("Next: \(flow.needMore) quick question\(flow.needMore == 1 ? "" : "s") about what's missing")
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.muted)
-        }
+    private func primary(_ label: String) -> some View {
+        Button(label, action: next)
+            .buttonStyle(.elevePrimary)
+            .disabled(moving)
     }
 
-    private var buttonLabel: String {
-        switch step {
-        case .job: "Looks right, continue"
-        case .matches where flow?.libraryEmpty == true: "Skip and answer questions instead"
-        case .review: "Finish"
-        default: "Continue"
-        }
+    /// Go to the next step (or home after the last one).
+    private func next() {
+        Task { await advance() }
     }
 
     private func reload() async {
@@ -96,15 +96,16 @@ struct StepScreen: View {
     }
 
     private func advance() async {
+        guard !moving else { return }
         moving = true
         defer { moving = false }
-        guard let next else {
+        guard let nextStep else {
             router.home()
             return
         }
         do {
-            try await store.goTo(id, next)
-            router.push(.step(id: id, step: next))
+            try await store.goStep(id, nextStep)
+            router.push(.step(id: id, step: nextStep))
         } catch {
             failure = String(describing: error)
         }
@@ -116,7 +117,7 @@ private struct PlaceholderStep: View {
     let step: Step
     var body: some View {
         ScrollView {
-            StepTitle(step.title, subtitle: "This step's screen comes in \(step == .review ? "M5" : "M4").")
+            StepTitle(step.title, subtitle: "This step's screen comes in M5.")
                 .padding(Theme.pagePadding)
         }
     }

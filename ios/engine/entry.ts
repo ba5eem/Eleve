@@ -17,6 +17,9 @@ import * as score from "../../src/lib/engine/score.ts";
 import * as samples from "../../src/lib/engine/samples.ts";
 import * as exportText from "../../src/lib/export/text.ts";
 import * as exportHtml from "../../src/lib/export/html.ts";
+import { hasNumber } from "../../src/lib/engine/text.ts";
+import { canonicalSkill, skillsIn } from "../../src/lib/engine/skills.ts";
+import { uid } from "../../src/lib/resume.ts";
 import { setDeterministic } from "./determinism.ts";
 
 // JavaScriptCore has no structuredClone. Engine data is plain JSON, so a JSON
@@ -80,6 +83,237 @@ api.__flowView = ((app: application.Application, rawLib: career.CareerLibrary) =
     detail: { job: app.job, ignored: app.ignored, confirmed: app.confirmed, rejected: app.rejected, hasDraft: !!app.draft, baseline: app.baseline },
   };
 }) as Fn;
+// ---------------------------------------------------------------------------
+// Steps 3 and 4 (Story and Refine). Each helper is what one web screen
+// computes in its render or one of its handlers, so the iPhone shows and
+// does the same thing.
+// ---------------------------------------------------------------------------
+
+type App = application.Application;
+type Lib = career.CareerLibrary;
+type State = flow.FlowState;
+const ORDER = ["job", "matches", "story", "resume", "review"];
+
+/** Move to a step like the web's Flow: from Story on, record the starting score; from Refine on, build the draft. */
+api.__goStep = ((s: State, step: application.Step): State => {
+  let next = application.goTo(s.app, step);
+  if (ORDER.indexOf(step) >= ORDER.indexOf("story")) next = flow.ensureBaseline(next, s.lib);
+  if (ORDER.indexOf(step) >= ORDER.indexOf("resume")) next = flow.startResume(next, s.lib);
+  return { app: next, lib: s.lib };
+}) as Fn;
+
+/** Where a new example can go: each role, each project, or somewhere else. */
+const targetsOf = (lib: Lib) => [
+  ...lib.roles.map((r) => ({ key: `role:${r.id}`, label: career.roleLabel(r), target: { kind: "role", id: r.id } })),
+  ...lib.projects.map((p) => ({ key: `project:${p.id}`, label: `${p.name} (project)`, target: { kind: "project", id: p.id } })),
+  { key: "loose", label: "Somewhere else (volunteering, study, side work)", target: { kind: "loose" } },
+];
+
+/** The Story step: the questions still open, what was skipped, and progress. */
+api.__storyView = ((app: App, rawLib: Lib) => {
+  const lib = flow.effectiveLibrary(app, rawLib);
+  const job = application.analyze(app);
+  const report = application.match(app, lib, job);
+  const questions = application.storyQuestions(app, lib, report, 12);
+  const skipped = report.requirements.filter((m) => app.skipped.includes(m.requirement.id)).map((m) => ({ id: m.requirement.id, text: m.requirement.text }));
+  const answered = report.requirements.filter((m) => (app.confirmed[m.requirement.id] ?? []).length > 0);
+  const strong = report.requirements.filter((m) => m.coverage === "strong").length;
+  const total = questions.length + skipped.length + answered.filter((m) => m.coverage === "strong").length;
+  return { questions, skipped, answered: answered.length, strong, requirements: report.requirements.length, total: Math.max(total, 1), targets: targetsOf(rawLib) };
+}) as Fn;
+
+/** Live help while typing a new example: a near-duplicate in the library, skills it names, and whether it has a number. */
+api.__exampleHelp = ((rawLib: Lib, text: string, skills: string[]) => {
+  const dup = text.trim().length > 20 ? career.findSimilarAchievements(rawLib, text)[0] : undefined;
+  return {
+    similar: dup ? { id: dup.located.achievement.id, text: dup.located.achievement.text } : null,
+    mentioned: skillsIn(text).filter((k) => skills.includes(k)),
+    hasNumber: hasNumber(text),
+    words: text.trim().split(/\s+/).filter(Boolean).length,
+  };
+}) as Fn;
+
+/** Answer a question with a new example, saved to the library or kept for this application only. */
+api.__answerWithNew = ((s: State, requirementId: string, text: string, target: libraryOps.Target, save: boolean, skills: string[]): State => {
+  const r = flow.answerWithNew(s, requirementId, text, target, { saveToLibrary: save, skills, addSkillsToLibrary: save });
+  return { app: r.app, lib: r.lib };
+}) as Fn;
+
+/** The Refine step: the draft, its sections, advice for the current one, and what each editor offers. */
+api.__resumeView = ((app: App, rawLib: Lib) => {
+  const draft = app.draft;
+  if (!draft) return null;
+  const lib = flow.effectiveLibrary(app, rawLib);
+  const job = application.analyze(app);
+  const report = application.match(app, lib, job);
+  const s = application.scoreDraft(draft, lib, app, job);
+  const sections = application.sectionsFor(draft, report);
+  const section = sections.includes(app.section) ? app.section : sections[0];
+  const suggestion = application.suggestedSummary(lib, job, report);
+  const alternatives = [
+    ...(suggestion && suggestion !== draft.summary ? [{ label: "Built from your experience", text: suggestion }] : []),
+    ...lib.summaries.filter((v) => v.text !== draft.summary).map((v) => ({ label: v.label ? `Saved · ${v.label}` : "Saved summary", text: v.text })),
+  ];
+  const roles = draft.roles.map((r) => {
+    const libRole = lib.roles.find((x) => x.id === r.roleId);
+    const used = new Set(r.bullets.map((b) => b.sourceId));
+    const relevant = report.achievements.filter((a) => a.located.owner.kind === "role" && a.located.owner.role.id === r.roleId && !used.has(a.located.achievement.id));
+    const others = (libRole?.achievements ?? []).filter((a) => !used.has(a.id) && !relevant.some((x) => x.located.achievement.id === a.id));
+    return {
+      roleId: r.roleId,
+      label: career.roleLabel(r),
+      dates: [r.start, r.end].filter(Boolean).join(" – "),
+      bullets: r.bullets.map((b) => {
+        const original = libRole?.achievements.find((a) => a.id === b.sourceId);
+        return {
+          id: b.id,
+          canSaveWording: !!original && original.text !== b.text && !original.variants.some((v) => v.text === b.text),
+          canSaveToLibrary: !b.sourceId && b.text.trim().length > 10,
+        };
+      }),
+      relevantCount: relevant.length,
+      available: [...relevant.map((a) => ({ id: a.located.achievement.id, text: a.located.achievement.text, why: a.reasons[0] ?? "" })), ...others.map((a) => ({ id: a.id, text: a.text, why: "" }))],
+    };
+  });
+  const jobSkills = new Set([...job.requiredSkills, ...job.preferredSkills].map((k) => k.toLowerCase()));
+  const has = (k: string) => draft.skills.some((d) => canonicalSkill(d).toLowerCase() === k.toLowerCase());
+  const evidenced = report.matchingSkills.filter((k) => !has(k));
+  return {
+    draft,
+    sections,
+    section,
+    reviewed: app.reviewed,
+    advice: application.sectionAdvice(section, draft, job, report, s),
+    score: { alignment: s.alignment, readiness: s.readiness },
+    jobTitle: app.job.title,
+    alternatives,
+    roles,
+    relevantSkills: draft.skills.filter((k) => jobSkills.has(canonicalSkill(k).toLowerCase())),
+    evidencedSkills: evidenced,
+    otherSkills: lib.skills.filter((k) => !has(k) && !evidenced.includes(k)),
+  };
+}) as Fn;
+
+type Key = string | number | { id: string };
+type DraftOp =
+  | { op: "set"; path: Key[]; value: unknown }
+  | { op: "remove"; path: Key[] }
+  | { op: "move"; path: Key[]; by: number }
+  | { op: "push"; path: Key[]; value: Record<string, unknown> };
+
+/** Walk a path; `{id}` picks the array element with that id, so edits land on the right bullet after a reorder. */
+function locate(root: unknown, path: Key[]): { parent: Record<string | number, unknown>; key: string | number } | null {
+  let node = root as Record<string | number, unknown>;
+  for (let i = 0; i < path.length; i++) {
+    if (node == null || typeof node !== "object") return null;
+    const step = path[i];
+    const key = typeof step === "object" ? (Array.isArray(node) ? (node as { id?: string }[]).findIndex((x) => typeof step?.id === "string" && x?.id === step.id) : -1) : step;
+    if (key === -1) return null;
+    if (i === path.length - 1) return { parent: node, key };
+    node = node[key] as Record<string | number, unknown>;
+  }
+  return null;
+}
+
+/** Edit the draft with a list of small operations, then save it the way the web's `setDraft` does. */
+api.__editDraft = ((app: App, rawLib: Lib, ops: DraftOp[], label?: string) => {
+  if (!app.draft) return app;
+  const d = structuredClone(app.draft);
+  for (const o of ops) {
+    if (o.op === "push") {
+      const at = locate(d, o.path);
+      const list = at?.parent[at.key];
+      if (Array.isArray(list)) list.push(o.value.id === "" ? { ...o.value, id: uid() } : o.value);
+      continue;
+    }
+    const at = locate(d, o.path);
+    if (!at) continue;
+    if (o.op === "set") at.parent[at.key] = o.value;
+    else if (Array.isArray(at.parent) && typeof at.key === "number") {
+      if (o.op === "remove") at.parent.splice(at.key, 1);
+      else {
+        const to = at.key + o.by;
+        if (to >= 0 && to < at.parent.length) [at.parent[at.key], at.parent[to]] = [at.parent[to], at.parent[at.key]];
+      }
+    }
+  }
+  return flow.setDraft(app, rawLib, d, label || undefined);
+}) as Fn;
+
+/** Change Refine's section; leaving one forwards marks it reviewed and records the score, as on the web. */
+api.__goSection = ((app: App, rawLib: Lib, next: application.ResumeSection, markDone: boolean) => {
+  if (!app.draft) return app;
+  const lib = flow.effectiveLibrary(app, rawLib);
+  const job = application.analyze(app);
+  const report = application.match(app, lib, job);
+  const s = application.scoreDraft(app.draft, lib, app, job);
+  const sections = application.sectionsFor(app.draft, report);
+  const current = sections.includes(app.section) ? app.section : sections[0];
+  const reviewed = markDone && !app.reviewed.includes(current) ? [...app.reviewed, current] : app.reviewed;
+  return application.recordScore({ ...app, section: next, reviewed, updatedAt: Date.now() }, `Reviewed ${application.SECTION_LABEL[current].toLowerCase()}`, s);
+}) as Fn;
+
+/** "Improve this section": the proposed draft, the scores before and after, and one line saying what changes. */
+api.__suggestImprovement = ((app: App, rawLib: Lib, section: application.ResumeSection) => {
+  if (!app.draft) return null;
+  const lib = flow.effectiveLibrary(app, rawLib);
+  const job = application.analyze(app);
+  const report = application.match(app, lib, job);
+  const imp = application.suggestImprovement(section, app.draft, lib, app, job, report);
+  if (!imp) return null;
+  const before = app.draft;
+  const after = imp.draft;
+  let preview: string;
+  if (section === "summary") preview = after.summary;
+  else if (section === "skills") preview = `New order: ${after.skills.slice(0, 10).join(", ")}${after.skills.length > 10 ? "…" : ""}`;
+  else if (section === "experience") {
+    const added = after.roles.reduce((n, r, i) => n + r.bullets.filter((b) => !before.roles[i]?.bullets.some((x) => x.sourceId === b.sourceId)).length, 0);
+    preview = `Puts your most relevant achievements first${added ? ` and adds ${added} relevant achievement${added > 1 ? "s" : ""} from your library` : ""}.`;
+  } else if (section === "projects") preview = `Includes: ${after.projects.filter((p) => p.include).map((p) => p.name).join(", ")}`;
+  else preview = "Includes all your education and certifications.";
+  return {
+    draft: after,
+    before: { alignment: imp.before.alignment, readiness: imp.before.readiness },
+    after: { alignment: imp.after.alignment, readiness: imp.after.readiness },
+    preview,
+    current: section === "summary" ? before.summary : "",
+  };
+}) as Fn;
+
+/** Use a proposed draft. */
+api.__applyDraft = ((app: App, rawLib: Lib, draft: application.Draft, label: string) => flow.setDraft(app, rawLib, draft, label)) as Fn;
+
+/** Save a bullet written on this resume as a new achievement of its role, and link the bullet to it. */
+api.__saveBulletToLibrary = ((s: State, roleId: string, bulletId: string): State => {
+  const role = s.app.draft?.roles.find((r) => r.roleId === roleId);
+  const bullet = role?.bullets.find((b) => b.id === bulletId);
+  if (!s.app.draft || !bullet) return s;
+  const res = libraryOps.addAchievement(s.lib, { kind: "role", id: roleId }, bullet.text, "application");
+  const d = structuredClone(s.app.draft);
+  const b = d.roles.find((r) => r.roleId === roleId)!.bullets.find((x) => x.id === bulletId)!;
+  b.sourceId = res.achievement.id;
+  return { app: flow.setDraft(s.app, res.library, d), lib: res.library };
+}) as Fn;
+
+/** Add a skill to the resume, and to the library if it isn't there yet. */
+api.__addSkill = ((s: State, name: string): State => {
+  const c = canonicalSkill(name);
+  const d = s.app.draft;
+  if (!c || !d || d.skills.some((k) => canonicalSkill(k).toLowerCase() === c.toLowerCase())) return s;
+  const lib = s.lib.skills.some((k) => k.toLowerCase() === c.toLowerCase()) ? s.lib : libraryOps.addSkills(s.lib, [c]);
+  return { app: flow.setDraft(s.app, lib, { ...d, skills: [...d.skills, c] }), lib };
+}) as Fn;
+
+/** Add education or a certification to the library and this resume. */
+api.__addCredential = ((s: State, kind: career.Credential["kind"], title: string, org: string, year: string): State => {
+  if (!s.app.draft || !title.trim()) return s;
+  const c = career.newCredential(kind, title, org, year);
+  const lib = { ...s.lib, credentials: [...s.lib.credentials, c] };
+  return { app: flow.setDraft(s.app, lib, { ...s.app.draft, credentials: [...s.app.draft.credentials, { ...c, include: true }] }), lib };
+}) as Fn;
+
+/** "Rebuild from library". */
+api.__rebuild = ((s: State): State => ({ app: flow.rebuildDraft(s.app, s.lib), lib: s.lib })) as Fn;
 /** Length of an array (0 for anything else), so Swift can walk engine arrays without modelling them. */
 api.__length = ((value: unknown) => (Array.isArray(value) ? value.length : 0)) as Fn;
 /** Read one field of a value, so Swift can pass parts of engine data along without modelling them. */

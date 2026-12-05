@@ -2,6 +2,8 @@ import Foundation
 import Testing
 @testable import EleveCore
 import EleveEngine
+import CoreText
+import CoreGraphics
 
 private let posting = """
 Platform Engineer at Brightwave
@@ -356,4 +358,132 @@ private func tempDir() -> URL {
         try await store.revisit(id, step: .resume, section: .skills)
         #expect(try await store.resumeView(id)?.section == .skills)
     }
+}
+
+@MainActor
+@Suite struct LibraryAndImportTests {
+    private func sampleStore() async throws -> AppStore {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        try await store.useSampleLibrary()
+        return store
+    }
+
+    @Test func editingTheLibrary() async throws {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        #expect(try await store.libraryView().empty)
+        try await store.setProfile("name", "Sam Lee")
+        try await store.setProfile("links", "linkedin.com/in/sam\n\ngithub.com/sam")
+        try await store.saveRole(nil, RoleFields(title: "Analyst", company: "Summit", start: "2021", end: "Present"), lines: ["Cut reporting time from 3 days to 4 hours", ""])
+        var view = try await store.libraryView()
+        #expect(view.profile.name == "Sam Lee")
+        #expect(view.profile.links == ["linkedin.com/in/sam", "github.com/sam"])
+        let role = try #require(view.roles.first)
+        #expect(role.achievements.count == 1)
+
+        try await store.addAchievement(.role(role.id), "Trained 12 new staff on the reporting tools")
+        try await store.saveRole(role.id, RoleFields(title: "Senior Analyst", company: "Summit", start: "2021", end: "Present"), lines: [])
+        view = try await store.libraryView()
+        #expect(view.roles[0].title == "Senior Analyst")
+        #expect(view.roles[0].achievements.count == 2)
+        let first = view.roles[0].achievements[0]
+        try await store.updateAchievement(first.id, "Cut reporting time from 3 days to 2 hours")
+        try await store.removeAchievement(view.roles[0].achievements[1].id)
+        view = try await store.libraryView()
+        #expect(view.roles[0].achievements.map(\.text) == ["Cut reporting time from 3 days to 2 hours"])
+
+        try await store.addLibrarySkills("SQL, Excel ,  ")
+        try await store.removeLibrarySkill("Excel")
+        try await store.addProject()
+        try await store.addLibraryCredential(kind: "education")
+        view = try await store.libraryView()
+        #expect(view.skills == ["SQL"])
+        try await store.setInLibrary("projects", view.projects[0].id, "name", "Budget tool")
+        try await store.setInLibrary("credentials", view.credentials[0].id, "title", "BA Economics")
+        view = try await store.libraryView()
+        #expect(view.projects[0].name == "Budget tool")
+        #expect(view.credentials[0].title == "BA Economics")
+        try await store.removeFromLibrary("roles", view.roles[0].id)
+        #expect(try await store.libraryView().roles.isEmpty)
+    }
+
+    @Test func importingFromTextWordAndPDF() async throws {
+        let source = try await sampleStore()
+        let postings = try await source.engine.call("samplePostings", as: [String: String].self)
+        let id = try await source.createApplication(posting: postings["sample"]!)
+        try await source.goStep(id, .review)
+        let (_, resume) = try #require(try await source.reviewView(id))
+        let text = try await source.resumeText(resume)
+
+        let docx = try DocxExporter().docx(resume: resume)
+        let docxURL = tempDir().appending(path: "resume.docx")
+        try FileManager.default.createDirectory(at: docxURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try docx.write(to: docxURL)
+        let pdfURL = docxURL.deletingLastPathComponent().appending(path: "resume.pdf")
+        try makePDF(text: text, at: pdfURL)
+
+        for file in [docxURL, pdfURL] {
+            let extracted = try ResumeText.extract(from: file)
+            let store = AppStore(directory: tempDir(), legacy: nil)
+            await store.load()
+            let (preview, incoming) = try await store.importPreview(extracted)
+            #expect(preview.counts.roles == 3, "\(file.pathExtension): \(preview.roles.map(\.label))")
+            #expect(preview.counts.skills > 10)
+            let message = try await store.importLibrary(incoming)
+            #expect(message.hasPrefix("Added 3 roles"))
+            #expect(try await store.importLibrary(incoming).hasPrefix("Everything in that resume was already"))
+        }
+    }
+
+    @Test func shortFilesAreRefused() throws {
+        let url = tempDir().appending(path: "note.txt")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "Just a few words".write(to: url, atomically: true, encoding: .utf8)
+        #expect(throws: ResumeText.Failure.self) { try ResumeText.extract(from: url) }
+    }
+
+    @Test func applicationsListAndBackup() async throws {
+        let store = try await sampleStore()
+        let postings = try await store.engine.call("samplePostings", as: [String: String].self)
+        let a = try await store.createApplication(posting: postings["sample"]!)
+        let b = try await store.createApplication(posting: postings["platform"]!)
+        try await store.goStep(a, .story)
+        let rows = try await store.applicationRows()
+        #expect(rows.count == 2)
+        #expect(rows.first { $0.id == a }?.detail.contains("step 3 of 5") == true)
+
+        let backup = try await store.backupJSON()
+        try await store.deleteApplication(b)
+        #expect(store.applications.count == 1)
+
+        let other = AppStore(directory: tempDir(), legacy: nil)
+        await other.load()
+        #expect(try await other.restoreBackup("{\"nope\":1}") == nil)
+        let message = try #require(try await other.restoreBackup(backup))
+        #expect(message == "Restored your library and 2 applications.")
+        #expect(other.applications.count == 2)
+        #expect(!(try await other.libraryView().empty))
+        #expect(try await other.restoreBackup(backup) == "Restored your library.", "applications already here are not added twice")
+    }
+}
+
+/// A plain PDF of some text, for testing import.
+private func makePDF(text: String, at url: URL) throws {
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    guard let context = CGContext(url as CFURL, mediaBox: &box, nil) else { throw CocoaError(.fileWriteUnknown) }
+    let attributed = NSAttributedString(string: text, attributes: [.font: CTFontCreateWithName("Helvetica" as CFString, 9, nil)])
+    let setter = CTFramesetterCreateWithAttributedString(attributed)
+    var start = 0
+    while start < attributed.length {
+        context.beginPDFPage(nil)
+        let path = CGPath(rect: box.insetBy(dx: 40, dy: 40), transform: nil)
+        let frame = CTFramesetterCreateFrame(setter, CFRange(location: start, length: 0), path, nil)
+        CTFrameDraw(frame, context)
+        let visible = CTFrameGetVisibleStringRange(frame)
+        context.endPDFPage()
+        guard visible.length > 0 else { break }
+        start += visible.length
+    }
+    context.closePDF()
 }

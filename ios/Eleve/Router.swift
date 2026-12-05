@@ -5,6 +5,8 @@ import EleveCore
 enum Route: Hashable {
     case step(id: String, step: Step)
     case library
+    /// The career library with the import sheet open.
+    case importResume
     case applications
     /// After exporting: the file, its share sheet, and "I applied".
     case done(id: String, file: URL)

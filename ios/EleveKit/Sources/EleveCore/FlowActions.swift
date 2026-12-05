@@ -174,3 +174,90 @@ extension AppStore {
         try await updateApplication(id, "__revisit") { app, _ in [.raw(app), .value(step.rawValue), .value(section?.rawValue), .value(requirement)] }
     }
 }
+
+// MARK: Career library, applications list, import, backup
+
+extension AppStore {
+    public func libraryView() async throws -> LibraryView {
+        try await engine.call("__libraryView", [.raw(library)], as: LibraryView.self)
+    }
+
+    public func setProfile(_ field: String, _ value: String) async throws {
+        try await updateLibrary("__setProfile") { lib in [.raw(lib), .value(field), .value(value)] }
+    }
+
+    public func addAchievement(_ target: LibraryTarget, _ text: String) async throws {
+        try await updateLibrary("__addAchievement") { lib in [.raw(lib), .value(target), .value(text)] }
+    }
+
+    public func updateAchievement(_ achievement: String, _ text: String) async throws {
+        try await updateLibrary("updateAchievement") { lib in [.raw(lib), .value(achievement), .value(text)] }
+    }
+
+    public func removeAchievement(_ achievement: String) async throws {
+        try await updateLibrary("removeAchievement") { lib in [.raw(lib), .value(achievement)] }
+    }
+
+    /// Add a role, or edit one (`role` set); `lines` are new achievements, one per line.
+    public func saveRole(_ role: String?, _ fields: RoleFields, lines: [String]) async throws {
+        try await updateLibrary("__saveRole") { lib in [.raw(lib), .value(role), .value(fields), .value(lines)] }
+    }
+
+    /// Delete a role, project, credential, summary or headline.
+    public func removeFromLibrary(_ list: String, _ itemId: String) async throws {
+        try await updateLibrary("__removeFromLibrary") { lib in [.raw(lib), .value(list), .value(itemId)] }
+    }
+
+    public func setInLibrary(_ list: String, _ itemId: String, _ field: String, _ value: String) async throws {
+        try await updateLibrary("__setInLibrary") { lib in [.raw(lib), .value(list), .value(itemId), .value(field), .value(value)] }
+    }
+
+    public func addProject() async throws {
+        try await updateLibrary("__addProject") { lib in [.raw(lib)] }
+    }
+
+    public func addLibraryCredential(kind: String) async throws {
+        try await updateLibrary("__addLibraryCredential") { lib in [.raw(lib), .value(kind)] }
+    }
+
+    /// Add skills (commas separate several).
+    public func addLibrarySkills(_ text: String) async throws {
+        let skills = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !skills.isEmpty else { return }
+        try await updateLibrary("addSkills") { lib in [.raw(lib), .value(skills)] }
+    }
+
+    public func removeLibrarySkill(_ skill: String) async throws {
+        try await updateLibrary("removeSkill") { lib in [.raw(lib), .value(skill)] }
+    }
+
+    public func applicationRows() async throws -> [ApplicationRow] {
+        let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
+        return try await engine.call("__applicationRows", [.raw(list)], as: [ApplicationRow].self)
+    }
+
+    /// Read a resume's text into a preview, and the library it would add.
+    public func importPreview(_ text: String) async throws -> (ImportPreview, RawJSON) {
+        let raw = try await engine.call("__importPreview", [.value(text)])
+        return (try raw.decode(ImportPreview.self), try await engine.call("__pick", [.raw(raw), "library"]))
+    }
+
+    /// The backup file's text (the web app's format).
+    public func backupJSON() async throws -> String {
+        let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
+        return try await engine.call("__backup", [.raw(library), .raw(list)], as: String.self)
+    }
+
+    /// Restore a backup: replace the library, add its applications. Returns the message, or nil if it isn't a backup.
+    public func restoreBackup(_ text: String) async throws -> String? {
+        let raw = try await engine.call("__readBackup", [.value(text)])
+        if raw.isNull { return nil }
+        try await replaceLibrary(try await engine.call("__pick", [.raw(raw), "library"]))
+        let list = try await engine.call("__pick", [.raw(raw), "applications"])
+        let count = try await engine.call("__length", [.raw(list)], as: Int.self)
+        var apps: [RawJSON] = []
+        for i in 0..<count { apps.append(try await engine.call("__pick", [.raw(list), .value(i)])) }
+        let added = try await importApplications(apps)
+        return "Restored your library" + (added > 0 ? " and \(added) application\(added == 1 ? "" : "s")." : ".")
+    }
+}

@@ -304,3 +304,121 @@ public enum ExportFormat: String, CaseIterable, Sendable, Hashable, Identifiable
     }
     public var fileExtension: String { rawValue }
 }
+
+// MARK: Career library, applications, import
+
+public struct LibraryView: Decodable, Sendable, Hashable {
+    public struct Profile: Decodable, Sendable, Hashable {
+        public let name: String
+        public let email: String
+        public let phone: String
+        public let location: String
+        public let links: [String]
+    }
+    public struct Size: Decodable, Sendable, Hashable {
+        public let roles: Int
+        public let achievements: Int
+        public let skills: Int
+    }
+    public struct AchievementRow: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let text: String
+        public let meta: String
+    }
+    public struct Role: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let label: String
+        public let title: String
+        public let company: String
+        public let location: String
+        public let start: String
+        public let end: String
+        public let dates: String
+        public let achievements: [AchievementRow]
+    }
+    public struct Project: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let name: String
+        public let link: String
+        public let description: String
+        public let achievements: [AchievementRow]
+    }
+    public struct Saved: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let label: String
+        public let text: String
+    }
+
+    public let profile: Profile
+    public let size: Size
+    public let empty: Bool
+    public let roles: [Role]
+    public let projects: [Project]
+    public let loose: [AchievementRow]
+    public let skills: [String]
+    public let credentials: [Draft.CredentialFields]
+    public let summaries: [Saved]
+    public let headlines: [Saved]
+}
+
+extension Draft {
+    /// A library credential (no `include`).
+    public struct CredentialFields: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let kind: String
+        public let title: String
+        public let org: String
+        public let year: String
+    }
+}
+
+/// Where an achievement goes in the library.
+public enum LibraryTarget: Encodable, Sendable, Hashable {
+    case role(String), project(String), loose
+    private enum K: String, CodingKey { case kind, id }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: K.self)
+        switch self {
+        case .role(let id): try c.encode("role", forKey: .kind); try c.encode(id, forKey: .id)
+        case .project(let id): try c.encode("project", forKey: .kind); try c.encode(id, forKey: .id)
+        case .loose: try c.encode("loose", forKey: .kind)
+        }
+    }
+}
+
+public struct RoleFields: Encodable, Sendable, Hashable {
+    public var title = "", company = "", location = "", start = "", end = ""
+    public init(title: String = "", company: String = "", location: String = "", start: String = "", end: String = "") {
+        self.title = title; self.company = company; self.location = location; self.start = start; self.end = end
+    }
+}
+
+/// One row of the Applications list.
+public struct ApplicationRow: Decodable, Sendable, Hashable, Identifiable {
+    public let id: String
+    /// "Northwind · step 3 of 5" or "Northwind · 2 saved versions".
+    public let detail: String
+    public let statusSince: Double?
+    public let followUp: String?
+    public var statusDate: Date? { statusSince.map { Date(timeIntervalSince1970: $0 / 1000) } }
+}
+
+/// What importing a resume would add.
+public struct ImportPreview: Decodable, Sendable, Hashable {
+    public struct Counts: Decodable, Sendable, Hashable {
+        public let roles: Int
+        public let achievements: Int
+        public let skills: Int
+        public let credentials: Int
+    }
+    public struct Role: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let label: String
+        public let dates: String
+        public let achievements: [String]
+    }
+    public let unplaced: [String]
+    public let counts: Counts
+    public let contact: String
+    public let roles: [Role]
+}

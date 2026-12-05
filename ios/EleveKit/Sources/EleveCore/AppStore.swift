@@ -126,10 +126,45 @@ public final class AppStore {
         }
     }
 
+    /// Merge an imported resume's library into the user's, skipping duplicates. Returns the message to show.
+    public func importLibrary(_ incoming: RawJSON) async throws -> String {
+        try await serializedThrowing { [self] in
+            let result = try await engine.call("__importMerge", [.raw(library), .raw(incoming)])
+            try await saveLibrary(try await engine.call("__pick", [.raw(result), "library"]))
+            return try await engine.call("__pick", [.raw(result), "message"]).decode(String.self)
+        }
+    }
+
+    /// Replace the career library (restoring a backup).
+    public func replaceLibrary(_ raw: RawJSON) async throws {
+        try await serializedThrowing { [self] in
+            let lib = try await engine.call("normalizeLibrary", [.raw(raw)])
+            try await saveLibrary(lib)
+        }
+    }
+
+    /// Add applications that aren't here yet (restoring a backup). Returns how many were added.
+    @discardableResult
+    public func importApplications(_ list: [RawJSON]) async throws -> Int {
+        try await serializedThrowing { [self] in
+            var added = 0
+            for raw in list {
+                guard let record = try? AppRecord(raw: raw), application(record.id) == nil else { continue }
+                try await files.writeApplication(id: record.id, raw.text)
+                applications.append(record)
+                added += 1
+            }
+            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
+            if added > 0 { revision += 1 }
+            return added
+        }
+    }
+
     public func deleteApplication(_ id: String) async throws {
         try await serializedThrowing { [self] in
             try await files.deleteApplication(id: id)
             applications.removeAll { $0.id == id }
+            revision += 1
         }
     }
 

@@ -6,6 +6,7 @@ import EleveUI
 /// Step 5: check the scores, preview the resume, see what's still worth
 /// adding, and export it.
 struct ReviewStepView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let id: String
     let act: Act
     @Environment(AppStore.self) private var store
@@ -37,7 +38,7 @@ struct ReviewStepView: View {
     private func content(_ review: ReviewView) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Review and export").font(.system(size: 26, weight: .bold)).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                Text("Review and export").scaledFont(size: 26, weight: .bold).tracking(-0.4).accessibilityAddTraits(.isHeader)
                 scores(review)
                 previewRow(review)
                 if !review.gains.isEmpty { gains(review) }
@@ -47,7 +48,7 @@ struct ReviewStepView: View {
                 if !review.versions.isEmpty { versions(review) }
                 status
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
         .bottomAction {
             Picker("File type", selection: $format) {
@@ -70,7 +71,7 @@ struct ReviewStepView: View {
                     note = "Saved. You'll find it under Saved versions."
                 }
             }
-            .font(.system(size: 16))
+            .scaledFont(size: 16)
             .frame(minHeight: 36)
         }
         .sheet(item: Binding(get: { preview.map(PreviewItem.init) }, set: { preview = $0?.html })) { item in
@@ -96,21 +97,22 @@ struct ReviewStepView: View {
     // MARK: Sections
 
     private func scores(_ review: ReviewView) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+        let pair = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top))
+        return VStack(alignment: .leading, spacing: 12) {
+            pair {
                 VStack(alignment: .leading, spacing: 4) {
                     SectionLabel("Job alignment")
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         if let start = review.baseline.map({ Int($0.alignment.rounded()) }), start != Int(review.score.alignment.rounded()) {
-                            Text("\(start) →").font(.system(size: 18)).foregroundStyle(Theme.muted)
+                            Text("\(start) →").scaledFont(size: 18).foregroundStyle(Theme.muted)
                         }
-                        Text("\(Int(review.score.alignment.rounded()))").font(.system(size: 36, weight: .bold)).foregroundStyle(Theme.tone(for: Int(review.score.alignment.rounded())).fg)
+                        Text("\(Int(review.score.alignment.rounded()))").scaledFont(size: 36, weight: .bold).foregroundStyle(Theme.tone(for: Int(review.score.alignment.rounded())).fg)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 4) {
                     SectionLabel("Readiness")
-                    Text("\(Int(review.score.readiness.rounded()))").font(.system(size: 36, weight: .bold))
+                    Text("\(Int(review.score.readiness.rounded()))").scaledFont(size: 36, weight: .bold)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -124,9 +126,9 @@ struct ReviewStepView: View {
                 }
                 .padding(.top, 8)
             }
-            .font(.system(size: 14))
+            .scaledFont(size: 14)
             .tint(Theme.accent)
-            Text("Estimates from fixed rules, not a prediction of how an employer will rank you.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+            Text("Estimates from fixed rules, not a prediction of how an employer will rank you.").scaledFont(size: 13).foregroundStyle(Theme.muted)
         }
         .card()
     }
@@ -134,9 +136,9 @@ struct ReviewStepView: View {
     private func bar(_ label: String, _ value: Double, hint: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(label).font(.system(size: 14))
+                Text(label).scaledFont(size: 14)
                 Spacer()
-                Text("\(Int(value.rounded()))").font(.system(size: 14, weight: .semibold)).monospacedDigit()
+                Text("\(Int(value.rounded()))").scaledFont(size: 14, weight: .semibold).monospacedDigit()
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -145,7 +147,7 @@ struct ReviewStepView: View {
                 }
             }
             .frame(height: 6)
-            if let hint { Text(hint).font(.system(size: 12)).foregroundStyle(Theme.muted) }
+            if let hint { Text(hint).scaledFont(size: 12).foregroundStyle(Theme.muted) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -168,11 +170,11 @@ struct ReviewStepView: View {
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.border, lineWidth: 1))
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Preview your resume").font(.system(size: 16, weight: .semibold))
-                    Text("\(review.stats.roles) role\(review.stats.roles == 1 ? "" : "s") · \(review.stats.skills) skills").font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    Text("Preview your resume").scaledFont(size: 16, weight: .semibold)
+                    Text("\(review.stats.roles) role\(review.stats.roles == 1 ? "" : "s") · \(review.stats.skills) skills").scaledFont(size: 14).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
+                Image(systemName: "chevron.right").scaledFont(size: 14, weight: .semibold).foregroundStyle(Theme.muted).accessibilityHidden(true)
             }
             .foregroundStyle(Theme.text)
             .card(padding: 12)
@@ -183,7 +185,7 @@ struct ReviewStepView: View {
     private func gains(_ review: ReviewView) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionLabel("Where your score could still grow")
-            Text("Only act on these if they're true for you.").font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.bottom, 4)
+            Text("Only act on these if they're true for you.").scaledFont(size: 13).foregroundStyle(Theme.muted).padding(.bottom, 4)
             ForEach(Array(review.gains.enumerated()), id: \.element.id) { index, gain in
                 if index > 0 { Divider() }
                 Button {
@@ -199,11 +201,11 @@ struct ReviewStepView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(gain.text).font(.system(size: 15)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                            Text(gain.advice).font(.system(size: 13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+                            Text(gain.text).scaledFont(size: 15).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                            Text(gain.advice).scaledFont(size: 13).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                         }
                         Spacer()
-                        Text("+\(gain.points)").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.good)
+                        Text("+\(gain.points)").scaledFont(size: 13, weight: .semibold).foregroundStyle(Theme.good)
                     }
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -218,22 +220,22 @@ struct ReviewStepView: View {
     @ViewBuilder private func checks(_ review: ReviewView) -> some View {
         if review.issues.isEmpty && review.warnings.isEmpty {
             Label("No formatting or content issues found.", systemImage: "checkmark.circle.fill")
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
                 .foregroundStyle(Theme.good)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel("Things to check")
                 ForEach(review.warnings, id: \.self) { w in
-                    Text(w).font(.system(size: 14)).padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(w).scaledFont(size: 14).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.warnSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 ForEach(review.issues) { issue in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Circle().fill(issue.failed ? Theme.bad : Theme.warn).frame(width: 8, height: 8)
-                            Text(issue.label).font(.system(size: 14, weight: .medium))
+                            Text(issue.label).scaledFont(size: 14, weight: .medium)
                         }
-                        if !issue.tip.isEmpty { Text(issue.tip).font(.system(size: 13)).foregroundStyle(Theme.muted) }
+                        if !issue.tip.isEmpty { Text(issue.tip).scaledFont(size: 13).foregroundStyle(Theme.muted) }
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -251,7 +253,7 @@ struct ReviewStepView: View {
             reqGroup("Remaining gaps", review.missing, mark: "○", color: Theme.muted)
             if !review.missing.isEmpty {
                 Text("Gaps are normal. If you have experience with any of these, add an example in Build your story. Otherwise leave them out: honesty reads better than a stretch.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .scaledFont(size: 13).foregroundStyle(Theme.muted)
             }
         }
         .card(padding: 14)
@@ -265,15 +267,15 @@ struct ReviewStepView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(mark).foregroundStyle(color).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(r.text).font(.system(size: 14))
-                                if !r.why.isEmpty { Text(r.why).font(.system(size: 12)).foregroundStyle(Theme.muted) }
+                                Text(r.text).scaledFont(size: 14)
+                                if !r.why.isEmpty { Text(r.why).scaledFont(size: 12).foregroundStyle(Theme.muted) }
                             }
                         }
                     }
                 }
                 .padding(.top, 6)
             }
-            .font(.system(size: 15))
+            .scaledFont(size: 15)
             .foregroundStyle(Theme.text)
             .tint(Theme.muted)
         }
@@ -290,7 +292,7 @@ struct ReviewStepView: View {
                             router.back(to: .resume)
                         }
                     } label: {
-                        Text(section.label).font(.system(size: 14)).foregroundStyle(Theme.text)
+                        Text(section.label).scaledFont(size: 14).foregroundStyle(Theme.text)
                             .padding(.horizontal, 12).frame(height: 36)
                             .background(Theme.surface, in: Capsule())
                             .overlay(Capsule().stroke(Theme.border, lineWidth: 1))
@@ -307,8 +309,8 @@ struct ReviewStepView: View {
             ForEach(review.versions) { v in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(v.label).font(.system(size: 15))
-                        Text("\(v.date.formatted(.relative(presentation: .named))) · alignment \(Int(v.alignment.rounded()))").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                        Text(v.label).scaledFont(size: 15)
+                        Text("\(v.date.formatted(.relative(presentation: .named))) · alignment \(Int(v.alignment.rounded()))").scaledFont(size: 13).foregroundStyle(Theme.muted)
                     }
                     Spacer()
                     Button("PDF") {
@@ -317,7 +319,7 @@ struct ReviewStepView: View {
                             shareURL = try await ResumeFiles.make(.pdf, resume: resume, baseName: review.fileBase, store: store)
                         }
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(size: 14, weight: .semibold)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("Share \(v.label) as PDF")
                 }
@@ -328,7 +330,7 @@ struct ReviewStepView: View {
 
     private var status: some View {
         HStack {
-            Text("Status").font(.system(size: 15))
+            Text("Status").scaledFont(size: 15)
             Spacer()
             Picker("Status", selection: Binding(get: { store.application(id)?.summary.status ?? .draft }, set: { s in act { try await store.setStatus(id, s) } })) {
                 ForEach(AppStatus.allCases, id: \.self) { Text($0.label).tag($0) }

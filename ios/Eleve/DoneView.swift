@@ -15,29 +15,34 @@ struct DoneView: View {
     private var app: ApplicationSummary? { store.application(id)?.summary }
     private var applied: Bool { app?.status == .applied }
 
+    @State private var arrived = false
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 36, weight: .bold))
+                    .scaledFont(size: 36, weight: .bold)
                     .foregroundStyle(Theme.good)
-                    .frame(width: 84, height: 84)
+                    .padding(24)
                     .background(Theme.goodSoft, in: Circle())
                     .accessibilityHidden(true)
                     .padding(.top, 40)
                 VStack(spacing: 8) {
-                    Text("Ready to apply").font(.system(size: 30, weight: .bold)).tracking(-0.5).accessibilityAddTraits(.isHeader)
+                    Text("Ready to apply").scaledFont(size: 30, weight: .bold).tracking(-0.5).accessibilityAddTraits(.isHeader)
                     Text("Your resume for \(app?.label ?? "this job") is exported and saved with the application.")
-                        .font(.system(size: 16))
+                        .scaledFont(size: 16)
                         .foregroundStyle(Theme.muted)
                         .multilineTextAlignment(.center)
                 }
                 card
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
         .background(Theme.bg)
         .navigationBarBackButtonHidden()
+        .onAppear { arrived = true }
+        .sensoryFeedback(.success, trigger: arrived)
+        .sensoryFeedback(trigger: applied) { _, now in now ? .success : nil }
         .toolbar(.hidden, for: .navigationBar)
         .bottomAction {
             Button(applied ? "Marked as applied ✓" : "I applied") {
@@ -48,7 +53,7 @@ struct DoneView: View {
             }
             .buttonStyle(.elevePrimary)
             Button("Back to home") { router.home() }
-                .font(.system(size: 16))
+                .scaledFont(size: 16)
                 .frame(minHeight: 44)
         }
         .sheet(isPresented: $sharing) { ShareSheet(url: file).presentationDetents([.medium, .large]) }
@@ -66,19 +71,19 @@ struct DoneView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Text(file.pathExtension.uppercased())
-                    .font(.system(size: 11, weight: .bold))
+                    .scaledFont(size: 11, weight: .bold)
                     .foregroundStyle(Theme.bad)
                     .frame(width: 36, height: 44)
                     .background(Theme.badSoft, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(file.lastPathComponent).font(.system(size: 15, weight: .semibold)).lineLimit(1).truncationMode(.middle)
-                    Text(size).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    Text(file.lastPathComponent).scaledFont(size: 15, weight: .semibold).lineLimit(1).truncationMode(.middle)
+                    Text(size).scaledFont(size: 13).foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 Button { sharing = true } label: {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 18, weight: .semibold))
+                        .scaledFont(size: 18, weight: .semibold)
                         .frame(width: 44, height: 44)
                         .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
@@ -88,10 +93,10 @@ struct DoneView: View {
             .padding(.vertical, 12)
             Divider()
             HStack {
-                Text("Status").font(.system(size: 15))
+                Text("Status").scaledFont(size: 15)
                 Spacer()
                 Text(applied ? "Applied" : app?.status.label ?? "")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(size: 13, weight: .semibold)
                     .foregroundStyle(applied ? Theme.accentText : Theme.good)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -103,7 +108,7 @@ struct DoneView: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "books.vertical").foregroundStyle(Theme.muted)
                 Text("The examples you used and your tailored summary were saved to your career library, so the next application starts further ahead.")
-                    .font(.system(size: 14))
+                    .scaledFont(size: 14)
                     .foregroundStyle(Theme.muted)
             }
             .padding(.horizontal, 16)

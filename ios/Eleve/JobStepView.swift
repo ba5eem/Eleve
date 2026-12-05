@@ -4,6 +4,7 @@ import EleveUI
 
 /// Step 1: what we understood from the posting. Fix anything wrong, or continue.
 struct JobStepView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let id: String
     let flow: FlowView
     let act: Act
@@ -43,15 +44,15 @@ struct JobStepView: View {
                     HStack {
                         Text("View or edit the job description")
                         Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
+                        Image(systemName: "chevron.right").scaledFont(size: 14, weight: .semibold).foregroundStyle(Theme.muted).accessibilityHidden(true)
                     }
-                    .font(.system(size: 16))
+                    .scaledFont(size: 16)
                     .foregroundStyle(Theme.text)
                     .card(padding: 14)
                 }
                 .buttonStyle(.plain)
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
@@ -84,25 +85,28 @@ struct JobStepView: View {
     }
 
     private func field(_ label: String, text: Binding<String>, placeholder: String) -> some View {
-        HStack(spacing: 12) {
+        let stacked = typeSize.isAccessibilitySize
+        let row = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+        return row {
             Text(label).foregroundStyle(Theme.muted)
             TextField(placeholder, text: text)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
                 .fontWeight(.semibold)
                 .submitLabel(.done)
                 .accessibilityLabel(label)
         }
-        .font(.system(size: 16))
+        .scaledFont(size: 16)
         .padding(.horizontal, 16)
+        .padding(.vertical, stacked ? 8 : 0)
         .frame(minHeight: 50)
     }
 
     @ViewBuilder private var lookingFor: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("What they're looking for").font(.system(size: 17, weight: .semibold))
+            Text("What they're looking for").scaledFont(size: 17, weight: .semibold)
             if job.isEmpty {
                 Text("We couldn't find a clear list of requirements. That's fine: we'll still compare the wording with your experience.")
-                    .font(.system(size: 15))
+                    .scaledFont(size: 15)
                     .foregroundStyle(Theme.muted)
             } else {
                 chipGroup(RequirementKind.required.label, job.requiredSkills, kind: .required, extra: job.yearsRequired.map { "\(Int($0))+ years" })
@@ -111,7 +115,7 @@ struct JobStepView: View {
                 facts
                 if !job.requirements.isEmpty {
                     Button("See all \(job.requirements.count) requirements") { showRequirements = true }
-                        .font(.system(size: 15))
+                        .scaledFont(size: 15)
                         .frame(minHeight: 44)
                 }
             }
@@ -121,7 +125,7 @@ struct JobStepView: View {
                         .foregroundStyle(Theme.muted)
                     Button("Undo") { act { try await store.setIgnored(id, []) } }
                 }
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
             }
         }
         .card()
@@ -131,7 +135,7 @@ struct JobStepView: View {
         if !skills.isEmpty || extra != nil {
             VStack(alignment: .leading, spacing: 8) {
                 (Text(title).foregroundStyle(Theme.text) + Text(" · \(skills.count)").foregroundStyle(Theme.muted).fontWeight(.regular))
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(size: 13, weight: .semibold)
                     .accessibilityAddTraits(.isHeader)
                 ChipFlow {
                     ForEach(skills, id: \.self) { skill in
@@ -154,8 +158,8 @@ struct JobStepView: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(items, id: \.0) { label, value in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(label).font(.system(size: 12)).foregroundStyle(Theme.muted)
-                        Text(value).font(.system(size: 14)).lineLimit(3)
+                        Text(label).scaledFont(size: 12).foregroundStyle(Theme.muted)
+                        Text(value).scaledFont(size: 14).lineLimit(3)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -180,7 +184,7 @@ private struct RequirementsSheet: View {
                     let items = job.requirements.filter { $0.kind == kind }
                     if !items.isEmpty {
                         Section(kind == .responsibility ? "What you'll do" : kind.label) {
-                            ForEach(items) { Text($0.text).font(.system(size: 15)) }
+                            ForEach(items) { Text($0.text).scaledFont(size: 15) }
                         }
                     }
                 }
@@ -213,7 +217,7 @@ private struct PostingSheet: View {
                 }
                 Section {
                     TextEditor(text: $posting)
-                        .font(.system(size: 15))
+                        .scaledFont(size: 15)
                         .frame(minHeight: 360)
                         .accessibilityLabel("Job description")
                 } header: {

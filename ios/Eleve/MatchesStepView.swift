@@ -4,6 +4,7 @@ import EleveUI
 
 /// Step 2: what in the career library fits this job. Check the examples one at a time.
 struct MatchesStepView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let id: String
     let flow: FlowView
     let act: Act
@@ -21,8 +22,8 @@ struct MatchesStepView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Your matches").font(.system(size: 26, weight: .bold)).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                        summary.font(.system(size: 15)).foregroundStyle(Theme.muted)
+                        Text("Your matches").scaledFont(size: 26, weight: .bold).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                        summary.scaledFont(size: 15).foregroundStyle(Theme.muted)
                     }
                     skillsCard
                     exampleSection
@@ -31,15 +32,15 @@ struct MatchesStepView: View {
                         HStack {
                             Text("See all \(report.requirements.count) requirements")
                             Spacer()
-                            Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
+                            Image(systemName: "chevron.right").scaledFont(size: 14, weight: .semibold).foregroundStyle(Theme.muted).accessibilityHidden(true)
                         }
-                        .font(.system(size: 16))
+                        .scaledFont(size: 16)
                         .foregroundStyle(Theme.text)
                         .card(padding: 14)
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(Theme.pagePadding)
+                .pageContent()
             }
             .sheet(item: $skillList) { SkillListSheet(list: $0, report: report) }
             .sheet(isPresented: $showAll) { AllRequirementsSheet(id: id, act: act) }
@@ -79,14 +80,17 @@ struct MatchesStepView: View {
                     Button { skillList = list } label: {
                         HStack(spacing: 12) {
                             Text("\(count)")
-                                .font(.system(size: 14, weight: .bold))
+                                .scaledFont(size: 14, weight: .bold)
                                 .foregroundStyle(fg)
-                                .frame(width: 28, height: 28)
+                                .padding(.horizontal, 6)
+                                .frame(minWidth: 28, minHeight: 28)
                                 .background(bg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            Text(list.title).font(.system(size: 15)).foregroundStyle(Theme.text).lineLimit(1).layoutPriority(1)
+                            Text(list.title).scaledFont(size: 15).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).layoutPriority(1)
                             Spacer(minLength: 8)
-                            Text(hint).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1)
-                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
+                            if !typeSize.isAccessibilitySize {
+                                Text(hint).scaledFont(size: 13).foregroundStyle(Theme.muted).lineLimit(1)
+                            }
+                            Image(systemName: "chevron.right").scaledFont(size: 12, weight: .semibold).foregroundStyle(Theme.muted).accessibilityHidden(true)
                         }
                         .padding(.horizontal, 16)
                         .frame(minHeight: 50)
@@ -123,7 +127,7 @@ struct MatchesStepView: View {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good)
                 Text(flow.detail.confirmed.isEmpty ? "No examples to check for this job." : "All examples checked. Nice.")
-                    .font(.system(size: 15))
+                    .scaledFont(size: 15)
             }
             .card(padding: 14)
         }
@@ -136,7 +140,7 @@ struct MatchesStepView: View {
             VStack(alignment: .leading, spacing: 14) {
                 StepTitle("First, a little about you")
                 Text("To find your matches, Elevé needs your work history. The quickest way is to import a resume you already have. You only do this once: it's saved in your career library for every future application.")
-                    .font(.system(size: 16))
+                    .scaledFont(size: 16)
                     .foregroundStyle(Theme.muted)
                 Button("Import my resume") { router.push(.importResume) }
                     .buttonStyle(.eleveSoft)
@@ -145,10 +149,10 @@ struct MatchesStepView: View {
                 Button("Or explore with a fictional sample profile") {
                     act { try await store.useSampleLibrary() }
                 }
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
     }
 }
@@ -163,14 +167,14 @@ private struct ExampleCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
                 Text(example.match.requirement.text)
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(size: 16, weight: .semibold)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 KindTag(kind: example.match.requirement.kind)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("“\(example.evidence.text)”").font(.system(size: 15))
+                Text("“\(example.evidence.text)”").scaledFont(size: 15)
                 Text("\(example.evidence.where) · \(example.evidence.reason.lowercasedFirst)")
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .foregroundStyle(Theme.muted)
             }
             .padding(12)
@@ -178,12 +182,12 @@ private struct ExampleCard: View {
             .background(Theme.bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             HStack(spacing: 8) {
                 Button("Use this", action: use)
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(Theme.onAccent)
                     .background(Theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Button("Not this", action: reject)
-                    .font(.system(size: 15))
+                    .scaledFont(size: 15)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(Theme.text)
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.border, lineWidth: 1))
@@ -191,6 +195,8 @@ private struct ExampleCard: View {
             .buttonStyle(.plain)
         }
         .card()
+        // The next example replaces this one after either answer.
+        .sensoryFeedback(.impact(weight: .light), trigger: example.evidence.id)
     }
 }
 
@@ -198,7 +204,7 @@ struct KindTag: View {
     let kind: RequirementKind
     var body: some View {
         Text(kind.label)
-            .font(.system(size: 12))
+            .scaledFont(size: 12)
             .foregroundStyle(Theme.muted)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -231,7 +237,7 @@ private struct SkillListSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(explanation).font(.system(size: 15)).foregroundStyle(Theme.muted)
+                    Text(explanation).scaledFont(size: 15).foregroundStyle(Theme.muted)
                     switch list {
                     case .have:
                         ChipFlow { ForEach(report.matchingSkills, id: \.self) { Chip("✓ \($0)", kind: .have) } }
@@ -243,9 +249,9 @@ private struct SkillListSheet: View {
                         VStack(spacing: 0) {
                             ForEach(report.experiences + report.projects) { helper in
                                 HStack {
-                                    Text(helper.label).font(.system(size: 15))
+                                    Text(helper.label).scaledFont(size: 15)
                                     Spacer()
-                                    Text("supports \(helper.supports)").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                                    Text("supports \(helper.supports)").scaledFont(size: 13).foregroundStyle(Theme.muted)
                                 }
                                 .frame(minHeight: 44)
                             }
@@ -253,7 +259,7 @@ private struct SkillListSheet: View {
                         .card(padding: 12)
                     }
                 }
-                .padding(Theme.pagePadding)
+                .pageContent()
             }
             .background(Theme.bg)
             .navigationTitle(list.title)
@@ -304,10 +310,10 @@ private struct AllRequirementsSheet: View {
                             Section("Marked as not relevant") {
                                 ForEach(flow.hidden) { item in
                                     HStack(alignment: .top) {
-                                        Text(item.text).font(.system(size: 14)).foregroundStyle(Theme.muted)
+                                        Text(item.text).scaledFont(size: 14).foregroundStyle(Theme.muted)
                                         Spacer()
                                         Button("Restore") { act { try await store.restoreEvidence(id, evidence: item.id) } }
-                                            .font(.system(size: 14, weight: .semibold))
+                                            .scaledFont(size: 14, weight: .semibold)
                                             .buttonStyle(.borderless)
                                     }
                                 }
@@ -348,11 +354,11 @@ private struct RequirementRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                Text(match.requirement.text).font(.system(size: 15, weight: .medium))
+                Text(match.requirement.text).scaledFont(size: 15, weight: .medium)
                 Spacer()
                 KindTag(kind: match.requirement.kind)
             }
-            Text(match.summary).font(.system(size: 13)).foregroundStyle(Theme.muted)
+            Text(match.summary).scaledFont(size: 13).foregroundStyle(Theme.muted)
             if expanded {
                 ForEach(evidence, id: \.self) { e in evidenceRow(e) }
             }
@@ -360,7 +366,7 @@ private struct RequirementRow: View {
                 Button(expanded ? "Hide the evidence" : "See the evidence (\(evidence.count))") {
                     withAnimation(.snappy) { expanded.toggle() }
                 }
-                .font(.system(size: 13))
+                .scaledFont(size: 13)
                 .buttonStyle(.borderless)
             }
         }
@@ -371,8 +377,8 @@ private struct RequirementRow: View {
     private func evidenceRow(_ e: Evidence) -> some View {
         let isConfirmed = confirmed.contains(e.id)
         return VStack(alignment: .leading, spacing: 6) {
-            Text(e.text).font(.system(size: 14))
-            Text("\(e.strength.label) · \(e.where)").font(.system(size: 12)).foregroundStyle(Theme.muted)
+            Text(e.text).scaledFont(size: 14)
+            Text("\(e.strength.label) · \(e.where)").scaledFont(size: 12).foregroundStyle(Theme.muted)
             if e.isActionable {
                 HStack(spacing: 16) {
                     if isConfirmed {
@@ -384,7 +390,7 @@ private struct RequirementRow: View {
                             .foregroundStyle(Theme.muted)
                     }
                 }
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(size: 13, weight: .semibold)
                 .buttonStyle(.borderless)
             }
         }

@@ -23,6 +23,8 @@ public enum Theme {
 
     public static let cornerRadius: CGFloat = 16
     public static let pagePadding: CGFloat = 20
+    /// Widest a column of content gets (iPad).
+    public static let readableWidth: CGFloat = 640
 
     /// Score colours, as on the web: 75 and up good, 50 and up a warning, below that bad.
     public static func tone(for score: Int) -> (fg: Color, bg: Color) {

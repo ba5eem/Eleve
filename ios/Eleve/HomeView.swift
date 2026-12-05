@@ -20,7 +20,7 @@ struct HomeView: View {
                 if let note = store.importNote {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good)
-                        Text(note).font(.system(size: 15)).foregroundStyle(Theme.text)
+                        Text(note).scaledFont(size: 15).foregroundStyle(Theme.text)
                         Spacer(minLength: 0)
                         Button("Dismiss", systemImage: "xmark") { store.dismissImportNote() }
                             .labelStyle(.iconOnly)
@@ -32,11 +32,11 @@ struct HomeView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Found your next opportunity?")
-                        .font(.system(size: 30, weight: .bold))
+                        .scaledFont(size: 30, weight: .bold)
                         .tracking(-0.5)
                         .accessibilityAddTraits(.isHeader)
                     Text("Paste the job description. We'll find the experience you already have that fits.")
-                        .font(.system(size: 16))
+                        .scaledFont(size: 16)
                         .foregroundStyle(Theme.muted)
                 }
 
@@ -45,14 +45,14 @@ struct HomeView: View {
                     ZStack(alignment: .topLeading) {
                         TextEditor(text: $posting)
                             .focused($editorFocused)
-                            .font(.system(size: 16))
+                            .scaledFont(size: 16)
                             .scrollContentBackground(.hidden)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 8)
                             .accessibilityLabel("Job description")
                         if posting.isEmpty {
                             Text("Paste the posting here…")
-                                .font(.system(size: 16))
+                                .scaledFont(size: 16)
                                 .foregroundStyle(Theme.muted)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 16)
@@ -72,14 +72,14 @@ struct HomeView: View {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(app.summary.job.title.isEmpty ? "Untitled application" : app.summary.job.title)
-                                        .font(.system(size: 16, weight: .semibold))
+                                        .scaledFont(size: 16, weight: .semibold)
                                         .foregroundStyle(Theme.text)
                                     Text([app.summary.job.company, "Step \(app.summary.step.number) of 5, \(app.summary.step.label)"].filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.system(size: 14))
+                                        .scaledFont(size: 14)
                                         .foregroundStyle(Theme.muted)
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").foregroundStyle(Theme.muted).font(.system(size: 14, weight: .semibold))
+                                Image(systemName: "chevron.right").scaledFont(size: 14, weight: .semibold).foregroundStyle(Theme.muted).accessibilityHidden(true)
                             }
                             .card(padding: 14)
                         }
@@ -88,15 +88,25 @@ struct HomeView: View {
                 }
 
                 if let error {
-                    Text(error).font(.system(size: 14)).foregroundStyle(Theme.bad)
+                    Text(error).scaledFont(size: 14).foregroundStyle(Theme.bad)
                 }
             }
             .padding(.horizontal, Theme.pagePadding)
             .padding(.top, 8)
+            .frame(maxWidth: Theme.readableWidth + 2 * Theme.pagePadding)
+            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.bg)
         .toolbar(.hidden, for: .navigationBar)
+        #if DEBUG
+        .task {
+            if DemoLaunch.prefill, posting.isEmpty,
+               let postings = try? await store.engine.call("samplePostings", as: [String: String].self) {
+                posting = postings["sample"] ?? ""
+            }
+        }
+        #endif
         .bottomAction {
             Button {
                 Task { await start() }
@@ -106,7 +116,7 @@ struct HomeView: View {
             .buttonStyle(.elevePrimary)
             .disabled(!canStart)
             Text("Everything stays on this iPhone.")
-                .font(.system(size: 13))
+                .scaledFont(size: 13)
                 .foregroundStyle(Theme.muted)
         }
     }
@@ -115,16 +125,16 @@ struct HomeView: View {
     private var header: some View {
         HStack(spacing: 10) {
             LogoMark()
-            Text("Elevé").font(.system(size: 20, weight: .bold))
+            Text("Elevé").scaledFont(size: 20, weight: .bold)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button { router.push(.applications) } label: {
-                Image(systemName: "list.bullet.rectangle").font(.system(size: 20))
+                Image(systemName: "list.bullet.rectangle").scaledFont(size: 20)
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Applications")
             Button { router.push(.library) } label: {
-                Image(systemName: "books.vertical").font(.system(size: 20))
+                Image(systemName: "books.vertical").scaledFont(size: 20)
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Career library")

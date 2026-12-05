@@ -63,8 +63,8 @@ private struct QuestionScreen: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Build your story").font(.system(size: 26, weight: .bold)).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                        Text("Question \(story.questionNumber) of \(story.total)").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                        Text("Build your story").scaledFont(size: 26, weight: .bold).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                        Text("Question \(story.questionNumber) of \(story.total)").scaledFont(size: 15).foregroundStyle(Theme.muted)
                     }
                     Spacer()
                     dots
@@ -73,11 +73,11 @@ private struct QuestionScreen: View {
                 Text(story.questions.count > 1
                      ? "\(story.questions.count - 1) more after this. Skip any you like, or build your resume whenever you're ready."
                      : "This is the last one.")
-                    .font(.system(size: 14))
+                    .scaledFont(size: 14)
                     .foregroundStyle(Theme.muted)
                 SkippedList(id: id, skipped: story.skipped, act: act)
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
@@ -95,7 +95,7 @@ private struct QuestionScreen: View {
                 .buttonStyle(.elevePrimary)
                 .disabled(!canSubmit || busy)
             Button("Build my resume now", action: next)
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
                 .frame(minHeight: 36)
         }
     }
@@ -118,12 +118,12 @@ private struct QuestionScreen: View {
                 KindTag(kind: question.kind)
                 Spacer()
                 Button("Skip") { act { try await store.skipRequirement(id, question.requirementId) } }
-                    .font(.system(size: 15))
+                    .scaledFont(size: 15)
                     .frame(minHeight: 44)
                     .accessibilityHint("Skips this question for now")
             }
-            Text(question.prompt).font(.system(size: 17, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-            Text(question.hint).font(.system(size: 15)).foregroundStyle(Theme.muted)
+            Text(question.prompt).scaledFont(size: 17, weight: .semibold).fixedSize(horizontal: false, vertical: true)
+            Text(question.hint).scaledFont(size: 15).foregroundStyle(Theme.muted)
 
             if !question.suggestions.isEmpty {
                 SectionLabel("From your career library").padding(.top, 4)
@@ -133,8 +133,8 @@ private struct QuestionScreen: View {
                         writing = false
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(s.text).font(.system(size: 15))
-                            Text("\(s.where) · \(s.reason)").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                            Text(s.text).scaledFont(size: 15)
+                            Text("\(s.where) · \(s.reason)").scaledFont(size: 13).foregroundStyle(Theme.muted)
                         }
                     }
                 }
@@ -144,7 +144,7 @@ private struct QuestionScreen: View {
                 writing = true
             } label: {
                 Label("Write a new example", systemImage: "plus")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .foregroundStyle(Theme.accent)
             }
             if choice == .new { newExample }
@@ -166,31 +166,31 @@ private struct QuestionScreen: View {
 
     @ViewBuilder private var newExample: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("What did you do, and what changed because of it?").font(.system(size: 13)).foregroundStyle(Theme.muted)
+            Text("What did you do, and what changed because of it?").scaledFont(size: 13).foregroundStyle(Theme.muted)
             TextField("e.g. Set up automated deployments for 6 services, cutting release time from a day to 20 minutes.", text: $text, axis: .vertical)
                 .lineLimit(3...8)
                 .focused($writing)
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
                 .padding(10)
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.border, lineWidth: 1))
                 .onChange(of: text) { duplicateOK = false }
                 .accessibilityLabel("Your example")
             if help.words >= 6 && !help.hasNumber {
                 Text("Tip: a number makes it stronger, if you have one (how many, how much, how fast).")
-                    .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .scaledFont(size: 13).foregroundStyle(Theme.muted)
             }
             if !help.mentioned.isEmpty {
-                Text("This mentions \(help.mentioned.joined(separator: ", ")).").font(.system(size: 13)).foregroundStyle(Theme.good)
+                Text("This mentions \(help.mentioned.joined(separator: ", ")).").scaledFont(size: 13).foregroundStyle(Theme.good)
             }
             if let similar = help.similar, !duplicateOK {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("This looks like something already in your library:").font(.system(size: 14))
-                    Text("“\(similar.text)”").font(.system(size: 14)).italic()
+                    Text("This looks like something already in your library:").scaledFont(size: 14)
+                    Text("“\(similar.text)”").scaledFont(size: 14).italic()
                     HStack(spacing: 16) {
                         Button("Use that one") { confirm(similar.id) }
                         Button("Mine is different") { duplicateOK = true }
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(size: 14, weight: .semibold)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -200,9 +200,9 @@ private struct QuestionScreen: View {
                 ForEach(story.targets) { Text($0.label).tag($0.key) }
             }
             .pickerStyle(.menu)
-            .font(.system(size: 14))
+            .scaledFont(size: 14)
             Toggle("Save to my career library for next time", isOn: $save)
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .tint(Theme.accent)
         }
     }
@@ -241,18 +241,18 @@ private struct ReadyScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 34)).foregroundStyle(Theme.good)
-                    Text("Your story is ready").font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    Image(systemName: "checkmark.circle.fill").scaledFont(size: 34).foregroundStyle(Theme.good)
+                    Text("Your story is ready").scaledFont(size: 22, weight: .bold).accessibilityAddTraits(.isHeader)
                     Text("\(story.strong) of \(story.requirements) requirements are now backed by examples from your experience."
                          + (story.answered > 0 ? " You confirmed or added examples for \(story.answered)." : "")
                          + " Next, we'll put your resume together and polish it section by section.")
-                        .font(.system(size: 16))
+                        .scaledFont(size: 16)
                         .foregroundStyle(Theme.muted)
                 }
                 .card()
                 SkippedList(id: id, skipped: story.skipped, act: act)
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
         .bottomAction {
             Button("Build my resume", action: next).buttonStyle(.elevePrimary)
@@ -272,10 +272,10 @@ private struct SkippedList: View {
                 VStack(spacing: 8) {
                     ForEach(skipped) { item in
                         HStack(alignment: .top) {
-                            Text(item.text).font(.system(size: 14))
+                            Text(item.text).scaledFont(size: 14)
                             Spacer()
                             Button("Answer now") { act { try await store.unskipRequirement(id, item.id) } }
-                                .font(.system(size: 14, weight: .semibold))
+                                .scaledFont(size: 14, weight: .semibold)
                         }
                         .padding(10)
                         .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -283,7 +283,7 @@ private struct SkippedList: View {
                 }
                 .padding(.top, 8)
             }
-            .font(.system(size: 15))
+            .scaledFont(size: 15)
             .foregroundStyle(Theme.text)
             .tint(Theme.muted)
         }

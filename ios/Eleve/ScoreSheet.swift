@@ -30,10 +30,10 @@ struct ScoreSheet: View {
                         Text("**Resume readiness** combines *formatting* (contact details, standard sections, consistent dates, plain characters) and *content quality* (summary length, measurable results, action verbs, no filler phrases), 50% each.")
                         Text("Repeating a keyword never adds points. You can continue at any score.")
                     }
-                    .font(.system(size: 15))
+                    .scaledFont(size: 15)
                     .foregroundStyle(Theme.text)
                 }
-                .padding(Theme.pagePadding)
+                .pageContent()
             }
             .background(Theme.bg)
             .navigationTitle("How the score works")
@@ -48,9 +48,9 @@ struct ScoreSheet: View {
             SectionLabel(label)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let from, from != value {
-                    Text("\(from) →").font(.system(size: 17)).foregroundStyle(Theme.muted)
+                    Text("\(from) →").scaledFont(size: 17).foregroundStyle(Theme.muted)
                 }
-                Text("\(value)").font(.system(size: 34, weight: .bold)).foregroundStyle(Theme.tone(for: value).fg)
+                Text("\(value)").scaledFont(size: 34, weight: .bold).foregroundStyle(Theme.tone(for: value).fg)
             }
         }
         .card()
@@ -59,10 +59,10 @@ struct ScoreSheet: View {
 
     private func row(_ label: String, _ value: Double, weight: String) -> some View {
         HStack {
-            Text(label).font(.system(size: 15))
-            Text(weight).font(.system(size: 13)).foregroundStyle(Theme.muted)
+            Text(label).scaledFont(size: 15)
+            Text(weight).scaledFont(size: 13).foregroundStyle(Theme.muted)
             Spacer()
-            Text("\(Int(value.rounded()))").font(.system(size: 15, weight: .semibold)).monospacedDigit()
+            Text("\(Int(value.rounded()))").scaledFont(size: 15, weight: .semibold).monospacedDigit()
         }
     }
 }

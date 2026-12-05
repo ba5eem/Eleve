@@ -65,7 +65,7 @@ export default function Landing() {
         <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:pt-44 lg:pb-32">
           <div className="rt-fade-up">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Free · No ads · Private
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Free · No ads · No tracking · Open source
             </p>
             <h1 className="mt-6 text-[2.6rem] leading-[1.05] font-bold tracking-tight sm:text-6xl lg:text-[3.7rem]">
               Found a job you want?

@@ -54,6 +54,15 @@ resume,cv,ats,job,tailor,career,builder,match,pdf,application,interview,library
 
 Elevé is rebuilt as a native iPhone app: smaller, faster and closer to the web app's step-by-step flow. Import your resume from a PDF or Word file, use larger text sizes, dark mode and VoiceOver throughout, and on iPad. Your career library and applications come across automatically.
 
+## Screenshots
+
+In [`screenshots/`](screenshots/), from the simulator with the fictional sample profile, in light mode at the default text size:
+
+- `iphone-6.9/`: 1320 × 2868 (6.9" display; App Store Connect scales these for smaller iPhones). Home, Job, Matches, Story, Refine, Review.
+- `ipad-13/`: 2048 × 2732 (13" display). Home, Matches, Refine, Review.
+
+To retake them, launch with the Debug flags in `EleveApp.swift` (`-resetData -demo -demoSample -demoStep matches`, and `-demoPrefill` for Home) and override the status bar with `xcrun simctl status_bar <device> override --time 9:41`.
+
 ## URLs
 
 - Marketing URL: https://eleve.cyclebyte.dev/

@@ -135,28 +135,26 @@ public final class AppStore {
         }
     }
 
-    /// Replace the career library (restoring a backup).
-    public func replaceLibrary(_ raw: RawJSON) async throws {
+    /// Restore a backup file, as the web app does: merge its library into this
+    /// one and add its applications (an application already here is replaced
+    /// only by a more recently changed copy). Nothing is removed. Returns the
+    /// message to show, or nil if the file isn't an Elevé backup.
+    public func restoreBackup(_ text: String) async throws -> String? {
         try await serializedThrowing { [self] in
-            let lib = try await engine.call("normalizeLibrary", [.raw(raw)])
-            try await saveLibrary(lib)
-        }
-    }
-
-    /// Add applications that aren't here yet (restoring a backup). Returns how many were added.
-    @discardableResult
-    public func importApplications(_ list: [RawJSON]) async throws -> Int {
-        try await serializedThrowing { [self] in
-            var added = 0
-            for raw in list {
-                guard let record = try? AppRecord(raw: raw), application(record.id) == nil else { continue }
-                try await files.writeApplication(id: record.id, raw.text)
+            let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
+            let result = try await engine.call("__restore", [.raw(library), .raw(list), .value(text)])
+            if result.isNull { return nil }
+            let lib = try await engine.call("__pick", [.raw(result), "library"])
+            if lib != library { try await saveLibrary(lib) }
+            for app in try await elements(of: try await engine.call("__pick", [.raw(result), "changed"])) {
+                guard let record = try? AppRecord(raw: app) else { continue }
+                try await files.writeApplication(id: record.id, app.text)
+                applications.removeAll { $0.id == record.id }
                 applications.append(record)
-                added += 1
+                revision += 1
             }
             applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
-            if added > 0 { revision += 1 }
-            return added
+            return try await engine.call("__pick", [.raw(result), "message"]).decode(String.self)
         }
     }
 

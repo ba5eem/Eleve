@@ -6,6 +6,7 @@
  * Built by `npm run ios:engine` (scripts/build-ios-engine.mjs).
  */
 import * as application from "../../src/lib/engine/application.ts";
+import * as backup from "../../src/lib/engine/backup.ts";
 import * as career from "../../src/lib/engine/career.ts";
 import * as flow from "../../src/lib/engine/flow.ts";
 import * as imports from "../../src/lib/engine/import.ts";
@@ -460,16 +461,28 @@ api.__importMerge = ((base: Lib, incoming: Lib) => {
 /** A backup file in the web app's format. */
 api.__backup = ((lib: Lib, apps: App[]) => JSON.stringify({ app: "eleve", version: 2, exportedAt: new Date().toISOString(), library: lib, applications: apps }, null, 2)) as Fn;
 
-/** Read a backup file: its library (normalized) and applications, or null if it isn't one. */
-api.__readBackup = ((text: string) => {
+/**
+ * Restore a backup file the way the web app does: version 1 backups are
+ * migrated, the library is merged into this one, and an application already
+ * here is replaced only by a more recently changed copy. Nothing is removed.
+ * Returns the merged library, the applications that were added or replaced,
+ * and the message to show, or null if the file isn't a backup.
+ */
+api.__restore = ((lib: Lib, apps: App[], text: string) => {
+  let data: unknown;
   try {
-    const data = JSON.parse(text) as { library?: unknown; applications?: unknown };
-    if (!data?.library) return null;
-    const apps = Array.isArray(data.applications) ? data.applications.filter((a) => a && typeof a === "object" && typeof (a as { id?: unknown }).id === "string") : [];
-    return { library: career.normalizeLibrary(data.library), applications: apps };
+    data = JSON.parse(text);
   } catch {
     return null;
   }
+  const contents = backup.readBackup(data);
+  if (!contents) return null;
+  const merged = backup.mergeApplications(apps, contents.applications);
+  return {
+    library: career.mergeLibraries(lib, contents.library).library,
+    changed: merged.apps.filter((a) => !apps.includes(a)),
+    message: backup.restoreMessage(contents, merged.added, merged.updated),
+  };
 }) as Fn;
 
 /** Length of an array (0 for anything else), so Swift can walk engine arrays without modelling them. */

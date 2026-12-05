@@ -1,6 +1,7 @@
 name: CI/CD
 
-# - Every push and PR: type-check, unit tests, static build, browser journeys.
+# - Every push and PR: type-check, unit tests, static build, browser journeys,
+#   and the native iPhone engine and app (ios/).
 # - Push to main: deploy ./out to Azure Static Web Apps (production).
 # - Pull requests: deploy a preview environment, removed when the PR closes.
 # Deploy steps are skipped until the AZURE_STATIC_WEB_APPS_API_TOKEN secret exists.
@@ -90,6 +91,29 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npx expo export --platform ios --output-dir /tmp/expo-ios
+
+  ios_native:
+    # Native iPhone app (ios/): the bundled engine must be up to date, must give
+    # byte-identical results to the TypeScript source, and the app must build.
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Engine bundle is up to date
+        run: |
+          npm run ios:engine
+          git diff --exit-code ios/EleveKit/Sources/EleveEngine/Resources/
+      - run: npm run ios:golden
+      - name: Engine tests (JavaScriptCore vs Node golden cases)
+        run: swift test
+        working-directory: ios/EleveKit
+      - name: Build the app
+        run: xcodebuild -project ios/Eleve.xcodeproj -scheme Eleve -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
 
   close_preview:
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository

@@ -1,7 +1,8 @@
 name: CI/CD
 
 # - Every push and PR: type-check, unit tests, static build, browser journeys,
-#   and the native iPhone engine and app (ios/).
+#   and the native iPhone app (ios/): engine, build and UI journeys.
+# - TestFlight uploads are in ios.yml.
 # - Push to main: deploy ./out to Azure Static Web Apps (production).
 # - Pull requests: deploy a preview environment, removed when the PR closes.
 # Deploy steps are skipped until the AZURE_STATIC_WEB_APPS_API_TOKEN secret exists.
@@ -66,35 +67,10 @@ jobs:
           skip_app_build: true
           skip_api_build: true
 
-  mobile:
-    # Type-checks the Expo app and makes sure the iOS JS bundle compiles.
-    if: github.event_name != 'pull_request' || github.event.action != 'closed'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mobile
-    env:
-      EXPO_OFFLINE: 1
-      EXPO_NO_TELEMETRY: 1
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            mobile/package-lock.json
-      # The shared engine in ../src/lib resolves types (React, zustand) from the repo root.
-      - run: npm ci --ignore-scripts
-        working-directory: .
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npx expo export --platform ios --output-dir /tmp/expo-ios
-
   ios_native:
     # Native iPhone app (ios/): the bundled engine must be up to date, must give
-    # byte-identical results to the TypeScript source, and the app must build.
+    # byte-identical results to the TypeScript source, and the app's UI
+    # journeys must pass in the simulator.
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: macos-latest
     steps:
@@ -112,8 +88,13 @@ jobs:
       - name: Engine tests (JavaScriptCore vs Node golden cases)
         run: swift test
         working-directory: ios/EleveKit
-      - name: Build the app
-        run: xcodebuild -project ios/Eleve.xcodeproj -scheme Eleve -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Pick an iPhone simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" || true
+      - name: Build and run the UI journeys
+        run: xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination "platform=iOS Simulator,id=$SIMULATOR" CODE_SIGNING_ALLOWED=NO -quiet
 
   close_preview:
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository

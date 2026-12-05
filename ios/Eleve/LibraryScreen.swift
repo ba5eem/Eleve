@@ -56,13 +56,13 @@ struct LibraryScreen: View {
             defer { if ok { url.stopAccessingSecurityScopedResource() } }
             if let text = try? String(contentsOf: url, encoding: .utf8) { pendingRestore = text } else { note = "That file couldn't be read." }
         }
-        .confirmationDialog("Replace your career library with the one in this backup?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }), titleVisibility: .visible) {
+        .confirmationDialog("Add the career library and applications in this backup to the ones on this iPhone?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }), titleVisibility: .visible) {
             Button("Restore") {
                 guard let text = pendingRestore else { return }
                 act { note = try await store.restoreBackup(text) ?? "That file isn't an Elevé backup." }
             }
         } message: {
-            Text("Applications in the backup are added alongside yours.")
+            Text("Nothing here is removed. An application in both keeps whichever copy was changed most recently.")
         }
         .alert(note ?? "", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) {
             Button("OK", role: .cancel) {}

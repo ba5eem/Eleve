@@ -247,17 +247,4 @@ extension AppStore {
         let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
         return try await engine.call("__backup", [.raw(library), .raw(list)], as: String.self)
     }
-
-    /// Restore a backup: replace the library, add its applications. Returns the message, or nil if it isn't a backup.
-    public func restoreBackup(_ text: String) async throws -> String? {
-        let raw = try await engine.call("__readBackup", [.value(text)])
-        if raw.isNull { return nil }
-        try await replaceLibrary(try await engine.call("__pick", [.raw(raw), "library"]))
-        let list = try await engine.call("__pick", [.raw(raw), "applications"])
-        let count = try await engine.call("__length", [.raw(list)], as: Int.self)
-        var apps: [RawJSON] = []
-        for i in 0..<count { apps.append(try await engine.call("__pick", [.raw(list), .value(i)])) }
-        let added = try await importApplications(apps)
-        return "Restored your library" + (added > 0 ? " and \(added) application\(added == 1 ? "" : "s")." : ".")
-    }
 }

@@ -457,14 +457,27 @@ private func tempDir() -> URL {
         try await store.deleteApplication(b)
         #expect(store.applications.count == 1)
 
+        // Restoring merges into what is already on the device, as on the web.
         let other = AppStore(directory: tempDir(), legacy: nil)
         await other.load()
+        try await other.saveRole(nil, RoleFields(title: "Barista", company: "Corner Cafe", start: "2015", end: "2017"), lines: ["Trained 6 new staff"])
         #expect(try await other.restoreBackup("{\"nope\":1}") == nil)
+        #expect(try await other.restoreBackup("not json") == nil)
         let message = try #require(try await other.restoreBackup(backup))
-        #expect(message == "Restored your library and 2 applications.")
+        #expect(message == "Restored your career library and added 2 applications.")
         #expect(other.applications.count == 2)
-        #expect(!(try await other.libraryView().empty))
-        #expect(try await other.restoreBackup(backup) == "Restored your library.", "applications already here are not added twice")
+        let roles = try await other.libraryView().roles.map(\.label)
+        #expect(roles.contains("Barista, Corner Cafe"), "the role already here is kept")
+        #expect(roles.count == 4, "plus the backup's 3 roles")
+        #expect(try await other.restoreBackup(backup) == "Restored your career library.", "nothing is added twice")
+
+        // A more recently changed copy replaces the one here; an older one doesn't.
+        try await store.goStep(a, .resume)
+        let newer = try await store.backupJSON()
+        #expect(try await other.restoreBackup(newer) == "Restored your career library and updated 1 application.")
+        #expect(other.application(a)?.summary.step == .resume)
+        #expect(try await other.restoreBackup(backup) == "Restored your career library.")
+        #expect(other.application(a)?.summary.step == .resume)
     }
 }
 

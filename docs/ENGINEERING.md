@@ -50,6 +50,7 @@ src/lib/engine/        Pure TypeScript, no React, no browser APIs (runs in Node 
   flow.ts              Flow transitions shared by web and iOS (confirm, reject, answer, export…)
   import.ts            Resume → library, and plain-text resume parsing
   migrate.ts           Legacy (v1) data → library + applications
+  backup.ts            Reading backup files (v1 and v2) and merging restored applications
   samples.ts           Fictional sample profile (Alex Rivera) and sample postings
 src/lib/state/         Store factories shared by web and iOS (storage is injected)
 src/lib/skills-dictionary.ts  153 skills with aliases and kinds, grouped into 24 families
@@ -165,14 +166,14 @@ Earlier versions stored a list of resumes (`eleve:v1`) and a snippet library (`e
 4. The untouched built-in sample resume is skipped.
 5. Legacy keys are left in place, so nothing is lost if something goes wrong.
 
-Old `/edit/?id=` links redirect to `/apply/?id=`. Backups use a v2 format (`{ library, applications }`); restoring a v1 backup runs the same migration.
+Old `/edit/?id=` links redirect to `/apply/?id=`. Backups use a v2 format (`{ library, applications }`). Both apps restore through `readBackup()` in `backup.ts`: a v1 backup (resumes plus a snippet list) runs the same migration, applications are checked and repaired before loading, and everything is merged into what is on the device. An application already there is replaced only by a copy that was changed more recently.
 
 ## 10. Testing
 
 | Layer | Command | What it covers |
 | --- | --- | --- |
 | Type check | `npm run lint` | Web and shared engine |
-| Unit | `npm test` | 48 tests: parsing, aliases, families, matching strengths, coverage, scoring, stuffing, explanations, draft building, story questions, improvements never lowering scores, import, migration |
+| Unit | `npm test` | 55 tests: parsing, aliases, families, matching strengths, coverage, scoring, stuffing, explanations, draft building, story questions, improvements never lowering scores, import, migration, backup restore |
 | Browser journeys | `npm run build && npm run e2e` | 12 Playwright journeys against the static export (below) |
 | iPhone engine | `npm run ios:engine`, `npm run ios:golden`, `cd ios/EleveKit && swift test` | The bundled engine is current and gives byte-identical results in JavaScriptCore and Node (51 golden cases); store and import tests |
 | iPhone journeys | `xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination 'platform=iOS Simulator,name=…'` | 5 UI journeys through the real screens: complete and export, enter experience mid-flow, import a resume, resume after leaving, every control has a name |

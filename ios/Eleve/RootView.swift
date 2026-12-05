@@ -21,6 +21,7 @@ struct RootView: View {
                         case .step(let id, let step): StepScreen(id: id, step: step)
                         case .library: ComingSoon(title: "Career library", milestone: "M6")
                         case .applications: ComingSoon(title: "Applications", milestone: "M6")
+                        case .done(let id, let file): DoneView(id: id, file: file)
                         }
                     }
             }

@@ -6,6 +6,8 @@ enum Route: Hashable {
     case step(id: String, step: Step)
     case library
     case applications
+    /// After exporting: the file, its share sheet, and "I applied".
+    case done(id: String, file: URL)
 }
 
 @MainActor
@@ -21,4 +23,10 @@ final class Router {
     func push(_ route: Route) { path.append(route) }
 
     func home() { path.removeAll() }
+
+    /// Go back to an earlier step of the application on screen.
+    func back(to step: Step) {
+        guard let i = path.lastIndex(where: { if case .step(_, let s) = $0 { s == step } else { false } }) else { return }
+        path = Array(path.prefix(through: i))
+    }
 }

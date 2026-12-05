@@ -107,7 +107,7 @@ jobs:
       - name: Engine bundle is up to date
         run: |
           npm run ios:engine
-          git diff --exit-code ios/EleveKit/Sources/EleveEngine/Resources/engine.js
+          git diff --exit-code ios/EleveKit/Sources/EleveEngine/Resources/
       - run: npm run ios:golden
       - name: Engine tests (JavaScriptCore vs Node golden cases)
         run: swift test

@@ -63,7 +63,7 @@ struct StepScreen: View {
             case .resume:
                 RefineStepView(id: id, act: act, next: next)
             case .review:
-                PlaceholderStep(step: step).bottomAction { primary("Finish") }
+                ReviewStepView(id: id, act: act)
             }
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -112,13 +112,3 @@ struct StepScreen: View {
     }
 }
 
-/// Steps whose screens arrive in later milestones.
-private struct PlaceholderStep: View {
-    let step: Step
-    var body: some View {
-        ScrollView {
-            StepTitle(step.title, subtitle: "This step's screen comes in M5.")
-                .padding(Theme.pagePadding)
-        }
-    }
-}

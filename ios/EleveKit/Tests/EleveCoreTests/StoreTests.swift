@@ -311,3 +311,49 @@ private func tempDir() -> URL {
         }
     }
 }
+
+@MainActor
+@Suite struct ReviewTests {
+    @Test func exportSavesAVersionAndMarksReady() async throws {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        try await store.useSampleLibrary()
+        let postings = try await store.engine.call("samplePostings", as: [String: String].self)
+        let id = try await store.createApplication(posting: postings["sample"]!)
+        #expect(try await store.reviewView(id) == nil)
+        try await store.goStep(id, .review)
+        let (view, resume) = try #require(try await store.reviewView(id))
+        #expect(view.baseline != nil)
+        #expect(!view.fileBase.isEmpty)
+        #expect(view.versions.isEmpty)
+        #expect(try await store.resumeHTML(resume).contains("<h1>"))
+        #expect(try await store.resumeText(resume).localizedCaseInsensitiveContains("Alex Rivera"))
+
+        try await store.finishExport(id, label: "PDF export")
+        #expect(store.application(id)?.summary.status == .ready)
+        let after = try #require(try await store.reviewView(id)).0
+        #expect(after.versions.map(\.label) == ["PDF export"])
+        #expect(store.library.text.contains("usedIn"), "the library remembers what was used")
+        #expect(try await store.versionResume(id, version: after.versions[0].id).text.contains("Alex Rivera"))
+
+        try await store.setStatus(id, .applied)
+        #expect(store.application(id)?.summary.status == .applied)
+    }
+
+    @Test func revisitingEarlierSteps() async throws {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        try await store.useSampleLibrary()
+        let postings = try await store.engine.call("samplePostings", as: [String: String].self)
+        let id = try await store.createApplication(posting: postings["sample"]!)
+        try await store.goStep(id, .story)
+        let q = try #require(try await store.storyView(id).questions.first)
+        try await store.skipRequirement(id, q.requirementId)
+        try await store.goStep(id, .review)
+        try await store.revisit(id, step: .story, requirement: q.requirementId)
+        #expect(store.application(id)?.summary.step == .story)
+        #expect(try await store.storyView(id).skipped.isEmpty)
+        try await store.revisit(id, step: .resume, section: .skills)
+        #expect(try await store.resumeView(id)?.section == .skills)
+    }
+}

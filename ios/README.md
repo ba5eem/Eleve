@@ -9,7 +9,10 @@ still the Expo app.
 | M0 spike: engine in JavaScriptCore | Done (results below) |
 | M1 phone flow design | Done (design canvas) |
 | M2 foundation: engine service, storage, import from the Expo app, theme, app shell | Done |
-| M3–M8 | To do |
+| M3 Home, Job and Matches | Done |
+| M4 Story and Refine | Done |
+| M5 Review and export (PDF, Word, text) | Done |
+| M6–M8 | To do |
 
 ## How it fits together
 
@@ -42,7 +45,7 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
     fit badge and the step progress bar (`stepChrome`).
 - `Eleve.xcodeproj` and `Eleve/` are the app: launch, navigation (each step is
   its own screen, so swiping back goes to the previous step), Home, and the
-  frame every step shares. Each step's own content comes in M3–M5.
+  frame every step shares, around each step's own screen.
 - In Debug builds, launch with `-demo` (and optionally `-demoStep matches`) to
   start an application from the sample posting.
 
@@ -57,6 +60,17 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
 
 The golden cases use a fixed clock and seeded ids (`engine/determinism.ts`),
 so every run gives the same output. The app never turns that on.
+
+## Exporting
+
+- **PDF:** the web app's print HTML (`toHtml`) laid out by WebKit and paged
+  onto US Letter with `UIPrintPageRenderer`, 0.6 inch margins.
+- **Word:** the web app's `.docx` exporter, bundled separately as
+  `Resources/docx.js` and loaded into its own JavaScriptCore context the first
+  time someone exports Word. `ios/engine/polyfills.ts` adds the few browser
+  functions JavaScriptCore lacks (`TextEncoder`, `btoa`, `atob`,
+  `structuredClone`).
+- **Text:** `toPlainText`.
 
 ## M0 results (5 Dec 2026)
 

@@ -27,6 +27,8 @@ struct EleveApp: App {
 /// from the sample posting, `-demoStep matches` to open it at that step, and
 /// `-demoSection experience` to open Refine at a section, and
 /// `-demoSample` to fill an empty library with the fictional sample profile.
+/// `-demoExport pdf` (or docx, txt) exports from Review, opens the Done
+/// screen, and copies the file to Documents for checking.
 enum DemoLaunch {
     @MainActor
     static func run(store: AppStore, router: Router) async {
@@ -44,6 +46,19 @@ enum DemoLaunch {
             }
         }
         if let app = store.application(id)?.summary { router.open(app) }
+        if let k = args.firstIndex(of: "-demoExport"), k + 1 < args.count, let format = ExportFormat(rawValue: args[k + 1]),
+           let (review, resume) = try? await store.reviewView(id) {
+            do {
+                let url = try await ResumeFiles.make(format, resume: resume, baseName: review.fileBase, store: store)
+                let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appending(path: url.lastPathComponent)
+                try? FileManager.default.removeItem(at: docs)
+                try FileManager.default.copyItem(at: url, to: docs)
+                try await store.finishExport(id, label: "\(format.label) export")
+                router.push(.done(id: id, file: url))
+            } catch {
+                print("Demo export failed: \(error)")
+            }
+        }
     }
 }
 #endif

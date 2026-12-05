@@ -129,3 +129,48 @@ extension AppStore {
         try await transition(id, "__rebuild")
     }
 }
+
+// MARK: Review and export
+
+extension AppStore {
+    /// The Review step and the resume it exports, or nil before the draft exists.
+    public func reviewView(_ id: String) async throws -> (ReviewView, resume: RawJSON)? {
+        guard let app = application(id) else { throw StoreError.noSuchApplication(id) }
+        let raw = try await engine.call("__reviewView", [.raw(app.raw), .raw(library)])
+        if raw.isNull { return nil }
+        return (try raw.decode(ReviewView.self), try await engine.call("__pick", [.raw(raw), "resume"]))
+    }
+
+    /// A saved version's resume.
+    public func versionResume(_ id: String, version: String) async throws -> RawJSON {
+        guard let app = application(id) else { throw StoreError.noSuchApplication(id) }
+        return try await engine.call("__versionResume", [.raw(app.raw), .value(version)])
+    }
+
+    /// The resume as print-ready HTML (for the preview and the PDF).
+    public func resumeHTML(_ resume: RawJSON) async throws -> String {
+        try await engine.call("toHtml", [.raw(resume)], as: String.self)
+    }
+
+    public func resumeText(_ resume: RawJSON) async throws -> String {
+        try await engine.call("toPlainText", [.raw(resume)], as: String.self)
+    }
+
+    /// After exporting: save the version, remember what was used, mark the application ready.
+    public func finishExport(_ id: String, label: String) async throws {
+        try await transition(id, "__finishExport", [.value(label)])
+    }
+
+    public func saveVersion(_ id: String, label: String) async throws {
+        try await updateApplication(id, "saveVersion") { app, lib in [.raw(app), .raw(lib), .value(label)] }
+    }
+
+    public func setStatus(_ id: String, _ status: AppStatus) async throws {
+        try await updateApplication(id, "setStatus") { app, _ in [.raw(app), .value(status.rawValue)] }
+    }
+
+    /// Go back to Story or Refine from Review; a requirement reopens its skipped question.
+    public func revisit(_ id: String, step: Step, section: ResumeSection? = nil, requirement: String? = nil) async throws {
+        try await updateApplication(id, "__revisit") { app, _ in [.raw(app), .value(step.rawValue), .value(section?.rawValue), .value(requirement)] }
+    }
+}

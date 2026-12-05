@@ -14,7 +14,7 @@ let package = Package(
         .library(name: "EleveUI", targets: ["EleveUI"]),
     ],
     targets: [
-        .target(name: "EleveEngine", resources: [.copy("Resources/engine.js")]),
+        .target(name: "EleveEngine", resources: [.copy("Resources/engine.js"), .copy("Resources/docx.js")]),
         .target(name: "EleveCore", dependencies: ["EleveEngine"]),
         .target(name: "EleveUI", dependencies: ["EleveCore"]),
         .testTarget(name: "EleveEngineTests", dependencies: ["EleveEngine"], resources: [.copy("Golden")]),

@@ -19,13 +19,9 @@ import * as exportText from "../../src/lib/export/text.ts";
 import * as exportHtml from "../../src/lib/export/html.ts";
 import { hasNumber } from "../../src/lib/engine/text.ts";
 import { canonicalSkill, skillsIn } from "../../src/lib/engine/skills.ts";
-import { uid } from "../../src/lib/resume.ts";
+import { fileBaseName, uid } from "../../src/lib/resume.ts";
 import { setDeterministic } from "./determinism.ts";
-
-// JavaScriptCore has no structuredClone. Engine data is plain JSON, so a JSON
-// round trip is an exact copy.
-const g = globalThis as { structuredClone?: <T>(v: T) => T };
-if (typeof g.structuredClone !== "function") g.structuredClone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+import "./polyfills.ts";
 
 type Fn = (...args: unknown[]) => unknown;
 const api: Record<string, Fn> = {};
@@ -314,6 +310,50 @@ api.__addCredential = ((s: State, kind: career.Credential["kind"], title: string
 
 /** "Rebuild from library". */
 api.__rebuild = ((s: State): State => ({ app: flow.rebuildDraft(s.app, s.lib), lib: s.lib })) as Fn;
+// ---------------------------------------------------------------------------
+// Step 5 (Review and export)
+// ---------------------------------------------------------------------------
+
+/** The Review step: the resume, scores against the starting point, what's left to gain, and saved versions. */
+api.__reviewView = ((app: App, rawLib: Lib) => {
+  const draft = app.draft;
+  if (!draft) return null;
+  const lib = flow.effectiveLibrary(app, rawLib);
+  const job = application.analyze(app);
+  const report = application.match(app, lib, job);
+  const resume = application.draftToResume(draft, lib, app);
+  const s = application.scoreDraft(draft, lib, app, job);
+  const req = (r: score.RequirementScore) => ({ text: r.text, why: r.why });
+  return {
+    resume,
+    fileBase: fileBaseName(resume),
+    stats: { roles: draft.roles.filter((r) => r.include).length, skills: draft.skills.length },
+    score: { alignment: s.alignment, readiness: s.readiness, coverage: s.coverage, keywords: s.keywords, format: s.format, quality: s.quality },
+    baseline: app.baseline ?? null,
+    supported: s.requirements.filter((r) => r.status === "shown").map(req),
+    partial: s.requirements.filter((r) => r.status === "listed" || r.status === "related").map(req),
+    missing: s.requirements.filter((r) => r.status === "missing").map(req),
+    issues: s.checks.filter((c) => c.status !== "pass").map((c) => ({ id: c.id, label: c.label, failed: c.status === "fail", tip: c.tip ?? c.detail ?? "" })),
+    warnings: s.warnings,
+    gains: score.biggestGains(s, 3),
+    sections: application.sectionsFor(draft, report),
+    history: app.history.slice(-6).map((h) => ({ label: h.label, alignment: h.alignment })),
+    versions: app.versions.slice(0, 5).map((v) => ({ id: v.id, label: v.label, at: v.at, alignment: v.alignment })),
+  };
+}) as Fn;
+
+/** A saved version's resume, to export it again. */
+api.__versionResume = ((app: App, versionId: string) => app.versions.find((v) => v.id === versionId)?.resume ?? null) as Fn;
+
+/** After an export: save it as a version, remember what was used in the library, and mark the application ready. */
+api.__finishExport = ((s: State, label: string): State => flow.finishExport({ app: application.saveVersion(s.app, s.lib, label), lib: s.lib })) as Fn;
+
+/** Go back to an earlier step, optionally at a Refine section; with a requirement, reopen its skipped question. */
+api.__revisit = ((app: App, step: application.Step, section: application.ResumeSection | null, requirementId: string | null) => {
+  const base = requirementId ? flow.unskipRequirement(app, requirementId) : app;
+  return { ...base, step, ...(section ? { section } : {}), updatedAt: Date.now() };
+}) as Fn;
+
 /** Length of an array (0 for anything else), so Swift can walk engine arrays without modelling them. */
 api.__length = ((value: unknown) => (Array.isArray(value) ? value.length : 0)) as Fn;
 /** Read one field of a value, so Swift can pass parts of engine data along without modelling them. */

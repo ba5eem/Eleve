@@ -236,3 +236,71 @@ public enum DraftOp: Encodable, Sendable {
         }
     }
 }
+
+// MARK: Review (step 5)
+
+/// The Review step from the engine's `__reviewView`.
+public struct ReviewView: Decodable, Sendable, Hashable {
+    public struct Requirement: Decodable, Sendable, Hashable {
+        public let text: String
+        public let why: String
+    }
+    public struct Issue: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let label: String
+        public let failed: Bool
+        public let tip: String
+    }
+    public struct Gain: Decodable, Sendable, Hashable, Identifiable {
+        public let requirementId: String
+        public let text: String
+        public let points: Int
+        public let action: String
+        public let advice: String
+        public var id: String { requirementId }
+        public var addsExample: Bool { action == "add-example" }
+    }
+    public struct HistoryPoint: Decodable, Sendable, Hashable {
+        public let label: String
+        public let alignment: Double
+    }
+    public struct Version: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let label: String
+        public let at: Double
+        public let alignment: Double
+        public var date: Date { Date(timeIntervalSince1970: at / 1000) }
+    }
+    public struct Stats: Decodable, Sendable, Hashable {
+        public let roles: Int
+        public let skills: Int
+    }
+
+    public let fileBase: String
+    public let stats: Stats
+    public let score: Scores
+    public let baseline: ScorePair?
+    public let supported: [Requirement]
+    public let partial: [Requirement]
+    public let missing: [Requirement]
+    public let issues: [Issue]
+    public let warnings: [String]
+    public let gains: [Gain]
+    public let sections: [ResumeSection]
+    public let history: [HistoryPoint]
+    public let versions: [Version]
+}
+
+/// The file types the Review step exports.
+public enum ExportFormat: String, CaseIterable, Sendable, Hashable, Identifiable {
+    case pdf, docx, txt
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .pdf: "PDF"
+        case .docx: "Word"
+        case .txt: "Text"
+        }
+    }
+    public var fileExtension: String { rawValue }
+}

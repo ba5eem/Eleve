@@ -1,0 +1,265 @@
+import Foundation
+import Observation
+import EleveEngine
+
+/// Everything the app keeps: the career library and the applications, saved on
+/// this iPhone and changed only through engine functions, so the iPhone and
+/// the web app always agree on what a change means.
+///
+/// Changes run one at a time in the order they were asked for, so two quick
+/// taps can't overwrite each other.
+@MainActor
+@Observable
+public final class AppStore {
+    public enum Phase: Equatable, Sendable {
+        case loading
+        case ready
+        case failed(String)
+    }
+
+    public private(set) var phase: Phase = .loading
+    public private(set) var library: RawJSON = .null
+    public private(set) var librarySummary: LibrarySummary = .empty
+    /// Most recently changed first.
+    public private(set) var applications: [AppRecord] = []
+    /// Goes up with every saved change. Screens that derive views from the
+    /// data (`flowView`) recompute when it changes.
+    public private(set) var revision = 0
+    /// Shown once on Home after data was brought over from the Expo app.
+    public private(set) var importNote: String?
+
+    public let engine: EngineService
+    private let files: FileStore
+    private let legacy: LegacyStorage?
+    @ObservationIgnored private var queue: Task<Void, Never>?
+
+    public init(directory: URL, legacy: LegacyStorage?, engine: EngineService = EngineService()) {
+        self.files = FileStore(root: directory)
+        self.legacy = legacy
+        self.engine = engine
+    }
+
+    /// The store the app uses: `Application Support/Eleve`, importing from the Expo app if it was installed.
+    public static func live() -> AppStore {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return AppStore(directory: support.appending(path: "Eleve", directoryHint: .isDirectory), legacy: .expo())
+    }
+
+    // MARK: Loading
+
+    public func load() async {
+        await serialized { [self] in
+            do {
+                await engine.warmUp()
+                if await !files.hasData(), let legacy, legacy.exists {
+                    try await importLegacy(legacy)
+                }
+                let careerText = await files.readCareer()
+                let lib = try await engine.call("normalizeLibrary", [careerText.map { .raw(RawJSON($0)) } ?? .raw(.null)])
+                let apps = await files.readApplications().compactMap { try? AppRecord(raw: RawJSON($0)) }
+                setLibrary(lib)
+                applications = apps.sorted { $0.summary.updatedAt > $1.summary.updatedAt }
+                phase = .ready
+            } catch {
+                phase = .failed(String(describing: error))
+            }
+        }
+    }
+
+    public func dismissImportNote() { importNote = nil }
+
+    // MARK: Reading
+
+    public func application(_ id: String) -> AppRecord? {
+        applications.first { $0.id == id }
+    }
+
+    /// The application furthest from done that was touched most recently, for "Pick up where you left off".
+    public var inProgress: AppRecord? {
+        applications.first { $0.summary.status == .draft }
+    }
+
+    // MARK: Changing
+
+    /// Parse a posting into a new application and save it. Returns its id.
+    @discardableResult
+    public func createApplication(posting: String) async throws -> String {
+        try await serializedThrowing { [self] in
+            let raw = try await engine.call("createApplication", [.value(posting)])
+            let record = try AppRecord(raw: raw)
+            try await files.writeApplication(id: record.id, raw.text)
+            applications.insert(record, at: 0)
+            return record.id
+        }
+    }
+
+    /// Run an engine function that returns a new application, such as
+    /// `goTo(app, step)` or `startResume(app, lib)`. `args` builds the argument
+    /// list from the current application and library.
+    public func updateApplication(_ id: String, _ function: String, args: @escaping @Sendable (_ app: RawJSON, _ library: RawJSON) -> [EngineArg]) async throws {
+        try await serializedThrowing { [self] in
+            guard let current = application(id) else { throw StoreError.noSuchApplication(id) }
+            let raw = try await engine.call(function, args(current.raw, library))
+            try await saveApplication(raw)
+        }
+    }
+
+    /// Run a flow function that changes the application and the library
+    /// together, such as `finishExport({ app, lib })`. `extra` follows the state.
+    public func transition(_ id: String, _ function: String, _ extra: [EngineArg] = []) async throws {
+        try await serializedThrowing { [self] in
+            guard let current = application(id) else { throw StoreError.noSuchApplication(id) }
+            let state = RawJSON(#"{"app":\#(current.raw.text),"lib":\#(library.text)}"#)
+            let next = try await engine.call(function, [.raw(state)] + extra)
+            let app = try await engine.call("__pick", [.raw(next), "app"])
+            let lib = try await engine.call("__pick", [.raw(next), "lib"])
+            try await saveApplication(app)
+            if lib != library { try await saveLibrary(lib) }
+        }
+    }
+
+    /// Run an engine function that returns a new library, such as `addSkills(lib, skills)`.
+    public func updateLibrary(_ function: String, args: @escaping @Sendable (_ library: RawJSON) -> [EngineArg]) async throws {
+        try await serializedThrowing { [self] in
+            let lib = try await engine.call(function, args(library))
+            try await saveLibrary(lib)
+        }
+    }
+
+    /// Merge an imported resume's library into the user's, skipping duplicates. Returns the message to show.
+    public func importLibrary(_ incoming: RawJSON) async throws -> String {
+        try await serializedThrowing { [self] in
+            let result = try await engine.call("__importMerge", [.raw(library), .raw(incoming)])
+            try await saveLibrary(try await engine.call("__pick", [.raw(result), "library"]))
+            return try await engine.call("__pick", [.raw(result), "message"]).decode(String.self)
+        }
+    }
+
+    /// Replace the career library (restoring a backup).
+    public func replaceLibrary(_ raw: RawJSON) async throws {
+        try await serializedThrowing { [self] in
+            let lib = try await engine.call("normalizeLibrary", [.raw(raw)])
+            try await saveLibrary(lib)
+        }
+    }
+
+    /// Add applications that aren't here yet (restoring a backup). Returns how many were added.
+    @discardableResult
+    public func importApplications(_ list: [RawJSON]) async throws -> Int {
+        try await serializedThrowing { [self] in
+            var added = 0
+            for raw in list {
+                guard let record = try? AppRecord(raw: raw), application(record.id) == nil else { continue }
+                try await files.writeApplication(id: record.id, raw.text)
+                applications.append(record)
+                added += 1
+            }
+            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
+            if added > 0 { revision += 1 }
+            return added
+        }
+    }
+
+    public func deleteApplication(_ id: String) async throws {
+        try await serializedThrowing { [self] in
+            try await files.deleteApplication(id: id)
+            applications.removeAll { $0.id == id }
+            revision += 1
+        }
+    }
+
+    // MARK: Private
+
+    private func saveApplication(_ raw: RawJSON) async throws {
+        let record = try AppRecord(raw: raw)
+        try await files.writeApplication(id: record.id, raw.text)
+        applications.removeAll { $0.id == record.id }
+        applications.insert(record, at: 0)
+        revision += 1
+    }
+
+    private func saveLibrary(_ raw: RawJSON) async throws {
+        try await files.writeCareer(raw.text)
+        setLibrary(raw)
+        revision += 1
+    }
+
+    private func setLibrary(_ raw: RawJSON) {
+        library = raw
+        librarySummary = (try? raw.decode(LibrarySummary.self)) ?? .empty
+    }
+
+    /// Bring over what the Expo app saved: the current stores if present,
+    /// otherwise the first version's resumes and snippets.
+    private func importLegacy(_ legacy: LegacyStorage) async throws {
+        var lib = RawJSON.null
+        var apps: [RawJSON] = []
+        if let career = legacy.value(forKey: "eleve:career:v2") {
+            lib = try await engine.call("__persistedState", [.value(career), "library"])
+        }
+        if let saved = legacy.value(forKey: "eleve:applications:v2") {
+            let list = try await engine.call("__persistedState", [.value(saved), "apps"])
+            apps = try await elements(of: list)
+        }
+        if lib.isNull && apps.isEmpty {
+            let resumesRaw = legacy.value(forKey: "eleve:v1")
+            let snippetsRaw = legacy.value(forKey: "eleve:library:v1")
+            guard resumesRaw != nil || snippetsRaw != nil else { return }
+            let resumes = try await engine.call("readPersisted", [.value(resumesRaw), "resumes"])
+            let snippets = try await engine.call("readPersisted", [.value(snippetsRaw), "snippets"])
+            let result = try await engine.call("migrateLegacy", [.raw(RawJSON(#"{"resumes":\#(resumes.text),"snippets":\#(snippets.text)}"#))])
+            lib = try await engine.call("__pick", [.raw(result), "library"])
+            apps = try await elements(of: try await engine.call("__pick", [.raw(result), "applications"]))
+        }
+        if !lib.isNull {
+            let normalized = try await engine.call("normalizeLibrary", [.raw(lib)])
+            try await files.writeCareer(normalized.text)
+        }
+        var moved = 0
+        for app in apps {
+            guard let record = try? AppRecord(raw: app) else { continue }
+            try await files.writeApplication(id: record.id, app.text)
+            moved += 1
+        }
+        if !lib.isNull || moved > 0 {
+            importNote = "We brought over your career library" + (moved > 0 ? " and \(moved) application\(moved == 1 ? "" : "s")" : "") + " from the previous version of Elevé."
+        }
+    }
+
+    private func elements(of list: RawJSON) async throws -> [RawJSON] {
+        let count = try await engine.call("__length", [.raw(list)], as: Int.self)
+        var out: [RawJSON] = []
+        for i in 0..<count { out.append(try await engine.call("__pick", [.raw(list), .value(i)])) }
+        return out
+    }
+
+    private func serialized(_ work: @escaping @MainActor () async -> Void) async {
+        let previous = queue
+        let task = Task { @MainActor in
+            await previous?.value
+            await work()
+        }
+        queue = task
+        await task.value
+    }
+
+    private func serializedThrowing<T: Sendable>(_ work: @escaping @MainActor () async throws -> T) async throws -> T {
+        let previous = queue
+        let task = Task { @MainActor () async throws -> T in
+            await previous?.value
+            return try await work()
+        }
+        queue = Task { _ = try? await task.value }
+        return try await task.value
+    }
+}
+
+public enum StoreError: Error, CustomStringConvertible {
+    case noSuchApplication(String)
+
+    public var description: String {
+        switch self {
+        case .noSuchApplication(let id): "No application with id \(id)"
+        }
+    }
+}

@@ -1,0 +1,47 @@
+/**
+ * Word files, as their own JavaScript file loaded only when needed (it is
+ * three times the size of the engine): `EleveDocx.toDocx(resumeJson)` makes
+ * a .docx (a Promise of base64) with the web app's exporter, and
+ * `EleveDocx.readDocx(base64)` reads one's text for importing.
+ *
+ * Built by `npm run ios:engine` (scripts/build-ios-engine.mjs).
+ */
+import "./polyfills.ts";
+import { toDocxBase64 } from "../../src/lib/export/docx.ts";
+import type { Resume } from "../../src/lib/types.ts";
+import { strFromU8, unzipSync } from "fflate";
+
+export function toDocx(resumeJson: string): Promise<string> {
+  return toDocxBase64(JSON.parse(resumeJson) as Resume);
+}
+
+/**
+ * Plain text of a Word file (base64), for importing a resume: one line per
+ * paragraph, with blank lines between, like the web's mammoth `extractRawText`,
+ * plus a bullet on list items.
+ */
+export function readDocx(base64: string): string {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
+  const xml = files["word/document.xml"];
+  if (!xml) throw new Error("This isn't a Word document.");
+  const doc = strFromU8(xml);
+  const decode = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  // List paragraphs (w:numPr) get a bullet so the parser sees them as achievements;
+  // mammoth on the web drops the marker.
+  const paragraphs = doc.split(/<\/w:p>/).map((p) =>
+    (/<w:numPr>/.test(p) ? "• " : "") +
+    decode(
+      p
+        .replace(/<w:tab\/>/g, "\t")
+        .replace(/<w:br[^>]*\/>/g, "\n")
+        .replace(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, "\u0000$1\u0000")
+        .split("\u0000")
+        .filter((_, i) => i % 2 === 1)
+        .join(""),
+    ),
+  );
+  return paragraphs.filter((p) => p.trim()).join("\n\n");
+}

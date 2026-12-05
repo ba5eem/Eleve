@@ -1,0 +1,259 @@
+{
+  "version": 2,
+  "profile": {
+    "name": "Alex Rivera",
+    "email": "alex.rivera@example.com",
+    "phone": "(555) 010-0199",
+    "location": "Remote",
+    "links": [
+      "linkedin.com/in/example",
+      "github.com/example"
+    ]
+  },
+  "headlines": [
+    {
+      "id": "362ldc4r",
+      "text": "Senior Full-Stack Engineer",
+      "label": "Master resume",
+      "createdAt": 1796126400000,
+      "usedIn": []
+    }
+  ],
+  "summaries": [
+    {
+      "id": "xktyxkgv",
+      "text": "Full-stack engineer with 8 years of experience building web applications and cloud platforms for startups and mid-size companies. Hands-on with JavaScript, Node.js, React, PostgreSQL and Docker. Comfortable owning features end to end, from design through deployment and on-call.",
+      "label": "Master resume",
+      "createdAt": 1796126400000,
+      "usedIn": []
+    }
+  ],
+  "roles": [
+    {
+      "id": "nfeko74e",
+      "company": "Northwind Analytics",
+      "title": "Senior Software Engineer",
+      "location": "Remote",
+      "start": "Mar 2022",
+      "end": "Present",
+      "achievements": [
+        {
+          "id": "s044g8h5",
+          "text": "Led the rebuild of the customer dashboard in React and Node.js, cutting page load time by 45%.",
+          "skills": [
+            "Node.js",
+            "React"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        },
+        {
+          "id": "jo15zgm4",
+          "text": "Designed a PostgreSQL reporting schema that replaced nightly CSV exports for 300+ customers.",
+          "skills": [
+            "PostgreSQL"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        },
+        {
+          "id": "ea133z2p",
+          "text": "Introduced Docker-based CI pipelines, reducing release time from 2 days to 30 minutes.",
+          "skills": [
+            "Docker"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        },
+        {
+          "id": "3lns1glb",
+          "text": "Mentored 4 junior engineers through code reviews and pairing sessions.",
+          "skills": [
+            "Code Review"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        }
+      ]
+    },
+    {
+      "id": "szkc6vzm",
+      "company": "Bluefin Labs",
+      "title": "Software Engineer",
+      "location": "Austin, TX",
+      "start": "Jun 2019",
+      "end": "Feb 2022",
+      "achievements": [
+        {
+          "id": "1v0v0mw0",
+          "text": "Built REST APIs in Express serving 2M requests per day with 99.9% uptime.",
+          "skills": [
+            "REST APIs"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        },
+        {
+          "id": "umgpbsz7",
+          "text": "Migrated legacy jQuery pages to React components, shrinking bundle size by 30%.",
+          "skills": [
+            "React"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        },
+        {
+          "id": "nwws2z3q",
+          "text": "Automated infrastructure provisioning with Bash and Ansible scripts.",
+          "skills": [
+            "Ansible",
+            "Bash"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        },
+        {
+          "id": "j69ahsu0",
+          "text": "Worked on the billing integration with the payments team.",
+          "skills": [
+            "Payments"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        }
+      ]
+    },
+    {
+      "id": "sraqkjzz",
+      "company": "Cobalt Studio",
+      "title": "Junior Web Developer",
+      "location": "Austin, TX",
+      "start": "Jan 2017",
+      "end": "May 2019",
+      "achievements": [
+        {
+          "id": "iyh4rl3e",
+          "text": "Shipped 20+ marketing sites and internal tools using JavaScript, HTML and CSS.",
+          "skills": [
+            "JavaScript",
+            "Marketing",
+            "HTML",
+            "CSS"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        },
+        {
+          "id": "3rzjkf12",
+          "text": "Responsible for maintaining the company WordPress and MySQL servers.",
+          "skills": [
+            "MySQL"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "87559uhs",
+      "name": "Trailhead",
+      "link": "github.com/example/trailhead",
+      "description": "Open-source trip planner built with React and Node.js",
+      "achievements": [
+        {
+          "id": "gbjdd9f3",
+          "text": "Built a Node.js and PostgreSQL API with automated GitHub Actions deployments to Azure.",
+          "skills": [
+            "GitHub Actions",
+            "PostgreSQL",
+            "Node.js",
+            "Azure"
+          ],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        },
+        {
+          "id": "c44le9i2",
+          "text": "Reached 1,200 monthly users after launch on a community forum.",
+          "skills": [],
+          "origin": "sample",
+          "createdAt": 1796126400000,
+          "updatedAt": 1796126400000,
+          "usedIn": [],
+          "variants": []
+        }
+      ]
+    }
+  ],
+  "loose": [],
+  "skills": [
+    "JavaScript",
+    "Node.js",
+    "React",
+    "Express",
+    "HTML",
+    "CSS",
+    "PostgreSQL",
+    "MySQL",
+    "Docker",
+    "Ansible",
+    "Linux",
+    "Bash",
+    "REST APIs",
+    "Code Review",
+    "Mentoring",
+    "Agile"
+  ],
+  "credentials": [
+    {
+      "id": "01lwsgf7",
+      "kind": "education",
+      "title": "BS, Computer Science",
+      "org": "State University",
+      "year": "2016"
+    },
+    {
+      "id": "2yqicdku",
+      "kind": "certification",
+      "title": "AWS Certified Cloud Practitioner",
+      "org": "",
+      "year": "2023"
+    }
+  ],
+  "updatedAt": 1796126400000
+}

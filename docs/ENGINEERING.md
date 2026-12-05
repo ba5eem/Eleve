@@ -56,10 +56,10 @@ src/lib/state/         Store factories shared by web and iOS (storage is injecte
 src/lib/skills-dictionary.ts  153 skills with aliases and kinds, grouped into 24 families
 src/lib/ats.ts         Format and content checks reused by readiness scoring and the scanner
 src/components/app/    Web UI for the flow, library and applications
-mobile/src/            iPhone app (Expo Router) using the same engine via @shared/*
+ios/                   Native iPhone app (SwiftUI) running the same engine in JavaScriptCore (ios/README.md)
 ```
 
-The engine imports with explicit `.ts` extensions so Node can run it directly with `--experimental-strip-types`, and Metro and Next.js can bundle the same files unchanged.
+The engine imports with explicit `.ts` extensions so Node can run it directly with `--experimental-strip-types`, and esbuild (for the iPhone app) and Next.js can bundle the same files unchanged.
 
 ## 3. Job parsing (`job.ts`)
 
@@ -154,7 +154,7 @@ Statuses: Draft, Ready, Applied, Interviewing, Offer, Closed.
 | `useCareer` | `eleve:career:v2` | The career library |
 | `useApplications` | `eleve:applications:v2` | All applications |
 
-The web passes an IndexedDB adapter (database `eleve`, store `kv`). Because IndexedDB writes are asynchronous, each write is first copied synchronously to a `…:pending` localStorage key and cleared once IndexedDB commits, so an edit made just before the tab closes is recovered on the next load. (A browser journey caught this.) The iPhone app passes AsyncStorage. `createUseFlow` builds the `useFlow(id)` hook both apps use: it derives the job, match report and score for an application and exposes `transition()` for flow functions that change the application and library together.
+The web passes an IndexedDB adapter (database `eleve`, store `kv`). Because IndexedDB writes are asynchronous, each write is first copied synchronously to a `…:pending` localStorage key and cleared once IndexedDB commits, so an edit made just before the tab closes is recovered on the next load. (A browser journey caught this.) The native iPhone app does not use these stores: it saves the same library and application JSON as files and changes them only through the same engine functions (see `ios/README.md`). On first launch it imports what the earlier Expo app saved under these keys. `createUseFlow` builds the web's `useFlow(id)` hook: it derives the job, match report and score for an application and exposes `transition()` for flow functions that change the application and library together.
 
 ## 9. Migration from v1
 
@@ -172,10 +172,11 @@ Old `/edit/?id=` links redirect to `/apply/?id=`. Backups use a v2 format (`{ li
 
 | Layer | Command | What it covers |
 | --- | --- | --- |
-| Type check | `npm run lint`, `cd mobile && npm run typecheck` | Web, shared engine and iPhone app |
+| Type check | `npm run lint` | Web and shared engine |
 | Unit | `npm test` | 55 tests: parsing, aliases, families, matching strengths, coverage, scoring, stuffing, explanations, draft building, story questions, improvements never lowering scores, import, migration, backup restore |
 | Browser journeys | `npm run build && npm run e2e` | 12 Playwright journeys against the static export (below) |
-| iOS bundle | `cd mobile && npx expo export --platform ios` | The app bundles with the shared engine |
+| iPhone engine | `npm run ios:engine`, `npm run ios:golden`, `cd ios/EleveKit && swift test` | The bundled engine is current and gives byte-identical results in JavaScriptCore and Node (51 golden cases); store and import tests |
+| iPhone journeys | `xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination 'platform=iOS Simulator,name=…'` | 5 UI journeys through the real screens: complete and export, enter experience mid-flow, import a resume, resume after leaving, every control has a name |
 
 The browser journeys, run in CI on every push:
 
@@ -196,5 +197,4 @@ The browser journeys, run in CI on every push:
 
 - Matching is only as good as the skills dictionary. Unknown tools are detected from posting text but have no aliases or families until they are added.
 - Resume text parsing (paste or file import) is heuristic. Unusual layouts may leave lines unplaced; the import preview shows them so nothing is silently dropped.
-- On iPhone, importing is paste-only; reading PDF or Word files happens on the web.
 - Scores are transparent estimates, not predictions.

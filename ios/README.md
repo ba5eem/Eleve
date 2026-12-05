@@ -1,8 +1,9 @@
 # Elevé for iPhone (native)
 
-SwiftUI app that runs the same engine as the web app. It replaces the Expo app
-in `mobile/` milestone by milestone; until it ships, the App Store build is
-still the Expo app.
+SwiftUI app that runs the same engine as the web app. It replaced the earlier
+Expo app and ships under the same bundle ID, `com.ba5eem.eleve`, so it installs
+as an update and brings over what the Expo app saved on first launch. The App
+Store listing text is in [`store/app-store.md`](store/app-store.md).
 
 | Milestone | State |
 | --- | --- |
@@ -14,7 +15,7 @@ still the Expo app.
 | M5 Review and export (PDF, Word, text) | Done |
 | M6 Career library, applications, resume import | Done |
 | M7 polish: Dynamic Type, dark mode, VoiceOver, haptics, iPad, UI tests | Done |
-| M8 ship | To do |
+| M8 ship: CI with UI journeys, TestFlight uploads, Expo app removed | Done |
 
 ## How it fits together
 
@@ -67,6 +68,33 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
 
 The golden cases use a fixed clock and seeded ids (`engine/determinism.ts`),
 so every run gives the same output. The app never turns that on.
+
+## Releasing
+
+`.github/workflows/ios.yml` archives the app, signs it and uploads it to App
+Store Connect. Run **iOS release (TestFlight)** from the Actions tab, or push a
+tag like `ios-v1.1.0`. Build numbers come from the time, so they always go up
+(and stay above the Expo app's). The version is `MARKETING_VERSION` in the
+Xcode project; raise it for each App Store release.
+
+One-time setup:
+
+1. In App Store Connect, go to Users and Access, then Integrations, then App
+   Store Connect API. Create a key with the **Admin** role (automatic signing
+   needs it to create the distribution certificate and profile). Download the
+   `.p8` file; it can only be downloaded once.
+2. Add four repository secrets (Settings, then Secrets and variables, then Actions):
+   - `APPLE_TEAM_ID`: your team ID (Membership details in the developer account)
+   - `ASC_KEY_ID`: the key's ID
+   - `ASC_ISSUER_ID`: the issuer ID shown above the keys list
+   - `ASC_KEY_P8`: the whole contents of the `.p8` file
+3. Run the workflow. The build shows in TestFlight once App Store Connect has
+   processed it (usually 10 to 30 minutes). Submit it for review from there.
+
+The app record already exists from the Expo app (same bundle ID). For App
+Review: "Data Not Collected" still applies, there is no login to demo, and
+screenshots are needed for the new design (`-demo` launch flags help, see
+below).
 
 ## Exporting
 

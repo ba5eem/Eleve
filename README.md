@@ -104,7 +104,7 @@ Every application with its status (Draft, Ready, Applied, Interviewing, Offer, C
 </table>
 
 ### On iPhone
-A native Expo app runs the same engine and the same five steps, with PDF, Word and Markdown sharing through the iOS share sheet.
+A native SwiftUI app runs the same engine (in JavaScriptCore) and the same five steps, with PDF, Word and text sharing through the iOS share sheet. It imports PDF and Word resumes on the device and supports large text, dark mode, VoiceOver and iPad.
 
 <p align="center">
   <img src="docs/screenshots/iphone-matches.png" alt="iPhone app: matches" width="30%" />
@@ -159,11 +159,11 @@ Everything runs client-side in TypeScript. There is no backend, so the site is p
 | --- | --- |
 | Web app | Next.js 16 (App Router, static export), React 19, TypeScript, Tailwind CSS 4 |
 | Engine | Pure TypeScript shared by web and iPhone: job parsing, skill aliases and families, evidence matching, scoring |
-| State and storage | Zustand store factories with injected storage: IndexedDB on the web, AsyncStorage on iPhone |
+| State and storage | Zustand store factories with injected storage (IndexedDB) on the web; JSON files changed through the same engine functions on iPhone |
 | Documents | jsPDF (PDF), docx (Word), pdf.js and mammoth (reading PDF and Word) |
-| iPhone | Expo SDK 58, React Native, expo-router, EAS Build and Submit |
+| iPhone | SwiftUI, the engine bundled with esbuild and run in JavaScriptCore, PDFKit, TestFlight uploads from GitHub Actions |
 | Testing | node:test unit tests, Playwright browser journeys |
-| Hosting and CI/CD | Azure Static Web Apps, GitHub Actions (type-check, unit tests, build, browser journeys, deploy, PR previews) |
+| Hosting and CI/CD | Azure Static Web Apps, GitHub Actions (type-check, unit tests, build, browser journeys, iPhone engine and UI journeys, deploy, PR previews) |
 
 ### Code map
 
@@ -171,11 +171,11 @@ Everything runs client-side in TypeScript. There is no backend, so the site is p
 | --- | --- |
 | `src/lib/engine/` | The engine: `job.ts`, `match.ts`, `score.ts`, `application.ts`, `flow.ts`, `career.ts`, `import.ts`, `migrate.ts` |
 | `src/lib/skills-dictionary.ts` | Known skills, aliases and families. Add your own here. |
-| `src/lib/state/` | Store factories and the `useFlow` hook, shared by web and iPhone |
+| `src/lib/state/` | Store factories and the `useFlow` hook for the web |
 | `src/lib/ats.ts`, `src/lib/ats-text.ts` | Format and content checks, and the text-based scanner |
 | `src/lib/export/` | PDF, DOCX, Markdown and plain text, loaded on demand |
 | `src/components/app/` | Web UI: home, the five steps, career library, applications |
-| `mobile/src/` | iPhone app screens and components |
+| `ios/` | Native iPhone app: `Eleve/` screens, `EleveKit/` engine bridge, storage and UI kit |
 | `tests/`, `tests/e2e/` | Unit tests and browser journeys |
 
 ## Run it locally
@@ -190,7 +190,7 @@ npm start          # serve ./out locally
 npm run e2e        # browser journeys against ./out (needs Playwright + Chromium)
 ```
 
-Requires Node.js 22+. The iPhone app lives in [`mobile/`](mobile/README.md), with its own setup and App Store steps.
+Requires Node.js 22+. The iPhone app lives in [`ios/`](ios/README.md) (Xcode on a Mac), with its own setup and TestFlight steps.
 
 ## Deploy
 

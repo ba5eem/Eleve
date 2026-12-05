@@ -1,6 +1,6 @@
 # App Store listing
 
-Copy these into App Store Connect. Apple's guideline 2.3.7 bars pricing terms in the name, subtitle and keywords, so "free" goes in the description and promotional text only. Free is a core feature: keep the price at **Free**, add **no in-app purchases**, and don't add ads or ad SDKs.
+Copy these into App Store Connect for the native app (`ios/`), which ships under the same bundle ID as the earlier Expo app, `com.ba5eem.eleve`. Apple's guideline 2.3.7 bars pricing terms in the name, subtitle and keywords, so "free" goes in the description and promotional text only. Free is a core feature: keep the price at **Free**, add **no in-app purchases**, and don't add ads or ad SDKs.
 
 | Field | Value |
 | --- | --- |
@@ -35,7 +35,8 @@ HOW IT WORKS
 • Your matches: evidence from your own experience for each requirement, with the reason shown.
 • Your story: short questions about gaps. Pick an example, write a new one, or skip.
 • Refine: summary, experience, skills, projects and education, one section at a time.
-• Review: alignment from start to finish, supported requirements, remaining gaps, format checks, and PDF, Word or Markdown export.
+• Review: alignment from start to finish, supported requirements, remaining gaps, format checks, and PDF, Word or text export.
+• Career library: import the resume you already have (PDF, Word or pasted text), read on your iPhone.
 • Applications: track each one as Draft, Ready, Applied, Interviewing, Offer or Closed.
 
 Scores are transparent estimates that explain every change. They are not a prediction of any employer's decision.
@@ -48,6 +49,10 @@ Also on the web, free, at eleve.cyclebyte.dev.
 ## Keywords (100 chars)
 
 resume,cv,ats,job,tailor,career,builder,match,pdf,application,interview,library
+
+## What's new in 1.1 (release notes)
+
+Elevé is rebuilt as a native iPhone app: smaller, faster and closer to the web app's step-by-step flow. Import your resume from a PDF or Word file, use larger text sizes, dark mode and VoiceOver throughout, and on iPad. Your career library and applications come across automatically.
 
 ## URLs
 

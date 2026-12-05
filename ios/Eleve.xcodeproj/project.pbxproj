@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		E1E1E1E1000000000000000D /* EleveEngine in Frameworks */ = {isa = PBXBuildFile; productRef = E1E1E1E1000000000000000B /* EleveEngine */; };
+		E1E1E1E10000000000000016 /* EleveCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1E1E1E10000000000000015 /* EleveCore */; };
+		E1E1E1E10000000000000018 /* EleveUI in Frameworks */ = {isa = PBXBuildFile; productRef = E1E1E1E10000000000000017 /* EleveUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +26,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				E1E1E1E1000000000000000D /* EleveEngine in Frameworks */,
+				E1E1E1E10000000000000016 /* EleveCore in Frameworks */,
+				E1E1E1E10000000000000018 /* EleveUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -67,6 +71,8 @@
 			name = Eleve;
 			packageProductDependencies = (
 				E1E1E1E1000000000000000B /* EleveEngine */,
+				E1E1E1E10000000000000015 /* EleveCore */,
+				E1E1E1E10000000000000017 /* EleveUI */,
 			);
 			productName = Eleve;
 			productReference = E1E1E1E10000000000000005 /* Eleve.app */;
@@ -239,6 +245,14 @@
 		E1E1E1E1000000000000000B /* EleveEngine */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = EleveEngine;
+		};
+		E1E1E1E10000000000000015 /* EleveCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EleveCore;
+		};
+		E1E1E1E10000000000000017 /* EleveUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EleveUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

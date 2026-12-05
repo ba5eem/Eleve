@@ -1,8 +1,15 @@
 # Elevé for iPhone (native)
 
-SwiftUI app that runs the same engine as the web app. This folder is the M0
-spike: it proves the approach and measures it. The current App Store build is
-still the Expo app in `mobile/`.
+SwiftUI app that runs the same engine as the web app. It replaces the Expo app
+in `mobile/` milestone by milestone; until it ships, the App Store build is
+still the Expo app.
+
+| Milestone | State |
+| --- | --- |
+| M0 spike: engine in JavaScriptCore | Done (results below) |
+| M1 phone flow design | Done (design canvas) |
+| M2 foundation: engine service, storage, import from the Expo app, theme, app shell | Done |
+| M3–M8 | To do |
 
 ## How it fits together
 
@@ -19,9 +26,25 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
 - `engine/entry.ts` exposes every engine function by name. Swift calls
   `engine.call("match", app, library)` with `Codable` values; arguments and
   results cross as JSON.
-- `EleveKit/` is a Swift package with the engine wrapper (`Engine.swift`) and
-  its tests. It builds and tests on macOS too, so `swift test` needs no simulator.
-- `Eleve.xcodeproj` and `Eleve/` are the app.
+- `EleveKit/` is a Swift package. It builds and tests on macOS too, so
+  `swift test` needs no simulator.
+  - `EleveEngine`: `Engine` wraps JavaScriptCore; `EngineService` is the app's
+    one engine, started in the background and called off the main thread.
+    Engine data travels as `RawJSON`, so Swift never drops fields it has no
+    model for, and screens decode only what they show.
+  - `EleveCore`: `AppStore` holds the career library and applications and
+    changes them only through engine functions, one change at a time. It saves
+    `Application Support/Eleve/career.json` and one file per application under
+    `applications/`. On first launch it imports what the Expo app saved
+    (`LegacyStorage` reads its AsyncStorage folder) and leaves that data alone.
+  - `EleveUI`: the web app's colours (light and dark) and the shared pieces from
+    the M1 design: the pinned primary button, cards, chips, section labels, the
+    fit badge and the step progress bar (`stepChrome`).
+- `Eleve.xcodeproj` and `Eleve/` are the app: launch, navigation (each step is
+  its own screen, so swiping back goes to the previous step), Home, and the
+  frame every step shares. Each step's own content comes in M3–M5.
+- In Debug builds, launch with `-demo` (and optionally `-demoStep matches`) to
+  start an application from the sample posting.
 
 ## Commands (from the repository root)
 

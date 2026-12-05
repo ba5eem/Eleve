@@ -12,6 +12,7 @@ import * as imports from "../../src/lib/engine/import.ts";
 import * as job from "../../src/lib/engine/job.ts";
 import * as libraryOps from "../../src/lib/engine/library-ops.ts";
 import * as matching from "../../src/lib/engine/match.ts";
+import * as migrate from "../../src/lib/engine/migrate.ts";
 import * as score from "../../src/lib/engine/score.ts";
 import * as samples from "../../src/lib/engine/samples.ts";
 import * as exportText from "../../src/lib/export/text.ts";
@@ -25,7 +26,7 @@ if (typeof g.structuredClone !== "function") g.structuredClone = <T>(v: T): T =>
 
 type Fn = (...args: unknown[]) => unknown;
 const api: Record<string, Fn> = {};
-const modules = { application, career, flow, imports, job, libraryOps, matching, score, exportText, exportHtml };
+const modules = { application, career, flow, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml };
 for (const [moduleName, mod] of Object.entries(modules)) {
   for (const [name, value] of Object.entries(mod)) {
     if (typeof value !== "function") continue;
@@ -37,6 +38,19 @@ for (const [moduleName, mod] of Object.entries(modules)) {
 api.sampleLibrary = samples.sampleLibrary as Fn;
 api.samplePostings = () => ({ sample: samples.SAMPLE_POSTING, platform: samples.PLATFORM_POSTING, lowMatch: samples.LOW_MATCH_POSTING });
 api.__setDeterministic = setDeterministic as Fn;
+/** The state saved by the Expo app's zustand stores ({"state": {...}, "version": n}): one key of it, or null. */
+api.__persistedState = ((raw: string | null, key: string) => {
+  if (!raw) return null;
+  try {
+    return (JSON.parse(raw) as { state?: Record<string, unknown> })?.state?.[key] ?? null;
+  } catch {
+    return null;
+  }
+}) as Fn;
+/** Shallow-merge plain fields into a value (for simple edits such as a job title). */
+api.__merge = ((value: Record<string, unknown>, patch: Record<string, unknown>) => ({ ...value, ...patch })) as Fn;
+/** Length of an array (0 for anything else), so Swift can walk engine arrays without modelling them. */
+api.__length = ((value: unknown) => (Array.isArray(value) ? value.length : 0)) as Fn;
 /** Read one field of a value, so Swift can pass parts of engine data along without modelling them. */
 api.__pick = ((value: Record<string, unknown>, key: string) => value?.[key] ?? null) as Fn;
 

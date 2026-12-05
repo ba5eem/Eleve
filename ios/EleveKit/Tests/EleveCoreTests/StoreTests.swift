@@ -1,0 +1,153 @@
+import Foundation
+import Testing
+@testable import EleveCore
+import EleveEngine
+
+private let posting = """
+Platform Engineer at Brightwave
+
+Requirements
+- 4+ years of experience with Kubernetes and Terraform
+- Experience with CI/CD pipelines using GitHub Actions
+"""
+
+private func tempDir() -> URL {
+    let url = FileManager.default.temporaryDirectory.appending(path: "eleve-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+@MainActor
+@Suite struct StoreTests {
+    @Test func startsEmptyAndReady() async {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        #expect(store.phase == .ready)
+        #expect(store.applications.isEmpty)
+        #expect(store.librarySummary.isEmpty)
+        #expect(!store.library.isNull, "an empty library, not null")
+    }
+
+    @Test func applicationsAreSavedAndReloaded() async throws {
+        let dir = tempDir()
+        let store = AppStore(directory: dir, legacy: nil)
+        await store.load()
+        let id = try await store.createApplication(posting: posting)
+        #expect(store.application(id)?.summary.job.title == "Platform Engineer")
+        #expect(store.application(id)?.summary.step == .job)
+
+        try await store.updateApplication(id, "goTo") { app, _ in [.raw(app), "matches"] }
+        #expect(store.application(id)?.summary.step == .matches)
+
+        let reopened = AppStore(directory: dir, legacy: nil)
+        await reopened.load()
+        #expect(reopened.applications.count == 1)
+        #expect(reopened.application(id)?.summary.step == .matches)
+        #expect(reopened.application(id)?.summary.furthest == .matches)
+
+        try await reopened.deleteApplication(id)
+        let again = AppStore(directory: dir, legacy: nil)
+        await again.load()
+        #expect(again.applications.isEmpty)
+    }
+
+    @Test func quickChangesRunInOrder() async throws {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        let id = try await store.createApplication(posting: posting)
+        async let a: Void = store.updateApplication(id, "goTo") { app, _ in [.raw(app), "matches"] }
+        async let b: Void = store.updateApplication(id, "goTo") { app, _ in [.raw(app), "story"] }
+        _ = try await (a, b)
+        #expect(store.application(id)?.summary.step == .story)
+        #expect(store.application(id)?.summary.furthest == .story)
+    }
+
+    @Test func libraryAndFlowChanges() async throws {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        try await store.updateLibrary("addSkills") { lib in [.raw(lib), .value(["k8s", "Terraform"])] }
+        #expect(store.librarySummary.skills.contains("Kubernetes"))
+        let id = try await store.createApplication(posting: posting)
+        try await store.updateApplication(id, "startResume") { app, lib in [.raw(app), .raw(lib)] }
+        try await store.transition(id, "finishExport")
+        #expect(store.application(id)?.summary.status == .ready)
+    }
+
+    @Test func unknownApplicationIsAnError() async {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        await #expect(throws: StoreError.self) {
+            try await store.updateApplication("nope", "goTo") { app, _ in [.raw(app), "story"] }
+        }
+    }
+}
+
+@MainActor
+@Suite struct LegacyImportTests {
+    /// Writes an AsyncStorage folder the way the Expo app does: small values in
+    /// the manifest, large ones in a file named after the key's MD5.
+    private func writeLegacy(_ values: [String: String]) throws -> LegacyStorage {
+        let dir = tempDir().appending(path: "RCTAsyncLocalStorage_V1", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var manifest: [String: Any] = [:]
+        for (key, value) in values {
+            if value.utf8.count <= 1024 {
+                manifest[key] = value
+            } else {
+                manifest[key] = NSNull()
+                try Data(value.utf8).write(to: dir.appending(path: LegacyStorage.md5(key)))
+            }
+        }
+        try JSONSerialization.data(withJSONObject: manifest).write(to: dir.appending(path: "manifest.json"))
+        return LegacyStorage(directory: dir)
+    }
+
+    @Test func md5MatchesReactNative() {
+        // RFC 1321 test vectors; React Native names files with the same lowercase hex.
+        #expect(LegacyStorage.md5("abc") == "900150983cd24fb0d6963f7d28e17f72")
+        #expect(LegacyStorage.md5("") == "d41d8cd98f00b204e9800998ecf8427e")
+    }
+
+    @Test func importsTheExpoStores() async throws {
+        let engine = try Engine()
+        let library = try engine.callRaw("sampleLibrary", [])
+        let postings: [String: String] = try engine.callRaw("samplePostings", []).decode()
+        let app = try engine.callRaw("createApplication", [.value(postings["platform"]!), "legacy-1"])
+        let career = #"{"state":{"library":\#(library.text),"migrated":true,"migrationNote":null},"version":2}"#
+        let apps = #"{"state":{"apps":[\#(app.text)]},"version":2}"#
+        let legacy = try writeLegacy(["eleve:career:v2": career, "eleve:applications:v2": apps, "other": "x"])
+        #expect(career.utf8.count > 1024, "exercises the separate-file path")
+
+        let dir = tempDir()
+        let store = AppStore(directory: dir, legacy: legacy)
+        await store.load()
+        #expect(store.phase == .ready)
+        #expect(store.librarySummary.roles.count > 0)
+        #expect(store.application("legacy-1")?.summary.job.title == "Platform Engineer")
+        #expect(store.importNote?.contains("1 application") == true)
+
+        // Imported once: the second launch reads the native files and leaves the old data alone.
+        let again = AppStore(directory: dir, legacy: legacy)
+        await again.load()
+        #expect(again.importNote == nil)
+        #expect(again.applications.count == 1)
+        #expect(legacy.value(forKey: "eleve:applications:v2") != nil, "old data is never deleted")
+    }
+
+    @Test func importsFirstVersionResumes() async throws {
+        let resume = #"{"id":"r1","label":"My resume","basics":{"name":"Sam Example","email":"sam@example.com","headline":"","phone":"","location":"","links":[],"summary":""},"experience":[{"id":"e1","role":"Engineer","company":"Acme","location":"","start":"2019","end":"Present","bullets":["Built things"]}],"skills":[],"education":[],"sections":[],"job":{"title":"","company":"","url":"","posting":"","ignored":[]},"createdAt":1,"updatedAt":2}"#
+        let legacy = try writeLegacy(["eleve:v1": #"{"state":{"resumes":[\#(resume)]},"version":1}"#])
+        let store = AppStore(directory: tempDir(), legacy: legacy)
+        await store.load()
+        #expect(store.librarySummary.roles.first?.company == "Acme")
+        #expect(store.importNote != nil)
+    }
+
+    @Test func nothingToImport() async throws {
+        let legacy = try writeLegacy(["unrelated": "1"])
+        let store = AppStore(directory: tempDir(), legacy: legacy)
+        await store.load()
+        #expect(store.importNote == nil)
+        #expect(store.phase == .ready)
+    }
+}

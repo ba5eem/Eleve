@@ -13,7 +13,8 @@ still the Expo app.
 | M4 Story and Refine | Done |
 | M5 Review and export (PDF, Word, text) | Done |
 | M6 Career library, applications, resume import | Done |
-| M7–M8 | To do |
+| M7 polish: Dynamic Type, dark mode, VoiceOver, haptics, iPad, UI tests | Done |
+| M8 ship | To do |
 
 ## How it fits together
 
@@ -48,7 +49,11 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
   its own screen, so swiping back goes to the previous step), Home, and the
   frame every step shares, around each step's own screen.
 - In Debug builds, launch with `-demo` (and optionally `-demoStep matches`) to
-  start an application from the sample posting.
+  start an application from the sample posting. `DemoLaunch` in
+  `EleveApp.swift` lists the other flags the screenshots and UI tests use.
+- Text sizes come from the M1 design and scale with the reader's text size
+  setting (`scaledFont`, up to Accessibility 3). Rows that sit side by side
+  stack at accessibility sizes, and on iPad content stays in a 640 pt column.
 
 ## Commands (from the repository root)
 
@@ -58,6 +63,7 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
 | `npm run ios:golden` | Write the golden cases (computed in Node from the TypeScript source, about 1 MB, not committed). |
 | `cd ios/EleveKit && swift test` | Replay the golden cases in JavaScriptCore and expect byte-identical JSON. |
 | `open ios/Eleve.xcodeproj` | Run the app in Xcode. |
+| `xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination 'platform=iOS Simulator,name=iPhone 17e'` | UI tests (`EleveUITests/`): the web journeys that apply to the phone, through the real screens. |
 
 The golden cases use a fixed clock and seeded ids (`engine/determinism.ts`),
 so every run gives the same output. The app never turns that on.

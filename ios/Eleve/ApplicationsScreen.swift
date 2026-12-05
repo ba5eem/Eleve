@@ -37,6 +37,8 @@ struct ApplicationsScreen: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .frame(maxWidth: Theme.readableWidth + 2 * Theme.pagePadding)
+        .frame(maxWidth: .infinity)
         .background(Theme.bg)
         .navigationTitle("Applications")
         .toolbar {
@@ -73,7 +75,7 @@ struct ApplicationsScreen: View {
     private func chip(_ label: String, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label + (count.map { " · \($0)" } ?? ""))
-                .font(.system(size: 14, weight: on ? .semibold : .regular))
+                .scaledFont(size: 14, weight: on ? .semibold : .regular)
                 .foregroundStyle(on ? Theme.bg : Theme.muted)
                 .padding(.horizontal, 12)
                 .frame(height: 34)
@@ -89,14 +91,14 @@ struct ApplicationsScreen: View {
         return HStack(alignment: .top, spacing: 12) {
             Button { router.open(s) } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(s.job.title.isEmpty ? "Untitled role" : s.job.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                    Text(s.job.title.isEmpty ? "Untitled role" : s.job.title).scaledFont(size: 16, weight: .semibold).lineLimit(1)
                     Text([info?.detail ?? "", "updated \(s.updated.formatted(.relative(presentation: .named)))"].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 14)).foregroundStyle(Theme.muted).lineLimit(2)
+                        .scaledFont(size: 14).foregroundStyle(Theme.muted).lineLimit(2)
                     if s.status != .draft, let since = info?.statusDate {
-                        Text("\(s.status.label) \(since.formatted(.relative(presentation: .named)))").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                        Text("\(s.status.label) \(since.formatted(.relative(presentation: .named)))").scaledFont(size: 13).foregroundStyle(Theme.muted)
                     }
                     if let hint = info?.followUp {
-                        Text(hint).font(.system(size: 13)).foregroundStyle(Theme.warn)
+                        Text(hint).scaledFont(size: 13).foregroundStyle(Theme.warn)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,12 +111,13 @@ struct ApplicationsScreen: View {
                 }
             } label: {
                 Text(s.status.label)
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(size: 13, weight: .semibold)
                     .padding(.horizontal, 10)
                     .frame(minHeight: 30)
                     .background(Theme.surface2, in: Capsule())
             }
             .accessibilityLabel("Status: \(s.status.label)")
+            .sensoryFeedback(.selection, trigger: s.status)
         }
         .padding(.vertical, 4)
         .swipeActions {

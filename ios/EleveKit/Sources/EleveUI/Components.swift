@@ -9,7 +9,7 @@ public struct PrimaryButtonStyle: ButtonStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .scaledFont(size: 17, weight: .semibold)
             .frame(maxWidth: .infinity, minHeight: 54)
             .foregroundStyle(Theme.onAccent)
             .background(Theme.accent.opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4), in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
@@ -22,7 +22,7 @@ public struct SoftButtonStyle: ButtonStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .scaledFont(size: 16, weight: .semibold)
             .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(Theme.accentText)
             .background(Theme.accentSoft.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -44,12 +44,22 @@ extension View {
     public func bottomAction<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8) { content() }
+                .frame(maxWidth: Theme.readableWidth)
                 .padding(.horizontal, Theme.pagePadding)
+                .frame(maxWidth: .infinity)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
                 .background(Theme.surface)
                 .overlay(alignment: .top) { Theme.border.frame(height: 1) }
         }
+    }
+
+    /// A screen's scrolling content: page padding, and on iPad a readable
+    /// column in the middle instead of lines the width of the screen.
+    public func pageContent() -> some View {
+        self.padding(Theme.pagePadding)
+            .frame(maxWidth: Theme.readableWidth + 2 * Theme.pagePadding)
+            .frame(maxWidth: .infinity)
     }
 
     /// A white card with a hairline border, the web app's `.card`.
@@ -67,7 +77,7 @@ public struct SectionLabel: View {
     public init(_ text: String) { self.text = text }
     public var body: some View {
         Text(text.uppercased())
-            .font(.system(size: 13, weight: .semibold))
+            .scaledFont(size: 13, weight: .semibold)
             .tracking(0.5)
             .foregroundStyle(Theme.muted)
             .accessibilityAddTraits(.isHeader)
@@ -85,12 +95,12 @@ public struct StepTitle: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 26, weight: .bold))
+                .scaledFont(size: 26, weight: .bold)
                 .tracking(-0.4)
                 .foregroundStyle(Theme.text)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
-                Text(subtitle).font(.system(size: 15)).foregroundStyle(Theme.muted)
+                Text(subtitle).scaledFont(size: 15).foregroundStyle(Theme.muted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -138,15 +148,18 @@ public struct Chip: View {
             if let onRemove {
                 Button(action: onRemove) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .bold))
+                        .scaledFont(size: 10, weight: .bold)
                         .frame(width: 18, height: 18)
+                        // Bigger to tap than it looks.
+                        .padding(8)
                         .contentShape(Rectangle())
+                        .padding(-8)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(removeLabel)
             }
         }
-            .font(.system(size: 14))
+            .scaledFont(size: 14)
             .foregroundStyle(fg)
             .padding(.leading, 10)
             .padding(.trailing, onRemove == nil ? 10 : 6)
@@ -214,8 +227,8 @@ public struct ScoreBadge: View {
         let tone = Theme.tone(for: score)
         Button(action: action) {
             VStack(spacing: 2) {
-                Text("\(score)").font(.system(size: 17, weight: .bold)).contentTransition(.numericText())
-                Text("FIT").font(.system(size: 10, weight: .semibold))
+                Text("\(score)").scaledFont(size: 17, weight: .bold).contentTransition(.numericText())
+                Text("FIT").scaledFont(size: 10, weight: .semibold)
             }
             .foregroundStyle(tone.fg)
             .frame(minWidth: 52, minHeight: 40)
@@ -225,6 +238,7 @@ public struct ScoreBadge: View {
         .accessibilityLabel("Job alignment \(score)")
         .accessibilityHint("Explains how the score is worked out")
         .animation(.snappy, value: score)
+        .sensoryFeedback(trigger: score) { old, new in new > old ? .increase : nil }
     }
 }
 
@@ -246,7 +260,7 @@ public struct StepProgress: View {
                         .fill(isCurrent ? Theme.accent : reached ? Theme.accent.opacity(0.45) : Theme.border)
                         .frame(height: 4)
                     Text(step.label)
-                        .font(.system(size: 11, weight: isCurrent ? .semibold : .regular))
+                        .scaledFont(size: 11, weight: isCurrent ? .semibold : .regular)
                         .foregroundStyle(reached ? Theme.accent : Theme.muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -273,16 +287,26 @@ extension View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 1) {
-                        Text(title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                        Text("Step \(step.number) of 5 · saved automatically").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        Text(title).scaledFont(size: 16, weight: .semibold).lineLimit(1)
+                        Text("Step \(step.number) of 5 · saved automatically").scaledFont(size: 12).foregroundStyle(Theme.muted)
                     }
                     .accessibilityElement(children: .combine)
+                    // The bar has a fixed height; larger titles are cut off.
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
                 if let score {
-                    ToolbarItem(placement: .primaryAction) { ScoreBadge(score: score, action: onScore) }
+                    if #available(iOS 26, macOS 26, *) {
+                        // The badge has its own colour; the bar's glass would tint it.
+                        ToolbarItem(placement: .primaryAction) { ScoreBadge(score: score, action: onScore) }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .primaryAction) { ScoreBadge(score: score, action: onScore) }
+                    }
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { StepProgress(current: step, furthest: furthest) }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                StepProgress(current: step, furthest: furthest).dynamicTypeSize(...DynamicTypeSize.xLarge)
+            }
             .background(Theme.bg)
     }
 

@@ -46,7 +46,7 @@ struct LogoMark: View {
     var size: CGFloat = 32
     var body: some View {
         Text("é")
-            .font(.system(size: size * 0.56, weight: .bold))
+            .scaledFont(size: size * 0.56, weight: .bold)
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(Color(red: 0.184, green: 0.357, blue: 0.918), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))

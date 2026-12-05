@@ -79,12 +79,12 @@ struct LibraryScreen: View {
                 Text(view.size.roles + view.size.achievements + view.size.skills > 0
                      ? "Your work history, kept in one place and reused for every application. \(plural(view.size.roles, "role")) · \(plural(view.size.achievements, "achievement")) · \(plural(view.size.skills, "skill"))"
                      : "Your work history, kept in one place and reused for every application.")
-                    .font(.system(size: 15)).foregroundStyle(Theme.muted)
+                    .scaledFont(size: 15).foregroundStyle(Theme.muted)
                 if view.empty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Start with a resume you already have").font(.system(size: 17, weight: .semibold))
+                        Text("Start with a resume you already have").scaledFont(size: 17, weight: .semibold)
                         Text("We'll read your roles, achievements, skills and education. The file is read on this iPhone and never uploaded.")
-                            .font(.system(size: 15)).foregroundStyle(Theme.muted)
+                            .scaledFont(size: 15).foregroundStyle(Theme.muted)
                         Button("Import my resume") { importing = true }.buttonStyle(.elevePrimary)
                         Button("Add a role myself") { roleForm = RoleFormItem(role: nil) }.buttonStyle(.eleveSoft)
                     }
@@ -103,7 +103,7 @@ struct LibraryScreen: View {
                 if !view.summaries.isEmpty || !view.headlines.isEmpty { saved(view) }
                 backup
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -114,8 +114,8 @@ struct LibraryScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    if let hint { Text(hint).font(.system(size: 14)).foregroundStyle(Theme.muted) }
+                    Text(title).scaledFont(size: 20, weight: .bold).accessibilityAddTraits(.isHeader)
+                    if let hint { Text(hint).scaledFont(size: 14).foregroundStyle(Theme.muted) }
                 }
                 Spacer()
                 action()
@@ -130,7 +130,7 @@ struct LibraryScreen: View {
                 Label {
                     Text("**Stored only on this iPhone.** Your contact details are never sent to us or anyone else. They only leave this device when you export or share a resume yourself.")
                 } icon: { Image(systemName: "lock.fill").foregroundStyle(Theme.good) }
-                .font(.system(size: 13))
+                .scaledFont(size: 13)
                 .padding(10)
                 .background(Theme.goodSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 field("Full name", p.name, key: "name", content: .name)
@@ -138,7 +138,7 @@ struct LibraryScreen: View {
                 field("Phone", p.phone, key: "phone", content: .telephoneNumber, keyboard: .phonePad)
                 field("Location", p.location, key: "location", placeholder: "City, Country or Remote")
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Links (one per line)").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    Text("Links (one per line)").scaledFont(size: 13).foregroundStyle(Theme.muted)
                     DebouncedField(value: p.links.joined(separator: "\n"), placeholder: "linkedin.com/in/you", axis: .vertical, lines: 1...5) { text in
                         act { try await store.setProfile("links", text) }
                     }
@@ -153,27 +153,27 @@ struct LibraryScreen: View {
 
     private func field(_ label: String, _ value: String, key: String, placeholder: String? = nil, content: UITextContentType? = nil, keyboard: UIKeyboardType = .default) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 13)).foregroundStyle(Theme.muted)
+            Text(label).scaledFont(size: 13).foregroundStyle(Theme.muted)
             DebouncedField(value: value, placeholder: placeholder ?? label) { text in act { try await store.setProfile(key, text) } }
                 .textContentType(content)
                 .keyboardType(keyboard)
                 .textInputAutocapitalization(keyboard == .default ? .words : .never)
-                .font(.system(size: 16))
+                .scaledFont(size: 16)
             Divider()
         }
     }
 
     private func experience(_ view: LibraryView) -> some View {
         section("Experience", hint: "Achievements are the building blocks of every resume. Write them once; Elevé picks the right ones for each job.") {
-            Button("Add", systemImage: "plus") { roleForm = RoleFormItem(role: nil) }.font(.system(size: 15, weight: .semibold))
+            Button("Add", systemImage: "plus") { roleForm = RoleFormItem(role: nil) }.scaledFont(size: 15, weight: .semibold)
         } content: {
-            if view.roles.isEmpty { Text("No roles yet. Import a resume or add one.").font(.system(size: 15)).foregroundStyle(Theme.muted) }
+            if view.roles.isEmpty { Text("No roles yet. Import a resume or add one.").scaledFont(size: 15).foregroundStyle(Theme.muted) }
             ForEach(view.roles) { role in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(role.label).font(.system(size: 16, weight: .semibold))
-                            if !role.dates.isEmpty { Text(role.dates).font(.system(size: 13)).foregroundStyle(Theme.muted) }
+                            Text(role.label).scaledFont(size: 16, weight: .semibold)
+                            if !role.dates.isEmpty { Text(role.dates).scaledFont(size: 13).foregroundStyle(Theme.muted) }
                         }
                         Spacer()
                         Menu {
@@ -184,7 +184,7 @@ struct LibraryScreen: View {
                                 }
                             }
                         } label: {
-                            Image(systemName: "ellipsis.circle").font(.system(size: 20)).frame(width: 44, height: 44)
+                            Image(systemName: "ellipsis.circle").scaledFont(size: 20).frame(width: 44, height: 44)
                         }
                         .accessibilityLabel("Options for \(role.label)")
                     }
@@ -197,9 +197,9 @@ struct LibraryScreen: View {
 
     private func projects(_ view: LibraryView) -> some View {
         section("Projects", hint: "Personal, open-source, freelance or portfolio work.") {
-            Button("Add", systemImage: "plus") { act { try await store.addProject() } }.font(.system(size: 15, weight: .semibold))
+            Button("Add", systemImage: "plus") { act { try await store.addProject() } }.scaledFont(size: 15, weight: .semibold)
         } content: {
-            if view.projects.isEmpty { Text("No projects yet.").font(.system(size: 15)).foregroundStyle(Theme.muted) }
+            if view.projects.isEmpty { Text("No projects yet.").scaledFont(size: 15).foregroundStyle(Theme.muted) }
             ForEach(view.projects) { p in
                 VStack(alignment: .leading, spacing: 10) {
                     labeled("Name", p.name, placeholder: "Project name") { v in act { try await store.setInLibrary("projects", p.id, "name", v) } }
@@ -209,7 +209,7 @@ struct LibraryScreen: View {
                     Button("Delete project", role: .destructive) {
                         confirm = Confirm(title: "Delete \(p.name)?", message: "Applications you already made keep their copy.") { try await store.removeFromLibrary("projects", p.id) }
                     }
-                    .font(.system(size: 14))
+                    .scaledFont(size: 14)
                 }
                 .card()
             }
@@ -218,8 +218,8 @@ struct LibraryScreen: View {
 
     private func labeled(_ label: String, _ value: String, placeholder: String, save: @escaping (String) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 13)).foregroundStyle(Theme.muted)
-            DebouncedField(value: value, placeholder: placeholder, axis: .vertical, lines: 1...4, save: save).font(.system(size: 15))
+            Text(label).scaledFont(size: 13).foregroundStyle(Theme.muted)
+            DebouncedField(value: value, placeholder: placeholder, axis: .vertical, lines: 1...4, save: save).scaledFont(size: 15)
             Divider()
         }
     }
@@ -242,7 +242,7 @@ struct LibraryScreen: View {
                         .frame(minHeight: 44)
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.border, lineWidth: 1))
                     Button("Add", action: addSkills)
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(size: 15, weight: .semibold)
                         .frame(minWidth: 56, minHeight: 44)
                         .disabled(skill.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
@@ -263,7 +263,7 @@ struct LibraryScreen: View {
                 ForEach(view.credentials) { c in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text(c.kind == "education" ? "Education" : "Certification").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
+                            Text(c.kind == "education" ? "Education" : "Certification").scaledFont(size: 12, weight: .semibold).foregroundStyle(Theme.muted)
                             Spacer()
                             Button("Delete", systemImage: "trash", role: .destructive) {
                                 act { try await store.removeFromLibrary("credentials", c.id) }
@@ -300,8 +300,8 @@ struct LibraryScreen: View {
                 ForEach(view.summaries) { s in
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
-                            if !s.label.isEmpty { Text(s.label).font(.system(size: 12)).foregroundStyle(Theme.muted) }
-                            Text(s.text).font(.system(size: 14))
+                            if !s.label.isEmpty { Text(s.label).scaledFont(size: 12).foregroundStyle(Theme.muted) }
+                            Text(s.text).scaledFont(size: 14)
                         }
                         Spacer()
                         Button("Delete", systemImage: "trash", role: .destructive) { act { try await store.removeFromLibrary("summaries", s.id) } }
@@ -358,13 +358,13 @@ struct AchievementList: View {
                         DebouncedField(value: a.text, placeholder: "Achievement", axis: .vertical, lines: 1...8) { t in
                             act { try await store.updateAchievement(a.id, t) }
                         }
-                        .font(.system(size: 15))
+                        .scaledFont(size: 15)
                         .accessibilityLabel("Achievement")
-                        if !a.meta.isEmpty { Text(a.meta).font(.system(size: 12)).foregroundStyle(Theme.muted) }
+                        if !a.meta.isEmpty { Text(a.meta).scaledFont(size: 12).foregroundStyle(Theme.muted) }
                     }
                     Button("Delete", systemImage: "xmark") { act { try await store.removeAchievement(a.id) } }
                         .labelStyle(.iconOnly)
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(size: 12, weight: .semibold)
                         .foregroundStyle(Theme.muted)
                         .frame(width: 32, height: 32)
                         .accessibilityLabel("Delete achievement")
@@ -373,7 +373,7 @@ struct AchievementList: View {
             HStack(spacing: 8) {
                 TextField("Add an achievement", text: $text, axis: .vertical)
                     .lineLimit(1...4)
-                    .font(.system(size: 15))
+                    .scaledFont(size: 15)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.border, lineWidth: 1))
@@ -382,7 +382,7 @@ struct AchievementList: View {
                     text = ""
                     act { try await store.addAchievement(target, t) }
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(size: 15, weight: .semibold)
                 .frame(minWidth: 44, minHeight: 40)
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -471,7 +471,7 @@ struct ImportSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("We'll read your roles, achievements, skills and education so you never have to type them again. The file is read on this iPhone and never uploaded.")
-                    .font(.system(size: 15)).foregroundStyle(Theme.muted)
+                    .scaledFont(size: 15).foregroundStyle(Theme.muted)
                 Picker("How", selection: $mode) {
                     Text("Choose a file").tag(0)
                     Text("Paste text").tag(1)
@@ -479,8 +479,8 @@ struct ImportSheet: View {
                 .pickerStyle(.segmented)
                 if mode == 0 {
                     VStack(spacing: 10) {
-                        Image(systemName: "doc.text").font(.system(size: 34)).foregroundStyle(Theme.accent)
-                        Text("PDF, Word (.docx) or text").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                        Image(systemName: "doc.text").scaledFont(size: 34).foregroundStyle(Theme.accent)
+                        Text("PDF, Word (.docx) or text").scaledFont(size: 15).foregroundStyle(Theme.muted)
                         Button { picking = true } label: {
                             if busy { ProgressView().tint(Theme.onAccent) } else { Text("Choose a file") }
                         }
@@ -493,50 +493,50 @@ struct ImportSheet: View {
                 } else {
                     TextField("Paste the full text of your resume…", text: $text, axis: .vertical)
                         .lineLimit(10...20)
-                        .font(.system(size: 14, design: .monospaced))
+                        .scaledFont(size: 14, design: .monospaced)
                         .card(padding: 12)
                     Button("Read my resume") { parse(text) }
                         .buttonStyle(.elevePrimary)
                         .disabled(text.split(whereSeparator: \.isWhitespace).count < 20 || busy)
                 }
                 if let error {
-                    Text(error).font(.system(size: 14)).foregroundStyle(Theme.bad)
+                    Text(error).scaledFont(size: 14).foregroundStyle(Theme.bad)
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.badSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
     }
 
     private func result(_ p: ImportPreview, _ incoming: RawJSON) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Here's what we found. You can edit anything later in your career library.").font(.system(size: 15))
+                Text("Here's what we found. You can edit anything later in your career library.").scaledFont(size: 15)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                     count(p.counts.roles, "Roles")
                     count(p.counts.achievements, "Achievements")
                     count(p.counts.skills, "Skills")
                     count(p.counts.credentials, "Education & certs")
                 }
-                if !p.contact.isEmpty { Text("Contact: \(p.contact)").font(.system(size: 14)).foregroundStyle(Theme.muted) }
+                if !p.contact.isEmpty { Text("Contact: \(p.contact)").scaledFont(size: 14).foregroundStyle(Theme.muted) }
                 if p.roles.isEmpty {
                     Text("We didn't recognize any roles. You can still save the skills and add roles yourself.")
-                        .font(.system(size: 14)).foregroundStyle(Theme.warn)
+                        .scaledFont(size: 14).foregroundStyle(Theme.warn)
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.warnSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 ForEach(p.roles) { r in
                     DisclosureGroup {
                         VStack(alignment: .leading, spacing: 6) {
-                            ForEach(r.achievements, id: \.self) { Text("• \($0)").font(.system(size: 14)).foregroundStyle(Theme.muted) }
+                            ForEach(r.achievements, id: \.self) { Text("• \($0)").scaledFont(size: 14).foregroundStyle(Theme.muted) }
                         }
                         .padding(.top, 6)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(r.label).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                            Text(r.label).scaledFont(size: 15, weight: .semibold).foregroundStyle(Theme.text)
                             Text([r.dates, "\(r.achievements.count) achievement\(r.achievements.count == 1 ? "" : "s")"].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                                .scaledFont(size: 13).foregroundStyle(Theme.muted)
                         }
                     }
                     .tint(Theme.muted)
@@ -545,14 +545,14 @@ struct ImportSheet: View {
                 if !p.unplaced.isEmpty {
                     DisclosureGroup("\(p.unplaced.count) line\(p.unplaced.count == 1 ? "" : "s") we couldn't place") {
                         VStack(alignment: .leading, spacing: 4) {
-                            ForEach(Array(p.unplaced.enumerated()), id: \.offset) { Text($0.element).font(.system(size: 12)).foregroundStyle(Theme.muted) }
+                            ForEach(Array(p.unplaced.enumerated()), id: \.offset) { Text($0.element).scaledFont(size: 12).foregroundStyle(Theme.muted) }
                         }
                         .padding(.top, 6)
                     }
-                    .font(.system(size: 14)).tint(Theme.muted)
+                    .scaledFont(size: 14).tint(Theme.muted)
                 }
             }
-            .padding(Theme.pagePadding)
+            .pageContent()
         }
         .bottomAction {
             Button("Add to my career library") {
@@ -566,14 +566,14 @@ struct ImportSheet: View {
             }
             .buttonStyle(.elevePrimary)
             Button("Try another file") { preview = nil; error = nil }
-                .font(.system(size: 15)).frame(minHeight: 36)
+                .scaledFont(size: 15).frame(minHeight: 36)
         }
     }
 
     private func count(_ n: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(n)").font(.system(size: 22, weight: .bold)).monospacedDigit()
-            Text(label).font(.system(size: 12)).foregroundStyle(Theme.muted)
+            Text("\(n)").scaledFont(size: 22, weight: .bold).monospacedDigit()
+            Text(label).scaledFont(size: 12).foregroundStyle(Theme.muted)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)

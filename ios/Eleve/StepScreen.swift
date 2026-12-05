@@ -54,7 +54,7 @@ struct StepScreen: View {
                     primary(flow.libraryEmpty ? "Skip and answer questions instead" : "Continue")
                     if !flow.libraryEmpty, flow.needMore > 0 {
                         Text("Next: \(flow.needMore) quick question\(flow.needMore == 1 ? "" : "s") about what's missing")
-                            .font(.system(size: 13))
+                            .scaledFont(size: 13)
                             .foregroundStyle(Theme.muted)
                     }
                 }

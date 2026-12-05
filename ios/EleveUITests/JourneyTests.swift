@@ -1,0 +1,178 @@
+import XCTest
+
+/// The web app's journeys (tests/e2e/journeys.test.mjs) that apply to the
+/// phone, driven through the real screens. Each test starts from nothing
+/// (`-resetData`); `-demoSample` fills the library with the fictional sample
+/// profile and `-demoPrefill` pastes the sample posting on Home.
+@MainActor
+final class JourneyTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    private func launch(_ args: String...) {
+        app.launchArguments = args
+        app.launch()
+    }
+
+    private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "No button “\(label)”", file: file, line: line)
+        button.tap()
+    }
+
+    private func expectText(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let match = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(match.waitForExistence(timeout: 10), "Nothing shows “\(text)”", file: file, line: line)
+    }
+
+    /// Paste a posting, go through every step, export, and mark it applied.
+    func testCompletingAndExportingMarksTheApplication() {
+        launch("-resetData", "-demoSample", "-demoPrefill")
+        let start = app.buttons["Find my matches"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: start)
+        waitForExpectations(timeout: 10)
+        start.tap()
+
+        expectText("Check the job")
+        tap("Looks right, continue")
+        expectText("Your matches")
+        tap("Continue")
+        expectText("Build your story")
+        tap("Build my resume now")
+        expectText("Refine your resume")
+
+        // Summary, Experience, Skills, … then on to Review.
+        for _ in 0..<6 {
+            let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next: '")).firstMatch
+            if next.waitForExistence(timeout: 3) { next.tap() } else { break }
+        }
+        tap("Review my resume")
+        expectText("Review and export")
+
+        tap("Text")
+        tap("Export Text")
+        expectText("Ready to apply")
+        // The share sheet opens by itself after exporting.
+        let close = app.buttons["Close"].firstMatch
+        if close.waitForExistence(timeout: 5) { close.tap() }
+        tap("I applied")
+        XCTAssertTrue(app.buttons["Marked as applied ✓"].waitForExistence(timeout: 10))
+
+        tap("Back to home")
+        tap("Applications")
+        XCTAssertTrue(app.buttons["Status: Applied"].waitForExistence(timeout: 10))
+    }
+
+    /// No career information yet: add a role from the Matches step and come back.
+    func testFirstTimeUserEntersExperienceMidFlow() {
+        launch("-resetData", "-demoPrefill")
+        let start = app.buttons["Find my matches"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: start)
+        waitForExpectations(timeout: 10)
+        start.tap()
+        tap("Looks right, continue")
+        tap("Enter it myself")
+
+        tap("Add a role myself")
+        let title = app.textFields["Job title, e.g. Operations Analyst"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.tap()
+        title.typeText("Platform Engineer")
+        let company = app.textFields["Company, e.g. Summit Freight"]
+        company.tap()
+        company.typeText("Harbor Labs")
+        let bullets = app.textFields["Reduced month-end reporting time from 3 days to 4 hours"]
+        bullets.tap()
+        bullets.typeText("Moved 40 services to Kubernetes with Terraform, cutting deploy time by 60%")
+        tap("Add")
+        expectText("Platform Engineer, Harbor Labs")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        expectText("Your matches")
+        XCTAssertFalse(app.buttons["Enter it myself"].exists, "Matches should use the new role")
+    }
+
+    /// Paste an existing resume, check what was found, and add it to the library.
+    func testFirstTimeUserImportsAResume() {
+        launch("-resetData")
+        tap("Career library")
+        tap("Import my resume")
+        tap("Paste text")
+        let field = app.textFields["Paste the full text of your resume…"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("""
+        Sam Lee
+        sam.lee@example.com
+
+        EXPERIENCE
+        Operations Analyst, Summit Freight
+        Mar 2021 - Present
+        - Reduced month-end reporting time from 3 days to 4 hours by automating reports in SQL
+        - Built a shipment dashboard used by 40 managers every day
+
+        SKILLS
+        SQL, Excel, Tableau, Python
+
+        EDUCATION
+        BS Business Analytics, State University, 2020
+        """)
+        tap("Read my resume")
+        expectText("Here's what we found")
+        expectText("Operations Analyst")
+        tap("Add to my career library")
+
+        let ok = app.alerts.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 10))
+        ok.tap()
+        expectText("Summit Freight")
+    }
+
+    /// Leave in the middle, open the app again, and pick up at the same step.
+    func testLeavingMidwayAndResumingLater() {
+        launch("-resetData", "-demoSample", "-demoPrefill")
+        let start = app.buttons["Find my matches"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: start)
+        waitForExpectations(timeout: 10)
+        start.tap()
+        tap("Looks right, continue")
+        expectText("Your matches")
+
+        app.terminate()
+        launch()
+        expectText("PICK UP WHERE YOU LEFT OFF")
+        let resume = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Step 2 of 5'")).firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        expectText("Your matches")
+    }
+
+    /// Every control on every step, and on the library and applications, has a name.
+    func testEveryControlHasAName() {
+        let screens: [(String, [String])] = [
+            ("Check the job", ["-demo", "-demoSample"]),
+            ("Your matches", ["-demo", "-demoSample", "-demoStep", "matches"]),
+            ("Build your story", ["-demo", "-demoSample", "-demoStep", "story"]),
+            ("Refine your resume", ["-demo", "-demoSample", "-demoStep", "resume"]),
+            ("Review and export", ["-demo", "-demoSample", "-demoStep", "review"]),
+            ("Contact details", ["-demo", "-demoSample", "-demoRoute", "library"]),
+            ("Draft", ["-demo", "-demoSample", "-demoRoute", "applications"]),
+        ]
+        for (marker, args) in screens {
+            app.launchArguments = ["-resetData"] + args
+            app.launch()
+            expectText(marker)
+            for button in app.buttons.allElementsBoundByIndex where button.exists && button.isHittable {
+                XCTAssertFalse(button.label.trimmingCharacters(in: .whitespaces).isEmpty, "A button on “\(marker)” has no name: \(button.debugDescription)")
+            }
+            app.terminate()
+        }
+    }
+}

@@ -36,7 +36,7 @@ struct RefineStepView: View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Refine your resume").font(.system(size: 26, weight: .bold)).tracking(-0.4).accessibilityAddTraits(.isHeader).id("top")
+                    Text("Refine your resume").scaledFont(size: 26, weight: .bold).tracking(-0.4).accessibilityAddTraits(.isHeader).id("top")
                     tabs(view)
                     editor(view)
                     if let proposal, proposal.section == view.section {
@@ -53,11 +53,11 @@ struct RefineStepView: View {
                             .buttonStyle(.eleveSoft)
                     }
                     Button("Rebuild from my library") { confirmRebuild = true }
-                        .font(.system(size: 15))
+                        .scaledFont(size: 15)
                         .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .padding(Theme.pagePadding)
+                .pageContent()
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: view.section) { withAnimation { scroll.scrollTo("top", anchor: .top) } }
@@ -96,7 +96,7 @@ struct RefineStepView: View {
                         act { try await store.goSection(id, section, markDone: false) }
                     } label: {
                         Text((done && !current ? "✓ " : "") + section.label)
-                            .font(.system(size: 14, weight: current ? .semibold : .regular))
+                            .scaledFont(size: 14, weight: current ? .semibold : .regular)
                             .foregroundStyle(current ? Theme.bg : done ? Theme.accentText : Theme.text)
                             .padding(.horizontal, 12)
                             .frame(height: 36)
@@ -150,13 +150,13 @@ private struct AdviceCard: View {
 
     @ViewBuilder private func group(_ title: String, _ items: [String], mark: String, color: Color) -> some View {
         if !items.isEmpty {
-            Text(title.uppercased()).font(.system(size: 13, weight: .semibold)).tracking(0.5).foregroundStyle(color).accessibilityAddTraits(.isHeader)
+            Text(title.uppercased()).scaledFont(size: 13, weight: .semibold).tracking(0.5).foregroundStyle(color).accessibilityAddTraits(.isHeader)
             ForEach(items, id: \.self) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(mark).foregroundStyle(color).accessibilityHidden(true)
                     Text(item)
                 }
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
             }
         }
     }
@@ -172,27 +172,27 @@ private struct ProposalCard: View {
         VStack(alignment: .leading, spacing: 10) {
             if proposal.section == .summary, !imp.current.isEmpty {
                 SectionLabel("Now")
-                Text(imp.current).font(.system(size: 15)).foregroundStyle(Theme.muted)
+                Text(imp.current).scaledFont(size: 15).foregroundStyle(Theme.muted)
             }
             Text("SUGGESTED · FIT \(Int(imp.before.alignment.rounded())) → \(Int(imp.after.alignment.rounded()))")
-                .font(.system(size: 13, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.good)
+                .scaledFont(size: 13, weight: .semibold).tracking(0.5).foregroundStyle(Theme.good)
             Text(imp.preview)
-                .font(.system(size: 15))
+                .scaledFont(size: 15)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.goodSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             if Int(imp.after.readiness.rounded()) != Int(imp.before.readiness.rounded()) {
-                Text("Readiness \(Int(imp.before.readiness.rounded())) → \(Int(imp.after.readiness.rounded()))").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text("Readiness \(Int(imp.before.readiness.rounded())) → \(Int(imp.after.readiness.rounded()))").scaledFont(size: 13).foregroundStyle(Theme.muted)
             }
-            Text("Only uses what's already in your career library. You can edit it afterwards.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+            Text("Only uses what's already in your career library. You can edit it afterwards.").scaledFont(size: 13).foregroundStyle(Theme.muted)
             HStack(spacing: 8) {
                 Button("Use this", action: use)
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(size: 16, weight: .semibold)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(.white)
                     .background(Theme.good, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 Button("Keep mine", action: keep)
-                    .font(.system(size: 16))
+                    .scaledFont(size: 16)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(Theme.text)
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.border, lineWidth: 1))
@@ -219,10 +219,10 @@ private struct SummaryEditor: View {
             DebouncedField(value: draft.headline, placeholder: "e.g. Senior Software Engineer") { text in
                 act { try await store.editDraft(id, [.set(["headline"], value: .string(text))]) }
             }
-            .font(.system(size: 16, weight: .semibold))
+            .scaledFont(size: 16, weight: .semibold)
             if !view.jobTitle.isEmpty, draft.headline.trimmingCharacters(in: .whitespaces).lowercased() != view.jobTitle.trimmingCharacters(in: .whitespaces).lowercased() {
                 (Text("Applying as \(view.jobTitle)? ") + Text("Use the job title").foregroundStyle(Theme.accent) + Text(" only if it honestly describes you."))
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .foregroundStyle(Theme.muted)
                     .onTapGesture { act { try await store.editDraft(id, [.set(["headline"], value: .string(view.jobTitle))]) } }
                     .accessibilityAddTraits(.isButton)
@@ -232,7 +232,7 @@ private struct SummaryEditor: View {
             DebouncedField(value: draft.summary, placeholder: "Two or three sentences: who you are, your experience, and what you're strongest at.", axis: .vertical, lines: 4...12) { text in
                 act { try await store.editDraft(id, [.set(["summary"], value: .string(text))]) }
             }
-            .font(.system(size: 15))
+            .scaledFont(size: 15)
         }
         .card()
         if !view.alternatives.isEmpty {
@@ -240,17 +240,17 @@ private struct SummaryEditor: View {
                 VStack(spacing: 8) {
                     ForEach(view.alternatives, id: \.text) { alt in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(alt.label).font(.system(size: 12)).foregroundStyle(Theme.muted)
-                            Text(alt.text).font(.system(size: 14))
+                            Text(alt.label).scaledFont(size: 12).foregroundStyle(Theme.muted)
+                            Text(alt.text).scaledFont(size: 14)
                             Button("Use this") { act { try await store.editDraft(id, [.set(["summary"], value: .string(alt.text))]) } }
-                                .font(.system(size: 14, weight: .semibold))
+                                .scaledFont(size: 14, weight: .semibold)
                         }
                         .card(padding: 12)
                     }
                 }
                 .padding(.top, 8)
             }
-            .font(.system(size: 15))
+            .scaledFont(size: 15)
             .tint(Theme.accent)
         }
     }
@@ -265,7 +265,7 @@ private struct ExperienceEditor: View {
     var body: some View {
         if view.draft.roles.isEmpty {
             Text("No roles in your career library yet. Add them from Career library, or use Build your story to add examples.")
-                .font(.system(size: 15)).foregroundStyle(Theme.muted).card()
+                .scaledFont(size: 15).foregroundStyle(Theme.muted).card()
         }
         ForEach(Array(zip(view.draft.roles.indices, view.draft.roles)), id: \.1.roleId) { index, role in
             roleCard(index: index, role: role, info: view.roles.first { $0.roleId == role.roleId })
@@ -276,8 +276,8 @@ private struct ExperienceEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(info?.label ?? role.title).font(.system(size: 16, weight: .semibold))
-                    if let dates = info?.dates, !dates.isEmpty { Text(dates).font(.system(size: 13)).foregroundStyle(Theme.muted) }
+                    Text(info?.label ?? role.title).scaledFont(size: 16, weight: .semibold)
+                    if let dates = info?.dates, !dates.isEmpty { Text(dates).scaledFont(size: 13).foregroundStyle(Theme.muted) }
                 }
                 Spacer()
                 Toggle("Include", isOn: Binding(get: { role.include }, set: { on in
@@ -294,7 +294,7 @@ private struct ExperienceEditor: View {
                 Button {
                     act { try await store.editDraft(id, [.pushBullet(["roles", .index(index), "bullets"], text: "", sourceId: nil)]) }
                 } label: {
-                    Label("Write a new bullet", systemImage: "plus").font(.system(size: 15))
+                    Label("Write a new bullet", systemImage: "plus").scaledFont(size: 15)
                 }
                 .frame(minHeight: 36)
                 if let info, !info.available.isEmpty {
@@ -305,14 +305,14 @@ private struct ExperienceEditor: View {
                             ForEach(info.available) { a in
                                 HStack(alignment: .top, spacing: 10) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(a.text).font(.system(size: 14))
-                                        if !a.why.isEmpty { Text(a.why).font(.system(size: 12)).foregroundStyle(Theme.muted) }
+                                        Text(a.text).scaledFont(size: 14)
+                                        if !a.why.isEmpty { Text(a.why).scaledFont(size: 12).foregroundStyle(Theme.muted) }
                                     }
                                     Spacer()
                                     Button("Add") {
                                         act { try await store.editDraft(id, [.pushBullet(["roles", .index(index), "bullets"], text: a.text, sourceId: a.id)]) }
                                     }
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .scaledFont(size: 14, weight: .semibold)
                                     .accessibilityLabel("Add: \(a.text)")
                                 }
                                 .padding(10)
@@ -321,7 +321,7 @@ private struct ExperienceEditor: View {
                         }
                         .padding(.top, 8)
                     }
-                    .font(.system(size: 14))
+                    .scaledFont(size: 14)
                     .tint(Theme.muted)
                 }
             }
@@ -337,7 +337,7 @@ private struct ExperienceEditor: View {
             DebouncedField(value: bullet.text, placeholder: "What did you do, and what changed?", axis: .vertical, lines: 1...8) { text in
                 act { try await store.editDraft(id, [.set(path + ["text"], value: .string(text))]) }
             }
-            .font(.system(size: 15))
+            .scaledFont(size: 15)
             .accessibilityLabel("Bullet \(position + 1)")
             Menu {
                 Button("Move up", systemImage: "arrow.up") { act { try await store.editDraft(id, [.move(path, by: -1)]) } }
@@ -374,7 +374,7 @@ private struct SkillsEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionLabel("Skills on this resume")
-            Text("Green ones are skills the job asks for. Touch and hold a skill to move it earlier.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+            Text("Green ones are skills the job asks for. Touch and hold a skill to move it earlier.").scaledFont(size: 13).foregroundStyle(Theme.muted)
             ChipFlow {
                 ForEach(Array(view.draft.skills.enumerated()), id: \.element) { i, skill in
                     Chip(skill, kind: view.relevantSkills.contains(skill) ? .have : .role, removeLabel: "Remove \(skill)") {
@@ -394,7 +394,7 @@ private struct SkillsEditor: View {
                     .frame(minHeight: 44)
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.border, lineWidth: 1))
                 Button("Add", action: add)
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .frame(minWidth: 56, minHeight: 44)
                     .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -417,7 +417,7 @@ private struct SkillsEditor: View {
                     }
                     .padding(.top, 8)
                 }
-                .font(.system(size: 14))
+                .scaledFont(size: 14)
                 .tint(Theme.muted)
             }
         }
@@ -441,14 +441,14 @@ private struct ProjectsEditor: View {
     var body: some View {
         if view.draft.projects.isEmpty {
             Text("No projects in your career library. That's fine: this section is optional. You can add projects from Career library.")
-                .font(.system(size: 15)).foregroundStyle(Theme.muted).card()
+                .scaledFont(size: 15).foregroundStyle(Theme.muted).card()
         }
         ForEach(Array(zip(view.draft.projects.indices, view.draft.projects)), id: \.1.projectId) { index, project in
             VStack(alignment: .leading, spacing: 8) {
                 Toggle(isOn: Binding(get: { project.include }, set: { on in
                     act { try await store.editDraft(id, [.set(["projects", .index(index), "include"], value: .bool(on))]) }
                 })) {
-                    Text(project.name).font(.system(size: 16, weight: .semibold))
+                    Text(project.name).scaledFont(size: 16, weight: .semibold)
                 }
                 .tint(Theme.accent)
                 if project.include {
@@ -456,7 +456,7 @@ private struct ProjectsEditor: View {
                     DebouncedField(value: project.description, placeholder: "What it is and what it shows", axis: .vertical, lines: 1...5) { text in
                         act { try await store.editDraft(id, [.set(["projects", .index(index), "description"], value: .string(text))]) }
                     }
-                    .font(.system(size: 15))
+                    .scaledFont(size: 15)
                 }
             }
             .card()
@@ -475,16 +475,16 @@ private struct EducationEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if view.draft.credentials.isEmpty {
-                Text("Nothing here yet. Add education or certifications if you have them.").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                Text("Nothing here yet. Add education or certifications if you have them.").scaledFont(size: 15).foregroundStyle(Theme.muted)
             }
             ForEach(view.draft.credentials) { c in
                 Toggle(isOn: Binding(get: { c.include }, set: { on in
                     act { try await store.editDraft(id, [.set(["credentials", .id(c.id), "include"], value: .bool(on))]) }
                 })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(c.title).font(.system(size: 15, weight: .medium))
+                        Text(c.title).scaledFont(size: 15, weight: .medium)
                         Text(([c.org, c.year].filter { !$0.isEmpty } + [c.kind == "education" ? "Education" : "Certification"]).joined(separator: " · "))
-                            .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                            .scaledFont(size: 13).foregroundStyle(Theme.muted)
                     }
                 }
                 .tint(Theme.accent)
@@ -492,7 +492,7 @@ private struct EducationEditor: View {
                 .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             Button { adding = true } label: {
-                Label("Add education or a certification", systemImage: "plus").font(.system(size: 15))
+                Label("Add education or a certification", systemImage: "plus").scaledFont(size: 15)
             }
             .frame(minHeight: 44)
         }

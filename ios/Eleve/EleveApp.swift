@@ -4,12 +4,21 @@ import EleveEngine
 
 @main
 struct EleveApp: App {
-    @State private var store = AppStore.live()
+    @State private var store: AppStore
     @State private var router = Router()
+
+    init() {
+        #if DEBUG
+        DemoLaunch.resetIfAsked()
+        #endif
+        _store = State(initialValue: AppStore.live())
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                // Beyond this the step screens can't fit a whole question on screen.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .environment(store)
                 .environment(router)
                 .task {
@@ -30,14 +39,25 @@ struct EleveApp: App {
 /// `-demoExport pdf` (or docx, txt) exports from Review, opens the Done
 /// screen, and copies the file to Documents for checking.
 /// `-demoRoute library` (or applications, import) opens that screen instead.
+/// UI tests use `-resetData` (start from nothing), `-demoSample` on its own,
+/// and `-demoPrefill` (the sample posting already pasted on Home).
 enum DemoLaunch {
+    static var prefill: Bool { ProcessInfo.processInfo.arguments.contains("-demoPrefill") }
+
+    /// Delete everything saved, before the store loads.
+    static func resetIfAsked() {
+        guard ProcessInfo.processInfo.arguments.contains("-resetData") else { return }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.removeItem(at: support.appending(path: "Eleve", directoryHint: .isDirectory))
+    }
+
     @MainActor
     static func run(store: AppStore, router: Router) async {
         let args = ProcessInfo.processInfo.arguments
-        guard args.contains("-demo") else { return }
         if args.contains("-demoSample"), store.librarySummary.roles.isEmpty {
             try? await store.useSampleLibrary()
         }
+        guard args.contains("-demo") else { return }
         if let r = args.firstIndex(of: "-demoRoute"), r + 1 < args.count {
             switch args[r + 1] {
             case "library": router.push(.library)

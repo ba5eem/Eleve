@@ -5,8 +5,6 @@ import type { Flow } from "../useFlow";
 import type { Evidence, RequirementMatch } from "@/lib/engine/match";
 import { confirmEvidence, rejectEvidence, restoreEvidence, unconfirmEvidence } from "@/lib/engine/flow";
 import { allAchievements, isLibraryEmpty, roleLabel } from "@/lib/engine/career";
-import { sampleLibrary } from "@/lib/engine/samples";
-import { useCareer } from "@/lib/store";
 import { Chip, CoverageDot, COVERAGE_LABEL, StepFooter, StrengthTag } from "../bits";
 import { ImportResume } from "../ImportResume";
 import { RoleForm } from "../RoleForm";
@@ -15,7 +13,6 @@ const KIND_LABEL = { required: "Required", responsibility: "Part of the role", p
 
 export function MatchesStep({ flow, onBack, onNext }: { flow: Flow; onBack: () => void; onNext: () => void }) {
   const { app, report, rawLibrary, setApp } = flow;
-  const replaceLibrary = useCareer((s) => s.replaceLibrary);
   const [importOpen, setImportOpen] = useState(false);
   const [roleOpen, setRoleOpen] = useState(false);
   if (!app || !report) return null;
@@ -36,9 +33,6 @@ export function MatchesStep({ flow, onBack, onNext }: { flow: Flow; onBack: () =
               Enter it myself
             </button>
           </div>
-          <button className="link mt-4 text-sm" onClick={() => replaceLibrary(sampleLibrary())}>
-            Or explore with a fictional sample profile
-          </button>
         </div>
         <ImportResume open={importOpen} onClose={() => setImportOpen(false)} />
         {roleOpen && <RoleForm open onClose={() => setRoleOpen(false)} />}

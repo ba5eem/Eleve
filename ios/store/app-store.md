@@ -52,7 +52,7 @@ resume,cv,ats,job,tailor,career,builder,match,pdf,application,interview,library
 
 ## What's new in 1.1 (release notes)
 
-Elevé is rebuilt as a native iPhone app: smaller, faster and closer to the web app's step-by-step flow. Import your resume from a PDF or Word file, use larger text sizes, dark mode and VoiceOver throughout, and on iPad. Your career library and applications come across automatically.
+Elevé is rebuilt as a native iPhone app: smaller, faster and closer to the web app's step-by-step flow. Import your resume from a PDF or Word file, use larger text sizes, dark mode and VoiceOver throughout, and on iPad. Your career library and applications come across automatically. Want a clean slate? Start fresh from the career library erases everything after asking.
 
 ## Screenshots
 

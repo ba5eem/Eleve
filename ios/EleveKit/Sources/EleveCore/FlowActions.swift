@@ -39,7 +39,8 @@ extension AppStore {
         try await updateApplication(id, "goTo") { app, _ in [.raw(app), .value(step.rawValue)] }
     }
 
-    /// Fill an empty library with the fictional sample profile, to explore the app.
+    /// Fill an empty library with the fictional sample profile. Only tests and
+    /// the DEBUG demo flags use it: the app itself always starts empty.
     public func useSampleLibrary() async throws {
         try await updateLibrary("sampleLibrary") { _ in [] }
     }

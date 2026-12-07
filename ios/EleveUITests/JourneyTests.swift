@@ -154,6 +154,44 @@ final class JourneyTests: XCTestCase {
         expectText("Your matches")
     }
 
+    /// A new install has no sample data; Start fresh asks first, then erases everything.
+    func testStartsEmptyAndStartFreshErasesEverything() {
+        launch("-resetData")
+        tap("Career library")
+        expectText("Start with a resume you already have")
+        XCTAssertFalse(app.staticTexts["Alex Rivera"].exists)
+        app.terminate()
+
+        launch("-resetData", "-demo", "-demoSample", "-demoRoute", "library")
+        expectText("3 roles")
+        let erase = app.buttons["Erase everything…"]
+        for _ in 0..<12 where !erase.isHittable { app.swipeUp() }
+        XCTAssertTrue(erase.isHittable, "Can't reach Erase everything")
+        erase.tap()
+
+        // Backing out keeps everything. (On iOS 26 the dialog is a popover
+        // with no Cancel button: tapping outside it dismisses it.)
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation")
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.exists { cancel.tap() } else { app.otherElements["PopoverDismissRegion"].firstMatch.tap() }
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 10), "The confirmation didn't close")
+        expectText("3 roles")
+
+        erase.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation the second time")
+        confirm.tap()
+        let ok = app.alerts.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 10), "No “starting fresh” message")
+        ok.tap()
+        expectText("Start with a resume you already have")
+
+        app.terminate()
+        launch()
+        tap("Career library")
+        expectText("Start with a resume you already have")
+    }
+
     /// Every control on every step, and on the library and applications, has a name.
     func testEveryControlHasAName() {
         let screens: [(String, [String])] = [

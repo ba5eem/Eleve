@@ -166,6 +166,21 @@ public final class AppStore {
         }
     }
 
+    /// Erase the career library and every application, as on a new install.
+    /// An empty library is saved (rather than nothing), so data from the Expo
+    /// app is not brought back on the next launch.
+    public func startFresh() async throws {
+        try await serializedThrowing { [self] in
+            for app in applications { try await files.deleteApplication(id: app.id) }
+            for leftover in await files.readApplications().compactMap({ try? AppRecord(raw: RawJSON($0)) }) {
+                try await files.deleteApplication(id: leftover.id)
+            }
+            applications = []
+            importNote = nil
+            try await saveLibrary(try await engine.call("emptyLibrary"))
+        }
+    }
+
     // MARK: Private
 
     private func saveApplication(_ raw: RawJSON) async throws {

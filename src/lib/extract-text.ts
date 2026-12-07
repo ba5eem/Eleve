@@ -102,7 +102,7 @@ async function extractPdf(file: File, signal?: AbortSignal): Promise<string> {
 async function extractDocx(file: File, signal?: AbortSignal): Promise<string> {
   const buffer = await file.arrayBuffer();
   checkCancelled(signal);
-  const worker = new Worker(new URL("./docx-reader.worker.ts", import.meta.url));
+  const worker = new Worker(`${BASE_PATH}/docx-reader.js`);
   let cancel: () => void = () => {};
   try {
     return await new Promise<string>((resolve, reject) => {

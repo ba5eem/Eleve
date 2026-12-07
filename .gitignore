@@ -7,3 +7,4 @@ next-env.d.ts
 .env*.local
 public/pdf.worker.*mjs
 public/fonts/
+public/docx-reader.js

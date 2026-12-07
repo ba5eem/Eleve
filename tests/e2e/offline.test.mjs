@@ -29,7 +29,7 @@ after(async () => {
 test("the build's service worker lists every page and the PDF reader", () => {
   const sw = readFileSync("out/sw.js", "utf8");
   const list = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]);
-  for (const url of ["./", "app/", "library/", "applications/", "apply/", "scan/", `pdf.worker.${pdfVersion}.min.mjs`, `fonts/${fontVersion}/dejavu-coverage.json`, "manifest.webmanifest"]) assert.ok(list.includes(url), url);
+  for (const url of ["./", "app/", "library/", "applications/", "apply/", "scan/", `pdf.worker.${pdfVersion}.min.mjs`, `fonts/${fontVersion}/dejavu-coverage.json`, "docx-reader.js", "manifest.webmanifest"]) assert.ok(list.includes(url), url);
   assert.ok(list.some((u) => u.startsWith("_next/static/")));
   assert.match(sw, /^const BUILD = "[0-9a-f]{12}";$/m);
 });

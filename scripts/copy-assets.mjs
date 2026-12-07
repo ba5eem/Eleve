@@ -7,6 +7,7 @@
 //   redistribute (Bitstream Vera license, changes public domain); the license
 //   is copied alongside.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { build } from "esbuild";
 
 const FONTS = "node_modules/dejavu-fonts-ttf";
 const pdfVersion = JSON.parse(readFileSync("node_modules/pdfjs-dist/package.json", "utf8")).version;
@@ -58,3 +59,15 @@ for (const c of both) {
   else ranges.push([c, c]);
 }
 writeFileSync(`${fontDir}/dejavu-coverage.json`, JSON.stringify(ranges));
+
+
+// A standalone worker keeps the document parser off the UI thread in static
+// exports, where a framework-managed worker bootstrap may be unavailable.
+await build({
+  entryPoints: ["src/lib/docx-reader.worker.ts"],
+  bundle: true,
+  platform: "browser",
+  target: "es2022",
+  minify: true,
+  outfile: "public/docx-reader.js",
+});

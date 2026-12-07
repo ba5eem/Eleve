@@ -360,9 +360,14 @@ export function recordScore(app: Application, label: string, s: Pick<ScoreBreakd
   return { ...app, history: [...app.history, { at: Date.now(), label, alignment: s.alignment, readiness: s.readiness }].slice(-40) };
 }
 
-export function saveVersion(app: Application, lib: CareerLibrary, label: string): Application {
-  if (!app.draft) return app;
-  const resume = draftToResume(app.draft, lib, app);
+/**
+ * Save a version of the resume with the application. Pass `exported`, the
+ * exact resume that was written to a file, so the saved version is what was
+ * downloaded even if the draft or library changed while the file was made.
+ */
+export function saveVersion(app: Application, lib: CareerLibrary, label: string, exported?: Resume): Application {
+  if (!app.draft && !exported) return app;
+  const resume = exported ?? draftToResume(app.draft!, lib, app);
   const s = scoreResume(resume, analyze(app));
   const version: ResumeVersion = { id: uid(), at: Date.now(), label, resume: structuredClone(resume), alignment: s.alignment, readiness: s.readiness };
   return { ...app, versions: [version, ...app.versions].slice(0, 20), updatedAt: Date.now() };

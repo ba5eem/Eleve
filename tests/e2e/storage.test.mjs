@@ -1,0 +1,199 @@
+// Browser storage safety: several tabs, unreadable or newer saved data, and
+// erasing everything. Run with `npm run e2e` after `npm run build`.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { spawn } from "node:child_process";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const PORT = 4800 + Math.floor(Math.random() * 500);
+const BASE = `http://localhost:${PORT}`;
+const CAREER = "eleve:career:v2";
+let server, browser;
+
+before(async () => {
+  server = spawn(process.execPath, ["scripts/serve-out.mjs"], { env: { ...process.env, PORT: String(PORT) }, stdio: "pipe" });
+  await new Promise((resolve) => server.stdout.once("data", resolve));
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+async function newContext() {
+  return browser.newContext({ viewport: { width: 1280, height: 900 } });
+}
+
+async function openLibrary(context) {
+  const page = await context.newPage();
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(String(e)));
+  await page.goto(`${BASE}/library/`);
+  await page.getByLabel("Full name").waitFor();
+  return page;
+}
+
+/** Every record in Elevé's IndexedDB store, as { key: value }. */
+function idbAll(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open("eleve", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("kv");
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const t = db.transaction("kv", "readonly");
+          const s = t.objectStore("kv");
+          const keys = s.getAllKeys();
+          const values = s.getAll();
+          t.oncomplete = () => {
+            const out = {};
+            keys.result.forEach((k, i) => (out[k] = values.result[i]));
+            db.close();
+            resolve(out);
+          };
+        };
+      }),
+  );
+}
+
+/** Write a raw record straight into IndexedDB, as another tab would, without telling anyone. */
+function idbPut(page, key, value) {
+  return page.evaluate(
+    ([key, value]) =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open("eleve", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("kv");
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const t = db.transaction("kv", "readwrite");
+          t.objectStore("kv").put(value, key);
+          t.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      }),
+    [key, value],
+  );
+}
+
+const careerOf = async (page) => JSON.parse((await idbAll(page))[CAREER] ?? "null");
+const settle = (page) => page.waitForTimeout(400);
+
+test("edits in two tabs both survive (ELV-01)", async () => {
+  const context = await newContext();
+  const a = await openLibrary(context);
+  const b = await openLibrary(context);
+  await a.getByLabel("Full name").fill("Ada Lovelace");
+  await settle(a);
+  // Tab B was open the whole time; it picks up A's save before editing.
+  await b.getByLabel("Full name").waitFor();
+  assert.equal(await b.getByLabel("Full name").inputValue(), "Ada Lovelace", "the other tab reloads saved changes");
+  await b.getByLabel("Email").fill("ada@example.com");
+  await settle(b);
+  await a.reload();
+  await a.getByLabel("Full name").waitFor();
+  assert.equal(await a.getByLabel("Full name").inputValue(), "Ada Lovelace");
+  assert.equal(await a.getByLabel("Email").inputValue(), "ada@example.com");
+  assert.deepEqual([...a.errors, ...b.errors], []);
+  await context.close();
+});
+
+test("a tab that fell behind doesn't overwrite newer data; it asks to reload (ELV-01)", async () => {
+  const context = await newContext();
+  const page = await openLibrary(context);
+  await page.getByLabel("Full name").fill("Mine");
+  await settle(page);
+  // Another tab saves a newer revision without this tab hearing about it.
+  const saved = await careerOf(page);
+  saved.state.library.profile.name = "From the other tab";
+  saved.rev += 5;
+  await idbPut(page, CAREER, JSON.stringify(saved));
+
+  await page.getByLabel("Email").fill("late@example.com");
+  await page.getByText(/changed in another tab/).waitFor();
+  const after = await careerOf(page);
+  assert.equal(after.state.library.profile.name, "From the other tab");
+  assert.equal(after.state.library.profile.email, "");
+
+  await page.getByRole("button", { name: "Reload" }).click();
+  await page.getByLabel("Full name").waitFor();
+  assert.equal(await page.getByLabel("Full name").inputValue(), "From the other tab");
+  await context.close();
+});
+
+test("unreadable saved data is kept, never silently replaced (ELV-02)", async () => {
+  const context = await newContext();
+  const page = await context.newPage();
+  await page.goto(`${BASE}/privacy/`);
+  await page.evaluate((key) => localStorage.setItem(key, "{not json"), CAREER);
+  await page.goto(`${BASE}/library/`);
+  await page.getByText(/couldn't be read/).waitFor();
+  assert.equal((await idbAll(page))[`${CAREER}:unreadable`], "{not json", "the bytes are kept");
+
+  // Editing afterwards is allowed and the copy stays.
+  await page.getByLabel("Full name").fill("Fresh start");
+  await settle(page);
+  await page.reload();
+  await page.getByLabel("Full name").waitFor();
+  assert.equal(await page.getByLabel("Full name").inputValue(), "Fresh start");
+  assert.equal((await idbAll(page))[`${CAREER}:unreadable`], "{not json");
+  await context.close();
+});
+
+test("data from a newer version is left alone and saving pauses (ELV-02)", async () => {
+  const context = await newContext();
+  const page = await context.newPage();
+  await page.goto(`${BASE}/privacy/`);
+  const newer = JSON.stringify({ state: { library: { profile: { name: "Future me" } }, futureField: 1 }, version: 3, rev: 7 });
+  await idbPut(page, CAREER, newer);
+  await page.goto(`${BASE}/library/`);
+  await page.getByText(/newer version of Elevé/).waitFor();
+  await page.getByLabel("Full name").fill("Overwrite attempt");
+  await settle(page);
+  assert.equal((await idbAll(page))[CAREER], newer);
+  await context.close();
+});
+
+test("erase removes migrated version 1 data from every store, and stale tabs can't bring it back (ELV-03)", async () => {
+  const context = await newContext();
+  const page = await context.newPage();
+  await page.goto(`${BASE}/privacy/`);
+  await page.evaluate(() => {
+    const now = Date.now();
+    const resume = {
+      id: "m1", label: "Master", createdAt: now, updatedAt: now,
+      job: { title: "", company: "", url: "", posting: "", ignored: [] },
+      basics: { name: "Zebulon Quixote", headline: "", email: "zq@example.com", phone: "", location: "", links: [], summary: "" },
+      experience: [{ id: "e1", company: "Northwind", role: "Engineer", location: "", start: "2020", end: "Present", bullets: ["Built things"] }],
+      skills: [], education: [], sections: [],
+    };
+    localStorage.setItem("eleve:v1", JSON.stringify({ state: { resumes: [resume] }, version: 1 }));
+  });
+  await page.goto(`${BASE}/library/`);
+  await page.getByLabel("Full name").waitFor();
+  assert.equal(await page.getByLabel("Full name").inputValue(), "Zebulon Quixote", "migrated");
+  const stale = await openLibrary(context);
+
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Erase everything…" }).click();
+  await page.getByText("Everything was erased. You're starting fresh.").waitFor();
+
+  // The other tab edits after the erase; it must not write the old name back.
+  await stale.getByLabel("Phone").fill("555-0100");
+  await settle(stale);
+  await page.reload();
+  await page.getByLabel("Full name").waitFor();
+  assert.equal(await page.getByLabel("Full name").inputValue(), "");
+
+  const everything = JSON.stringify({ idb: await idbAll(page), local: await page.evaluate(() => ({ ...localStorage })) });
+  assert.doesNotMatch(everything, /Zebulon|zq@example/, "no copy of the old resume anywhere");
+  await context.close();
+});

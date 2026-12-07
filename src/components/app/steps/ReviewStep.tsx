@@ -26,9 +26,13 @@ export function ReviewStep({ flow, onBack }: { flow: Flow; onBack: () => void })
 
   const exportAs = async (f: ExportFormat) => {
     setBusy(f);
+    // One snapshot for both the file and the saved version, so edits made
+    // while the file is being generated can't make them differ.
+    const snapshot = { resume: structuredClone(resume), draft: structuredClone(app.draft) };
     try {
-      await downloadResume(resume, f);
-      transition((s) => finishExport({ app: saveVersion(s.app, s.lib, `${FORMATS.find((x) => x.id === f)?.label ?? f} export`), lib: s.lib }));
+      await downloadResume(snapshot.resume, f);
+      const label = `${FORMATS.find((x) => x.id === f)?.label ?? f} export`;
+      transition((s) => finishExport({ app: saveVersion(s.app, s.lib, label, snapshot.resume), lib: s.lib }, snapshot.draft));
       toast("Downloaded. This version is saved with the application.");
     } catch (e) {
       console.error(e);

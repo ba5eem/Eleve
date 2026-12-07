@@ -168,14 +168,18 @@ export function setDraft(app: Application, lib: CareerLibrary, draft: Draft, lab
   return recordScore(next, label, scoreDraft(draft, effectiveLibrary(app, lib), next));
 }
 
-/** Achievements used in the final resume are remembered in the library. */
-export function finishExport(s: FlowState): FlowState {
-  if (!s.app.draft) return s;
-  const ids = [...s.app.draft.roles, ...s.app.draft.projects]
+/**
+ * Achievements used in the final resume are remembered in the library.
+ * `exported` is the draft the file was made from, when it may differ from the
+ * application's current draft.
+ */
+export function finishExport(s: FlowState, exported: Draft | null = s.app.draft): FlowState {
+  if (!exported) return s;
+  const ids = [...exported.roles, ...exported.projects]
     .filter((x) => x.include)
     .flatMap((x) => x.bullets.map((b) => b.sourceId))
     .filter((x): x is string => !!x);
   let lib = markUsed(s.lib, ids, s.app.id);
-  if (s.app.draft.summary.trim()) lib = addSummary(lib, s.app.draft.summary, [s.app.job.title, s.app.job.company].filter(Boolean).join(" – "));
+  if (exported.summary.trim()) lib = addSummary(lib, exported.summary, [s.app.job.title, s.app.job.company].filter(Boolean).join(" – "));
   return { app: s.app.status === "draft" ? setStatus(s.app, "ready") : s.app, lib };
 }

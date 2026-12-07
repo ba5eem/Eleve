@@ -24,9 +24,9 @@ final class JourneyTests: XCTestCase {
         button.tap()
     }
 
-    private func expectText(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+    private func expectText(_ text: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
         let match = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(match.waitForExistence(timeout: 10), "Nothing shows “\(text)”", file: file, line: line)
+        XCTAssertTrue(match.waitForExistence(timeout: timeout), "Nothing shows “\(text)”", file: file, line: line)
     }
 
     /// Paste a posting, go through every step, export, and mark it applied.
@@ -145,11 +145,12 @@ final class JourneyTests: XCTestCase {
         tap("Looks right, continue")
         expectText("Your matches")
 
+        // A cold relaunch on a busy CI machine can take a while.
         app.terminate()
         launch()
-        expectText("PICK UP WHERE YOU LEFT OFF")
+        expectText("PICK UP WHERE YOU LEFT OFF", timeout: 45)
         let resume = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Step 2 of 5'")).firstMatch
-        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        XCTAssertTrue(resume.waitForExistence(timeout: 20), "No resume card for step 2")
         resume.tap()
         expectText("Your matches")
     }
@@ -174,8 +175,14 @@ final class JourneyTests: XCTestCase {
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation")
         let cancel = app.buttons["Cancel"].firstMatch
-        if cancel.exists { cancel.tap() } else { app.otherElements["PopoverDismissRegion"].firstMatch.tap() }
-        XCTAssertTrue(confirm.waitForNonExistence(timeout: 10), "The confirmation didn't close")
+        for _ in 0..<3 where confirm.exists {
+            if cancel.exists { cancel.tap() } else {
+                // Tap the dismiss region well away from the popover (top) and the button (bottom).
+                app.otherElements["PopoverDismissRegion"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+            }
+            _ = confirm.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(confirm.exists, "The confirmation didn't close")
         expectText("3 roles")
 
         erase.tap()
@@ -188,7 +195,9 @@ final class JourneyTests: XCTestCase {
 
         app.terminate()
         launch()
-        tap("Career library")
+        let library = app.buttons["Career library"].firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 45), "Home didn't load after relaunch")
+        library.tap()
         expectText("Start with a resume you already have")
     }
 

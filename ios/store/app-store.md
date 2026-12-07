@@ -1,6 +1,6 @@
 # App Store listing
 
-Copy these into App Store Connect for the native app (`ios/`), which ships under the same bundle ID as the earlier Expo app, `com.ba5eem.eleve`. Apple's guideline 2.3.7 bars pricing terms in the name, subtitle and keywords, so "free" goes in the description and promotional text only. Free is a core feature: keep the price at **Free**, add **no in-app purchases**, and don't add ads or ad SDKs.
+Copy these into App Store Connect for the native app (`ios/`), which ships as a new app under the bundle ID `dev.cyclebyte.eleve`. Apple's guideline 2.3.7 bars pricing terms in the name, subtitle and keywords, so "free" goes in the description and promotional text only. Free is a core feature: keep the price at **Free**, add **no in-app purchases**, and don't add ads or ad SDKs.
 
 | Field | Value |
 | --- | --- |
@@ -50,9 +50,9 @@ Also on the web, free, at eleve.cyclebyte.dev.
 
 resume,cv,ats,job,tailor,career,builder,match,pdf,application,interview,library
 
-## What's new in 1.1 (release notes)
+## Release notes
 
-Elevé is rebuilt as a native iPhone app: smaller, faster and closer to the web app's step-by-step flow. Import your resume from a PDF or Word file, use larger text sizes, dark mode and VoiceOver throughout, and on iPad. Your career library and applications come across automatically. Want a clean slate? Start fresh from the career library erases everything after asking.
+The first version of a new app has no "What's new" text. For later versions, write it here. The earlier Expo app is a separate app, so its data doesn't come across by itself; a backup file restored from Career library in the new app moves it.
 
 ## Screenshots
 

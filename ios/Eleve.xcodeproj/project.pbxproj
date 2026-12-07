@@ -12,16 +12,6 @@
 		E1E1E1E10000000000000018 /* EleveUI in Frameworks */ = {isa = PBXBuildFile; productRef = E1E1E1E10000000000000017 /* EleveUI */; };
 /* End PBXBuildFile section */
 
-/* Begin PBXFileReference section */
-		E1E1E1E10000000000000020 /* EleveUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EleveUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		E1E1E1E10000000000000005 /* Eleve.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Eleve.app; sourceTree = BUILT_PRODUCTS_DIR; };
-/* End PBXFileReference section */
-
-/* Begin PBXFileSystemSynchronizedRootGroup section */
-		E1E1E1E10000000000000021 /* EleveUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = EleveUITests; sourceTree = "<group>"; };
-		E1E1E1E10000000000000003 /* Eleve */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Eleve; sourceTree = "<group>"; };
-/* End PBXFileSystemSynchronizedRootGroup section */
-
 /* Begin PBXContainerItemProxy section */
 		E1E1E1E1000000000000002A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -32,14 +22,25 @@
 		};
 /* End PBXContainerItemProxy section */
 
-/* Begin PBXFrameworksBuildPhase section */
-		E1E1E1E10000000000000027 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
+/* Begin PBXFileReference section */
+		E1E1E1E10000000000000005 /* Eleve.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Eleve.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1E1E1E10000000000000020 /* EleveUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EleveUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		E1E1E1E10000000000000003 /* Eleve */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Eleve;
+			sourceTree = "<group>";
 		};
+		E1E1E1E10000000000000021 /* EleveUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EleveUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
 		E1E1E1E10000000000000009 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -47,6 +48,13 @@
 				E1E1E1E1000000000000000D /* EleveEngine in Frameworks */,
 				E1E1E1E10000000000000016 /* EleveCore in Frameworks */,
 				E1E1E1E10000000000000018 /* EleveUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E1E1E1E10000000000000027 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -74,27 +82,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		E1E1E1E10000000000000022 /* EleveUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = E1E1E1E10000000000000023 /* Build configuration list for PBXNativeTarget "EleveUITests" */;
-			buildPhases = (
-				E1E1E1E10000000000000026 /* Sources */,
-				E1E1E1E10000000000000027 /* Frameworks */,
-				E1E1E1E10000000000000028 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				E1E1E1E10000000000000029 /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				E1E1E1E10000000000000021 /* EleveUITests */,
-			);
-			name = EleveUITests;
-			productName = EleveUITests;
-			productReference = E1E1E1E10000000000000020 /* EleveUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
 		E1E1E1E10000000000000006 /* Eleve */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E1E1E1E10000000000000007 /* Build configuration list for PBXNativeTarget "Eleve" */;
@@ -119,6 +106,27 @@
 			productName = Eleve;
 			productReference = E1E1E1E10000000000000005 /* Eleve.app */;
 			productType = "com.apple.product-type.application";
+		};
+		E1E1E1E10000000000000022 /* EleveUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E1E1E1E10000000000000023 /* Build configuration list for PBXNativeTarget "EleveUITests" */;
+			buildPhases = (
+				E1E1E1E10000000000000026 /* Sources */,
+				E1E1E1E10000000000000027 /* Frameworks */,
+				E1E1E1E10000000000000028 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E1E1E1E10000000000000029 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E1E1E1E10000000000000021 /* EleveUITests */,
+			);
+			name = EleveUITests;
+			productName = EleveUITests;
+			productReference = E1E1E1E10000000000000020 /* EleveUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -159,14 +167,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		E1E1E1E10000000000000028 /* Resources */ = {
+		E1E1E1E1000000000000000A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		E1E1E1E1000000000000000A /* Resources */ = {
+		E1E1E1E10000000000000028 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -176,14 +184,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		E1E1E1E10000000000000026 /* Sources */ = {
+		E1E1E1E10000000000000008 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		E1E1E1E10000000000000008 /* Sources */ = {
+		E1E1E1E10000000000000026 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -201,38 +209,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		E1E1E1E10000000000000025 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ba5eem.eleve.uitests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = Eleve;
-			};
-			name = Release;
-		};
-		E1E1E1E10000000000000024 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ba5eem.eleve.uitests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = Eleve;
-			};
-			name = Debug;
-		};
 		E1E1E1E10000000000000011 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -274,20 +250,21 @@
 		E1E1E1E10000000000000013 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D9UV5F36QF;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_CFBundleDisplayName = "Elevé";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				MARKETING_VERSION = 1.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ba5eem.eleve;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.cyclebyte.eleve;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
@@ -298,20 +275,21 @@
 		E1E1E1E10000000000000014 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = D9UV5F36QF;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_CFBundleDisplayName = "Elevé";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				MARKETING_VERSION = 1.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ba5eem.eleve;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.cyclebyte.eleve;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
@@ -319,18 +297,41 @@
 			};
 			name = Release;
 		};
+		E1E1E1E10000000000000024 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.cyclebyte.eleve.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Eleve;
+			};
+			name = Debug;
+		};
+		E1E1E1E10000000000000025 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.cyclebyte.eleve.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Eleve;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		E1E1E1E10000000000000023 /* Build configuration list for PBXNativeTarget "EleveUITests" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				E1E1E1E10000000000000024 /* Debug */,
-				E1E1E1E10000000000000025 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		E1E1E1E10000000000000007 /* Build configuration list for PBXNativeTarget "Eleve" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -345,6 +346,15 @@
 			buildConfigurations = (
 				E1E1E1E10000000000000011 /* Debug */,
 				E1E1E1E10000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E1E1E1E10000000000000023 /* Build configuration list for PBXNativeTarget "EleveUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E1E1E1E10000000000000024 /* Debug */,
+				E1E1E1E10000000000000025 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -288,7 +288,7 @@ test("completing and exporting a resume saves a version and marks it ready", asy
   await page.getByText("Saved versions").waitFor();
   assert.equal(await page.getByLabel("Application status").inputValue(), "ready");
   await page.goto(`${BASE}/applications/`);
-  assert.ok(await page.getByText(/2 saved versions/).isVisible());
+  await page.getByText(/2 saved versions/).waitFor();
   // Read both exported formats through the scanner, including the worker path.
   for (const [download, mimeType] of [
     [pdf, "application/pdf"],

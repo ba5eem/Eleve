@@ -17,7 +17,16 @@ runs:
       shell: bash
     - name: Engine and storage tests (JavaScriptCore vs Node golden cases)
       shell: bash
-      run: swift test
+      run: |
+        set -o pipefail
+        log="$(mktemp)"
+        if swift test 2>&1 | tee "$log"; then
+          exit 0
+        fi
+        awk '/error:|Expectation failed|Issue recorded/ && count++ < 10 {
+          gsub(/%/, "%25"); gsub(/\r/, "%0D"); print "::error::" $0
+        }' "$log"
+        exit 1
       working-directory: ios/EleveKit
     - name: Pick an iPhone simulator
       shell: bash

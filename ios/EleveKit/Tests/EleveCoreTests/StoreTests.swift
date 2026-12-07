@@ -471,6 +471,18 @@ private func tempDir() -> URL {
         #expect(throws: ResumeText.Failure.self) { try ResumeText.extract(from: url) }
     }
 
+    @Test func filesTooBigForAResumeAreRefused() throws {
+        let dir = tempDir()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let wordy = dir.appending(path: "wordy.txt")
+        try String(repeating: "word ", count: 60_000).write(to: wordy, atomically: true, encoding: .utf8)
+        #expect(throws: ResumeText.Failure.tooMuchText) { try ResumeText.extract(from: wordy) }
+
+        let huge = dir.appending(path: "huge.txt")
+        try Data(count: ResumeText.maxBytes + 1).write(to: huge)
+        #expect(throws: ResumeText.Failure.tooBig(bytes: ResumeText.maxBytes + 1)) { try ResumeText.extract(from: huge) }
+    }
+
     @Test func applicationsListAndBackup() async throws {
         let store = try await sampleStore()
         let postings = try await store.engine.call("samplePostings", as: [String: String].self)

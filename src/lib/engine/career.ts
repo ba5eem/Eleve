@@ -1,5 +1,5 @@
 import { uid } from "../resume.ts";
-import { DUPLICATE_THRESHOLD, normalizeText, similarity } from "./text.ts";
+import { DUPLICATE_THRESHOLD, jaccard, normalizeText, similarity, tokenSet } from "./text.ts";
 import { skillsIn } from "./skills.ts";
 
 /**
@@ -294,6 +294,43 @@ export function uniqueSkills(list: string[]): string[] {
     });
 }
 
+/**
+ * Near-duplicate lookup over a growing list of texts: an exact match on
+ * normalized text, or token overlap (Jaccard) at or above the duplicate
+ * threshold. Only texts sharing a token are compared.
+ */
+class DuplicateIndex {
+  private exact = new Set<string>();
+  private sets: Set<string>[] = [];
+  private byToken = new Map<string, number[]>();
+  constructor(texts: string[]) {
+    texts.forEach((t) => this.add(t));
+  }
+  add(text: string) {
+    this.exact.add(normalizeText(text));
+    const set = tokenSet(text);
+    const i = this.sets.push(set) - 1;
+    for (const t of set) {
+      const list = this.byToken.get(t);
+      if (list) list.push(i);
+      else this.byToken.set(t, [i]);
+    }
+  }
+  has(text: string): boolean {
+    if (this.exact.has(normalizeText(text))) return true;
+    const set = tokenSet(text);
+    const seen = new Set<number>();
+    for (const t of set) {
+      for (const i of this.byToken.get(t) ?? []) {
+        if (seen.has(i)) continue;
+        seen.add(i);
+        if (jaccard(set, this.sets[i]) >= DUPLICATE_THRESHOLD) return true;
+      }
+    }
+    return false;
+  }
+}
+
 export interface MergeReport {
   rolesAdded: number;
   achievementsAdded: number;
@@ -311,12 +348,16 @@ export interface MergeReport {
 export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { library: CareerLibrary; report: MergeReport } {
   const lib: CareerLibrary = structuredClone(base);
   const report: MergeReport = { rolesAdded: 0, achievementsAdded: 0, duplicatesSkipped: 0, skillsAdded: 0, projectsAdded: 0, credentialsAdded: 0 };
+  // Duplicate checks against everything already in the library, indexed once
+  // (normalized text and token sets) instead of re-tokenizing the whole
+  // library for every incoming achievement. Same rule as `similarity`.
+  const index = new DuplicateIndex(allAchievements(lib).map((x) => x.achievement.text));
   const addAchievements = (target: Achievement[], items: Achievement[]) => {
     for (const a of items) {
-      const dup = findSimilarAchievements(lib, a.text).length > 0 || target.some((t) => similarity(t.text, a.text) >= DUPLICATE_THRESHOLD);
-      if (dup) report.duplicatesSkipped++;
+      if (index.has(a.text)) report.duplicatesSkipped++;
       else {
         target.push(a);
+        index.add(a.text);
         report.achievementsAdded++;
       }
     }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Resume } from "@/lib/types";
-import { FORMATS, downloadResume, exportBlob, fileName, type ExportFormat } from "@/lib/export";
+import { FORMATS, PdfNeedsPrintError, downloadResume, exportBlob, fileName, printResume, printedMessage, type ExportFormat } from "@/lib/export";
 import { toPlainText } from "@/lib/export/text";
 import { shareUrl } from "@/lib/share";
 import { Menu, MenuItem, toast } from "./ui";
@@ -14,7 +14,8 @@ export function DownloadMenu({ resume, compact = false }: { resume: Resume; comp
   const run = async (f: ExportFormat) => {
     setBusy(true);
     try {
-      await downloadResume(resume, f);
+      const { printed } = await downloadResume(resume, f);
+      if (printed) toast(printed);
     } catch (err) {
       console.error(err);
       toast("Export failed. See the console for details.");
@@ -80,7 +81,10 @@ export function ShareMenu({ resume }: { resume: Resume }) {
         await copy(link(), "Link copied");
       }
     } catch (err) {
-      if ((err as Error).name !== "AbortError") toast("Sharing is not available here.");
+      if (err instanceof PdfNeedsPrintError) {
+        toast(`${printedMessage(err)} Then share the saved file.`);
+        void printResume(resume);
+      } else if ((err as Error).name !== "AbortError") toast("Sharing is not available here.");
     }
   };
 

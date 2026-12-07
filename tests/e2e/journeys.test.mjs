@@ -440,3 +440,59 @@ test("review points to the biggest remaining gains, and contact details say they
   await page.getByText("Stored only in this browser.").waitFor();
   assert.ok(await page.getByText(/never sent to us/).isVisible());
 });
+
+test("dialogs keep keyboard focus inside and give it back when closed (ELV-10)", async () => {
+  const page = await newPage();
+  await page.goto(`${BASE}/library/`);
+  const trigger = page.getByRole("button", { name: "Import a resume" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Import your resume" });
+  await dialog.waitFor();
+  const insideDialog = () => page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"));
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    assert.ok(await insideDialog(), `Tab ${i + 1} stayed in the dialog`);
+  }
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await insideDialog(), `Shift+Tab ${i + 1} stayed in the dialog`);
+  }
+  assert.ok(await page.evaluate(() => !!document.querySelector("header")?.closest("[inert]")), "the page behind is inert");
+
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement), "focus returns to the button that opened it");
+  assert.equal(await page.evaluate(() => document.querySelectorAll("[inert]").length), 0, "nothing stays inert");
+
+  await trigger.click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.waitFor({ state: "detached" });
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement), "closing with the button also returns focus");
+  assert.deepEqual(page.errors, []);
+});
+
+test("files too big to be a resume are refused with a reason, and the next file still reads (ELV-13)", async () => {
+  const page = await newPage();
+  await page.goto(`${BASE}/app/`);
+  await page.getByRole("button", { name: "Import my resume" }).click();
+  const input = page.getByLabel("Resume file");
+  await input.setInputFiles({ name: "huge.txt", mimeType: "text/plain", buffer: Buffer.from("word ".repeat(60_000)) });
+  await page.getByText(/far more text than a resume/).waitFor();
+  await input.setInputFiles({ name: "resume.txt", mimeType: "text/plain", buffer: Buffer.from(RESUME_TEXT) });
+  await page.getByText("Here's what we found.").waitFor();
+  assert.equal(await page.getByText(/far more text than a resume/).count(), 0, "the old error is gone");
+  assert.deepEqual(page.errors, []);
+});
+
+test("the scanner shows the latest file even if an earlier one finishes later (ELV-13)", async () => {
+  const page = await newPage();
+  await page.goto(`${BASE}/scan/`);
+  const input = page.locator("input[type=file]");
+  // An oversized file is refused before any slow work; a second file chosen
+  // right after must be the one that shows.
+  await input.setInputFiles({ name: "first.txt", mimeType: "text/plain", buffer: Buffer.from("x ".repeat(150_000)) });
+  await input.setInputFiles({ name: "second.txt", mimeType: "text/plain", buffer: Buffer.from(RESUME_TEXT) });
+  await page.getByText("second.txt").waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByText(/far more text than a resume/).count(), 0);
+});

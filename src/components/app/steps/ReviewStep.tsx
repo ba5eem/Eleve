@@ -30,10 +30,10 @@ export function ReviewStep({ flow, onBack }: { flow: Flow; onBack: () => void })
     // while the file is being generated can't make them differ.
     const snapshot = { resume: structuredClone(resume), draft: structuredClone(app.draft) };
     try {
-      await downloadResume(snapshot.resume, f);
+      const { printed } = await downloadResume(snapshot.resume, f);
       const label = `${FORMATS.find((x) => x.id === f)?.label ?? f} export`;
       transition((s) => finishExport({ app: saveVersion(s.app, s.lib, label, snapshot.resume), lib: s.lib }, snapshot.draft));
-      toast("Downloaded. This version is saved with the application.");
+      toast(printed ?? "Downloaded. This version is saved with the application.");
     } catch (e) {
       console.error(e);
       toast("Export failed. Please try again.");
@@ -213,7 +213,7 @@ export function ReviewStep({ flow, onBack }: { flow: Flow; onBack: () => void })
                     <span>
                       {v.label} <span className="text-muted">· {timeAgo(v.at)} · alignment {v.alignment}</span>
                     </span>
-                    <button className="link shrink-0" onClick={() => downloadResume(v.resume, "pdf")}>
+                    <button className="link shrink-0" onClick={() => downloadResume(v.resume, "pdf").then(({ printed }) => printed && toast(printed))}>
                       PDF
                     </button>
                   </li>

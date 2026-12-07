@@ -51,9 +51,8 @@ public final class AppStore {
         await serialized { [self] in
             do {
                 await engine.warmUp()
-                if await !files.hasData(), let legacy, legacy.exists {
-                    try await importLegacy(legacy)
-                }
+                try await files.finishInterruptedChange()
+                try await importLegacyIfNeeded()
                 let careerText = await files.readCareer()
                 let lib = try await engine.call("normalizeLibrary", [careerText.map { .raw(RawJSON($0)) } ?? .raw(.null)])
                 let apps = await files.readApplications().compactMap { try? AppRecord(raw: RawJSON($0)) }
@@ -113,8 +112,15 @@ public final class AppStore {
             let next = try await engine.call(function, [.raw(state)] + extra)
             let app = try await engine.call("__pick", [.raw(next), "app"])
             let lib = try await engine.call("__pick", [.raw(next), "lib"])
-            try await saveApplication(app)
-            if lib != library { try await saveLibrary(lib) }
+            // Both files as one change, so a stop between them can't leave
+            // the application and the library out of step.
+            let record = try AppRecord(raw: app)
+            let libraryChanged = lib != library
+            try await files.writeTogether(applicationID: record.id, application: app.text, career: libraryChanged ? lib.text : nil)
+            applications.removeAll { $0.id == record.id }
+            applications.insert(record, at: 0)
+            if libraryChanged { setLibrary(lib) }
+            revision += 1
         }
     }
 
@@ -200,6 +206,26 @@ public final class AppStore {
     private func setLibrary(_ raw: RawJSON) {
         library = raw
         librarySummary = (try? raw.decode(LibrarySummary.self)) ?? .empty
+    }
+
+    /// Import from the Expo app once, and finish an import that was
+    /// interrupted. A "started" mark is written before the first file and
+    /// "complete" after the last, so an import cut short (after the library,
+    /// between applications) runs again on the next launch. Re-running only
+    /// rewrites the same files, so nothing is duplicated. Installs that
+    /// imported before the mark existed have data and no mark: they count as
+    /// complete.
+    private func importLegacyIfNeeded() async throws {
+        let state = await files.importState()
+        if state == .complete { return }
+        let hasData = await files.hasData()
+        guard let legacy, legacy.exists, state == .started || !hasData else {
+            if hasData { try await files.setImportState(.complete) }
+            return
+        }
+        try await files.setImportState(.started)
+        try await importLegacy(legacy)
+        try await files.setImportState(.complete)
     }
 
     /// Bring over what the Expo app saved: the current stores if present,

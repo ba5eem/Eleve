@@ -12,6 +12,10 @@ name: iOS release (TestFlight)
 #   ASC_KEY_P8        the key's .p8 file contents
 # Signing is automatic: Xcode creates or reuses the distribution certificate
 # and profile through the API key, so no certificate files are stored here.
+#
+# Nothing is signed or uploaded unless the native checks pass first, on this
+# exact commit: the same engine, Swift and simulator UI tests as CI.
+# Actions are pinned to reviewed commits (the tag is in the comment).
 
 on:
   workflow_dispatch:
@@ -26,15 +30,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  testflight:
+  checks:
     runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: ./.github/actions/ios-checks
+
+  testflight:
+    needs: checks
+    runs-on: macos-latest
+    permissions:
+      contents: read
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Check secrets
         run: |
@@ -47,7 +66,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm

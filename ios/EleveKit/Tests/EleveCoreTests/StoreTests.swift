@@ -136,6 +136,77 @@ private func tempDir() -> URL {
         #expect(legacy.value(forKey: "eleve:applications:v2") != nil, "old data is never deleted")
     }
 
+    @Test func anImportCutShortFinishesOnTheNextLaunch() async throws {
+        let engine = try Engine()
+        let library = try engine.callRaw("sampleLibrary", [])
+        let postings: [String: String] = try engine.callRaw("samplePostings", []).decode()
+        let first = try engine.callRaw("createApplication", [.value(postings["platform"]!), "legacy-1"])
+        let second = try engine.callRaw("createApplication", [.value(postings["sample"]!), "legacy-2"])
+        let career = #"{"state":{"library":\#(library.text),"migrated":true,"migrationNote":null},"version":2}"#
+        let apps = #"{"state":{"apps":[\#(first.text),\#(second.text)]},"version":2}"#
+        let legacy = try writeLegacy(["eleve:career:v2": career, "eleve:applications:v2": apps])
+
+        // The app stopped after writing the library and one application.
+        let dir = tempDir()
+        let files = FileStore(root: dir)
+        try await files.setImportState(.started)
+        try await files.writeCareer(library.text)
+        try await files.writeApplication(id: "legacy-1", first.text)
+
+        let store = AppStore(directory: dir, legacy: legacy)
+        await store.load()
+        #expect(store.phase == .ready)
+        #expect(Set(store.applications.map(\.id)) == ["legacy-1", "legacy-2"], "the rest is imported, nothing twice")
+        let state = await files.importState()
+        #expect(state == .complete)
+
+        // Once complete, it isn't imported again.
+        try await store.startFresh()
+        let again = AppStore(directory: dir, legacy: legacy)
+        await again.load()
+        #expect(again.applications.isEmpty)
+    }
+
+    @Test func installsThatImportedBeforeTheMarkAreNotImportedAgain() async throws {
+        let engine = try Engine()
+        let library = try engine.callRaw("sampleLibrary", [])
+        let career = #"{"state":{"library":\#(library.text),"migrated":true,"migrationNote":null},"version":2}"#
+        let legacy = try writeLegacy(["eleve:career:v2": career])
+        let dir = tempDir()
+        let files = FileStore(root: dir)
+        try await files.writeCareer(try engine.callRaw("emptyLibrary", []).text)
+
+        let store = AppStore(directory: dir, legacy: legacy)
+        await store.load()
+        #expect(store.librarySummary.isEmpty, "existing native data wins")
+        #expect(store.importNote == nil)
+        let state = await files.importState()
+        #expect(state == .complete)
+    }
+
+    @Test func aChangeCutShortBetweenItsTwoFilesIsFinishedOnLaunch() async throws {
+        let dir = tempDir()
+        let store = AppStore(directory: dir, legacy: nil)
+        await store.load()
+        try await store.useSampleLibrary()
+        let id = try await store.createApplication(posting: posting)
+        let app = try #require(store.application(id)).raw
+        let changedApp = try await store.engine.call("__setIn", [.raw(app), .value(["job", "title"]), .value("Renamed in the journal")])
+        let changedLibrary = try await store.engine.call("addSkills", [.raw(store.library), .value(["Rust"])])
+
+        // The journal was written, then the app stopped before either file.
+        let files = FileStore(root: dir)
+        try await files.beginChange(applicationID: id, application: changedApp.text, career: changedLibrary.text)
+
+        let next = AppStore(directory: dir, legacy: nil)
+        await next.load()
+        #expect(next.phase == .ready)
+        #expect(next.library.text.contains("Rust"))
+        #expect(next.application(id)?.summary.job.title == "Renamed in the journal")
+        let journal = await files.journalFile
+        #expect(!FileManager.default.fileExists(atPath: journal.path))
+    }
+
     @Test func startingFreshErasesEverythingAndStaysErased() async throws {
         let engine = try Engine()
         let library = try engine.callRaw("sampleLibrary", [])

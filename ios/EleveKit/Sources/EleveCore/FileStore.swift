@@ -4,12 +4,30 @@ import Foundation
 ///
 ///     <root>/career.json             the career library
 ///     <root>/applications/<id>.json  one file per application
+///     <root>/import-state            "started" or "complete": importing from the Expo app
+///     <root>/pending-change.json     a change to an application and the library, until both are written
 ///
-/// Each write replaces its file atomically, so a crash never leaves half a file.
+/// Each write replaces its file atomically, so a crash never leaves half a
+/// file. Changes that touch two files (an application and the library) are
+/// written to a journal first and replayed on the next launch if the app
+/// stopped between the two writes.
 public actor FileStore {
     public let root: URL
     private var applicationsDir: URL { root.appending(path: "applications", directoryHint: .isDirectory) }
     private var careerFile: URL { root.appending(path: "career.json") }
+    private var importStateFile: URL { root.appending(path: "import-state") }
+    var journalFile: URL { root.appending(path: "pending-change.json") }
+
+    /// How far importing from the Expo app got.
+    public enum ImportState: String, Sendable {
+        case started, complete
+    }
+
+    private struct Journal: Codable {
+        var applicationID: String
+        var application: String
+        var career: String?
+    }
 
     public init(root: URL) {
         self.root = root
@@ -41,6 +59,44 @@ public actor FileStore {
     public func writeApplication(id: String, _ text: String) throws {
         try ensureDirectories()
         try Data(text.utf8).write(to: fileURL(id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    public func importState() -> ImportState? {
+        guard let text = try? String(contentsOf: importStateFile, encoding: .utf8) else { return nil }
+        return ImportState(rawValue: text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    public func setImportState(_ state: ImportState) throws {
+        try ensureDirectories()
+        try Data(state.rawValue.utf8).write(to: importStateFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Write an application and the library as one change: journal first,
+    /// then both files, then remove the journal.
+    public func writeTogether(applicationID: String, application: String, career: String?) throws {
+        try beginChange(applicationID: applicationID, application: application, career: career)
+        try writeApplication(id: applicationID, application)
+        if let career { try writeCareer(career) }
+        try? FileManager.default.removeItem(at: journalFile)
+    }
+
+    /// Record a two-file change before making it (separate so tests can stop here).
+    func beginChange(applicationID: String, application: String, career: String?) throws {
+        try ensureDirectories()
+        let data = try JSONEncoder().encode(Journal(applicationID: applicationID, application: application, career: career))
+        try data.write(to: journalFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Finish a two-file change the app stopped in the middle of. Returns true if there was one.
+    @discardableResult
+    public func finishInterruptedChange() throws -> Bool {
+        guard let data = try? Data(contentsOf: journalFile) else { return false }
+        if let journal = try? JSONDecoder().decode(Journal.self, from: data) {
+            try writeApplication(id: journal.applicationID, journal.application)
+            if let career = journal.career { try writeCareer(career) }
+        }
+        try FileManager.default.removeItem(at: journalFile)
+        return true
     }
 
     public func deleteApplication(id: String) throws {

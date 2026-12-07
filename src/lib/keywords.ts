@@ -74,23 +74,59 @@ export function containsAny(textLower: string, aliases: string[]): boolean {
 const PREFERRED_HEADING = /(nice[\s-]to[\s-]have|preferred|bonus|good to have|desirable|a plus|extra credit)/i;
 const REQUIRED_HEADING = /(requirements|looking for|qualifications|must[\s-]have|what you(?:'ll)? (?:need|bring)|you (?:have|bring)|about you|who you are|required|skills)/i;
 const RESPONSIBILITY_HEADING = /(responsibilit|what you(?:'ll)? (?:do|work on)|the role|day[\s-]to[\s-]day|your impact|in this role)/i;
-const OTHER_HEADING = /(benefits|perks|compensation|salary|about us|who we are|our company|equal opportunity|why join)/i;
+const OTHER_HEADING = /(benefits|perks|compensation|salary|about us|who we are|our company|equal opportunity|why join|what we offer|we offer|our offer|why you'?ll love|life at|our culture|our values|rewards|the package|diversity|inclusion)/i;
 
 type Mode = Importance | "ignore";
 
-function isHeading(line: string): boolean {
+/** Other common section names, so a short line like "Location" inside a section still reads as a heading. */
+const GENERIC_HEADING = /^(about\b|overview|summary|description|job description|location|tech(nology)? stack|the stack|our stack|stack|team|the team|compensation|how to apply|to apply|next steps|interview process|our process|company|who we are)/i;
+const HEADING_SHAPE = /^[A-Za-z][A-Za-z0-9 &'’/()+,-]{0,58}:?$/;
+const YEARS_TEXT = /\d\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?)\b/i;
+
+/** True when the line is (or starts with) a section name we recognize. */
+export function isKnownHeadingName(line: string): boolean {
+  const l = line.trim().replace(/:$/, "");
+  // The name must lead the line ("Preferred qualifications", "Minimum
+  // requirements"), not trail it ("Bachelor's degree required").
+  const firstWord = l.search(/\s/) < 0 ? l.length : l.search(/\s/);
+  return [PREFERRED_HEADING, REQUIRED_HEADING, RESPONSIBILITY_HEADING, OTHER_HEADING, GENERIC_HEADING].some((re) => {
+    const m = l.match(re);
+    return m != null && ((m.index ?? 0) <= firstWord + 1 || /^(what|who|why|how|where|here's)\b/i.test(l));
+  });
+}
+
+/** Does the line name a skill we know? A line that does is content, not a heading. */
+function namesSkill(line: string): boolean {
+  const lower = line.toLowerCase();
+  return SKILLS.some((def) => def.aliases.some((a) => !AMBIGUOUS_ALIASES.has(a) && aliasRegex(a).test(lower)));
+}
+
+/**
+ * Is this posting line a section heading? Short lines ending in a colon are.
+ * Before any section, a short title-shaped line is too. Inside a section,
+ * a short line is only a heading when it is a recognized section name and
+ * names no skill or duration: "AWS experience required" is a requirement.
+ */
+export function isPostingHeading(line: string, inSection: boolean): boolean {
   const l = line.trim();
   if (!l || l.length > 70) return false;
-  if (/^[-*•·●▪◦]/.test(l)) return false;
-  return /:$/.test(l) || l.split(/\s+/).length <= 6;
+  if (/^[-*•·●▪◦‣–]/.test(l) || /^\d+[.)]\s+/.test(l)) return false;
+  if (/:$/.test(l)) return l.length < 60;
+  if (/[.!?;]$/.test(l) || !HEADING_SHAPE.test(l) || l.split(/\s+/).length > 6) return false;
+  if (YEARS_TEXT.test(l) || namesSkill(l)) return false;
+  // "BENEFITS" in capitals reads as a heading too; "Experience with Airflow" doesn't.
+  return inSection ? isKnownHeadingName(l) || (/[A-Z]{3}/.test(l) && l === l.toUpperCase()) : true;
 }
 
 /** Split a posting into lines tagged with how important their content is. */
-export function tagPostingLines(posting: string): { text: string; mode: Mode }[] {
+export function tagPostingLines(posting: string): { text: string; mode: Mode; heading: boolean }[] {
   let mode: Mode = "mentioned";
+  let inSection = false;
   return posting.split(/\r?\n/).map((raw) => {
     const text = raw.trim();
-    if (isHeading(text)) {
+    const heading = isPostingHeading(text, inSection);
+    if (heading) {
+      inSection = true;
       if (PREFERRED_HEADING.test(text)) mode = "preferred";
       else if (RESPONSIBILITY_HEADING.test(text)) mode = "responsibility";
       else if (REQUIRED_HEADING.test(text)) mode = "required";
@@ -98,9 +134,9 @@ export function tagPostingLines(posting: string): { text: string; mode: Mode }[]
     }
     let lineMode = mode;
     const outsideParens = text.replace(/\([^)]*\)/g, "");
-    if (lineMode !== "ignore" && PREFERRED_HEADING.test(outsideParens) && !isHeading(text)) lineMode = "preferred";
+    if (lineMode !== "ignore" && PREFERRED_HEADING.test(outsideParens) && !heading) lineMode = "preferred";
     else if (lineMode === "mentioned" && /\b(required|must|strong experience|proficien|expert)/i.test(text)) lineMode = "required";
-    return { text, mode: lineMode };
+    return { text, mode: lineMode, heading };
   });
 }
 

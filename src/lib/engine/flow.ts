@@ -156,7 +156,9 @@ export function syncDraft(app: Application, lib: CareerLibrary): Application {
     present.add(id);
   }
   const rejected = new Set(app.rejected);
-  for (const r of draft.roles) r.bullets = r.bullets.filter((b) => !b.sourceId || !rejected.has(b.sourceId));
+  const keep = (b: { sourceId?: string }) => !b.sourceId || !rejected.has(b.sourceId);
+  for (const r of draft.roles) r.bullets = r.bullets.filter(keep);
+  for (const p of draft.projects) p.bullets = p.bullets.filter(keep);
   return touch({ ...app, draft });
 }
 
@@ -169,7 +171,10 @@ export function setDraft(app: Application, lib: CareerLibrary, draft: Draft, lab
 /** Achievements used in the final resume are remembered in the library. */
 export function finishExport(s: FlowState): FlowState {
   if (!s.app.draft) return s;
-  const ids = s.app.draft.roles.filter((r) => r.include).flatMap((r) => r.bullets.map((b) => b.sourceId)).filter((x): x is string => !!x);
+  const ids = [...s.app.draft.roles, ...s.app.draft.projects]
+    .filter((x) => x.include)
+    .flatMap((x) => x.bullets.map((b) => b.sourceId))
+    .filter((x): x is string => !!x);
   let lib = markUsed(s.lib, ids, s.app.id);
   if (s.app.draft.summary.trim()) lib = addSummary(lib, s.app.draft.summary, [s.app.job.title, s.app.job.company].filter(Boolean).join(" – "));
   return { app: s.app.status === "draft" ? setStatus(s.app, "ready") : s.app, lib };

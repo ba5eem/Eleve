@@ -8,7 +8,7 @@ import {
   type Role,
   type Project,
 } from "./career.ts";
-import { KIND_WEIGHT, type JobProfile, type Requirement } from "./job.ts";
+import { degreeLevel, KIND_WEIGHT, yearsIn, type JobProfile, type Requirement } from "./job.ts";
 import { canonicalSkill, familiesFor, mentions, sharedFamily, skillKind } from "./skills.ts";
 import { hasNumber, overlap, sharedTokens, stem, tokenSet, words } from "./text.ts";
 
@@ -115,15 +115,6 @@ const DEGREE_WORDS = new Set(
   ["bachelor", "master", "degree", "scienc", "science", "art", "arts", "b.s", "bs", "ba", "b.a", "ms", "m.s", "ma", "mba", "phd", "ph.d", "bsc", "msc", "equival", "equivalent", "field", "relat", "related", "prefer", "preferred", "requir", "or", "in", "of", "similar", "technical", "any", "higher", "minimum", "plu"].map((w) => w),
 );
 
-function degreeLevel(text: string): number {
-  const t = text.toLowerCase();
-  if (/ph\.?d|doctor/.test(t)) return 4;
-  if (/master|\bm\.?s\.?c?\b|\bmba\b|\bm\.?a\.?\b|\bmeng\b/.test(t)) return 3;
-  if (/bachelor|\bb\.?s\.?c?\b|\bb\.?a\.?\b|\bbeng\b|undergraduate/.test(t)) return 2;
-  if (/associate|diploma|certificate/.test(t)) return 1;
-  return 0;
-}
-
 function evidenceForSkill(skill: string, items: LocatedAchievement[], lib: CareerLibrary, now: Date): Evidence[] {
   const out: Evidence[] = [];
   for (const { achievement: a, owner, where } of items) {
@@ -199,6 +190,7 @@ function evidenceByWording(req: Requirement, items: LocatedAchievement[], now: D
   return out;
 }
 
+const LEVEL_NAME: Record<number, string> = { 4: "a doctorate", 3: "a master's degree", 2: "a bachelor's degree", 1: "an associate degree or diploma", 0: "no degree level" };
 const QUANT_SUBJECTS = /econom|math|statistic|computer|physics|engineer|financ|data|accounting|actuar|operations research|chemistr|science/i;
 const TITLE_NOISE = new Set(["senior", "junior", "lead", "principal", "staff", "head", "role", "experience", "year", "years", "level", "associate", "assistant"]);
 
@@ -212,7 +204,7 @@ function rolesByTitle(req: Requirement, lib: CareerLibrary): Role[] {
 function credentialEvidence(req: Requirement, lib: CareerLibrary, years: number): Evidence[] {
   const out: Evidence[] = [];
   if (req.category === "education") {
-    const want = degreeLevel(req.text);
+    const want = degreeLevel(req.text, "lowest");
     for (const c of lib.credentials.filter((c) => c.kind === "education")) {
       const have = degreeLevel(c.title);
       const subjectWords = [...tokenSet(req.text)].filter((t) => !DEGREE_WORDS.has(t));
@@ -221,15 +213,27 @@ function credentialEvidence(req: Requirement, lib: CareerLibrary, years: number)
       const quant = /quantitative|\bstem\b|analytical field|numerate/i.test(req.text) && QUANT_SUBJECTS.test(`${c.title}`);
       const subject = quant || subjectWords.some((t) => credTokens.has(t));
       const flexible = /equivalent|related field|or similar|technical field|any field/i.test(req.text);
-      // A named subject that doesn't match (e.g. Nursing vs Computer Science) is only related.
-      const ok = have >= want && want > 0 && (subject || flexible || subjectWords.length === 0);
+      const levelOk = want === 0 || have >= want;
+      // A named subject that doesn't match (e.g. Nursing vs Computer Science)
+      // is only related, and so is the right subject at a lower level
+      // (Bachelor of Economics for "PhD in Economics").
+      const ok = levelOk && (want > 0 || subject) && (subject || flexible || subjectWords.length === 0);
+      const reason = ok
+        ? "Your degree meets the stated level"
+        : subject && !levelOk
+          ? `Same subject, but the posting asks for ${LEVEL_NAME[want]}; yours is ${LEVEL_NAME[have] ?? "a different level"}`
+          : subject
+            ? "Your education is in a related subject"
+            : !levelOk
+              ? `The posting asks for ${LEVEL_NAME[want]}, in a subject that may differ from yours`
+              : "Education on file, but the subject may differ";
       out.push({
         id: c.id,
         kind: "credential",
         text: [c.title, c.org, c.year].filter(Boolean).join(", "),
         where: "Education",
-        strength: ok || subject ? "exact" : "related",
-        reason: ok ? "Your degree meets the stated level" : subject ? "Your education is in a related subject" : "Education on file, but the level or subject may differ",
+        strength: ok ? "exact" : "related",
+        reason,
         score: ok ? 1 : 0.5,
       });
     }
@@ -265,6 +269,20 @@ function bestPerItem(list: Evidence[]): Evidence[] {
     }
   }
   return [...byItem.values()].sort((a, b) => b.score - a.score);
+}
+
+/**
+ * Years of experience behind a skill requirement: the span of roles whose
+ * title or examples show one of its skills, or the longest duration an
+ * example states for it ("3 years running Kubernetes"), whichever is more.
+ */
+function relevantYears(req: Requirement, lib: CareerLibrary, rejected: Set<string>, now: Date): number {
+  const shows = (text: string, skills: string[] = []) => req.skills.some((s) => skills.includes(s) || mentions(text, s));
+  const roles = lib.roles.filter((r) => !rejected.has(r.id) && (shows(r.title) || r.achievements.some((a) => !rejected.has(a.id) && shows(a.text, a.skills))));
+  const stated = allAchievements(lib)
+    .filter((x) => !rejected.has(x.achievement.id) && shows(x.achievement.text, x.achievement.skills))
+    .map((x) => yearsIn(x.achievement.text) ?? 0);
+  return Math.max(yearsOfExperience(roles, now), ...stated, 0);
 }
 
 export function matchRequirement(req: Requirement, lib: CareerLibrary, opts: MatchOptions = {}): RequirementMatch {
@@ -304,7 +322,12 @@ export function matchRequirement(req: Requirement, lib: CareerLibrary, opts: Mat
 
   let coverage: Coverage;
   let summary: string;
-  const yearsShort = req.years != null && years < req.years;
+  // Years count only where they're relevant: "5 years of Kubernetes" is met
+  // by the roles that show Kubernetes (or a stated "N years of Kubernetes"),
+  // not by unrelated employment.
+  const skillYears = req.skills.length ? relevantYears(req, lib, rejected, now) : null;
+  const haveYears = skillYears ?? years;
+  const yearsShort = req.years != null && haveYears < req.years;
   if (req.skills.length) {
     const frac = coveredSkills.length / req.skills.length;
     if (confirmed || frac >= 0.5) {
@@ -334,10 +357,25 @@ export function matchRequirement(req: Requirement, lib: CareerLibrary, opts: Mat
     summary = `Your roles as ${titled.map((r) => r.title).slice(0, 2).join(" and ")} add up to about ${Math.round(titledYears)} years.`;
   }
   if (req.years != null && coverage !== "gap") {
-    evidence.push({ id: "years", kind: "years", text: `About ${years} years of experience`, where: "Your roles", strength: yearsShort ? "related" : "exact", reason: yearsShort ? `The posting asks for ${req.years}+ years` : `Meets the ${req.years}+ years asked for`, score: yearsShort ? 0.3 : 0.8 });
+    const what = skillYears != null ? `with ${req.skills.join(" or ")}` : "of experience";
+    evidence.push({ id: "years", kind: "years", text: `About ${haveYears} years ${what}`, where: "Your roles", strength: yearsShort ? "related" : "exact", reason: yearsShort ? `The posting asks for ${req.years}+ years` : `Meets the ${req.years}+ years asked for`, score: yearsShort ? 0.3 : 0.8 });
     if (yearsShort && coverage === "strong" && !confirmed) {
       coverage = "partial";
-      summary = `Your roles add up to about ${years} years; the posting asks for ${req.years}+.`;
+      summary =
+        skillYears != null
+          ? haveYears > 0
+            ? `Your roles that show ${req.skills.join(" or ")} add up to about ${haveYears} years; the posting asks for ${req.years}+.`
+            : `The posting asks for ${req.years}+ years ${what}; your library doesn't show how long you've used it.`
+          : `Your roles add up to about ${years} years; the posting asks for ${req.years}+.`;
+    }
+  }
+  // The right subject at a lower degree level is not a match.
+  if (req.category === "education" && coverage === "strong" && !confirmed) {
+    const want = degreeLevel(req.text, "lowest");
+    const best = Math.max(0, ...lib.credentials.filter((c) => c.kind === "education").map((c) => degreeLevel(c.title)));
+    if (want > 0 && best < want) {
+      coverage = "partial";
+      summary = `The posting asks for ${LEVEL_NAME[want]}; your highest on file is ${best ? LEVEL_NAME[best] : "not a degree"}.`;
     }
   }
   return { requirement: req, coverage, evidence, coveredSkills, missingSkills, summary, confirmed };

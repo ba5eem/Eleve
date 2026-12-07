@@ -20,6 +20,8 @@ export interface BackupContents {
   applications: Application[];
   /** Resumes read from a version 1 backup (0 for version 2). */
   resumes: number;
+  /** Damaged records that were left out. */
+  skipped: number;
 }
 
 const SECTIONS: ResumeSection[] = ["summary", "experience", "skills", "projects", "education"];
@@ -42,7 +44,9 @@ function normalizeDraft(input: unknown): Draft | null {
       .filter(isObj)
       .map((p) => ({ projectId: str(p.projectId), name: str(p.name), link: str(p.link), description: str(p.description), include: p.include !== false, bullets: bullets(p.bullets) })),
     skills: arr<unknown>(input.skills).filter((s): s is string => typeof s === "string"),
-    credentials: arr<Draft["credentials"][number]>(input.credentials).filter(isObj).map((c) => ({ ...c, include: c.include !== false })),
+    credentials: arr<unknown>(input.credentials)
+      .filter((c): c is Record<string, unknown> => isObj(c) && typeof c.title === "string" && (c.kind === "education" || c.kind === "certification"))
+      .map((c) => ({ id: str(c.id, `c${String(c.title)}`), kind: c.kind as "education" | "certification", title: str(c.title), org: str(c.org), year: str(c.year), include: c.include !== false })),
   };
 }
 
@@ -86,24 +90,60 @@ export function normalizeApplication(input: unknown, now = Date.now()): Applicat
   return app;
 }
 
+/** The newest backup format this code reads. */
+export const BACKUP_VERSION = 2;
+
+const looksLikeResume = (v: unknown) => isObj(v) && isObj(v.basics);
+const looksLikeSnippet = (v: unknown) => isObj(v) && typeof v.text === "string" && typeof v.kind === "string";
+
 /**
- * Read a parsed backup file. Returns null when it is not an Elevé backup.
- * Version 1 backups (where "library" is a list of snippets) are migrated.
+ * Why a parsed file can't be restored, in plain language, or null when it can.
+ * Checked before anything is read, so a refused file changes nothing.
+ */
+export function backupProblem(data: unknown): string | null {
+  if (isObj(data) && "app" in data && data.app !== "eleve") return "That file isn't an Elevé backup.";
+  if (isObj(data) && "version" in data && (typeof data.version !== "number" || !Number.isInteger(data.version))) return "That backup's version isn't one Elevé knows.";
+  if (isObj(data) && typeof data.version === "number" && data.version > BACKUP_VERSION) return "That backup was made by a newer version of Elevé. Update the app, then restore it.";
+  if (isObj(data) && data.version === 2) {
+    if (!isObj(data.library)) return "That backup has no career library in it.";
+    if ("applications" in data && !Array.isArray(data.applications)) return "That backup's applications are damaged.";
+    return null;
+  }
+  if (isObj(data) && typeof data.version === "number" && data.version !== 1) return "That backup's version isn't one Elevé knows.";
+  // Version 1: { app, resumes, library: snippets }, a bare list of resumes, or one resume.
+  if (Array.isArray(data)) return data.length && data.every(looksLikeResume) ? null : "That file isn't an Elevé backup.";
+  if (!isObj(data)) return "That file isn't an Elevé backup.";
+  if (looksLikeResume(data)) return null;
+  const resumes = Array.isArray(data.resumes) ? data.resumes : null;
+  const snippets = Array.isArray(data.library) ? data.library : null;
+  // A version 2 library without its markers: hand-edited or from an early build.
+  if (!resumes && !snippets && isObj(data.library) && Array.isArray(data.library.roles) && (data.app === "eleve" || data.library.version === 2)) return null;
+  if (data.app !== "eleve") return "That file isn't an Elevé backup.";
+  if (!resumes?.some(looksLikeResume) && !snippets?.some(looksLikeSnippet)) return "That backup is empty or damaged.";
+  return null;
+}
+
+/**
+ * Read a parsed backup file. Returns null when it can't be restored
+ * (`backupProblem` says why). Version 1 backups (where "library" is a list of
+ * snippets) are migrated. Damaged records inside an otherwise good backup are
+ * dropped and counted in `skipped`.
  */
 export function readBackup(data: unknown): BackupContents | null {
+  if (backupProblem(data)) return null;
   if (isObj(data) && isObj(data.library)) {
-    return {
-      format: "v2",
-      library: normalizeLibrary(data.library),
-      applications: arr<unknown>(data.applications).map((a) => normalizeApplication(a)).filter((a): a is Application => !!a),
-      resumes: 0,
-    };
+    const skipped = { count: 0 };
+    const library = normalizeLibrary(data.library, skipped);
+    const raw = arr<unknown>(data.applications);
+    const applications = raw.map((a) => normalizeApplication(a)).filter((a): a is Application => !!a);
+    return { format: "v2", library, applications, resumes: 0, skipped: skipped.count + raw.length - applications.length };
   }
-  const resumes = Array.isArray(data) ? data : isObj(data) && Array.isArray(data.resumes) ? data.resumes : isObj(data) && isObj(data.basics) ? [data] : null;
-  const snippets = isObj(data) && Array.isArray(data.library) ? data.library : [];
-  if (!resumes && !snippets.length) return null;
-  const result = migrateLegacy({ resumes: (resumes ?? []).filter(isObj), snippets: snippets.filter(isObj) });
-  return { format: "v1", library: result.library, applications: result.applications, resumes: result.summary.resumes };
+  const list = Array.isArray(data) ? data : isObj(data) && Array.isArray(data.resumes) ? data.resumes : isObj(data) && isObj(data.basics) ? [data] : [];
+  const resumes = list.filter(looksLikeResume);
+  const snippetList = isObj(data) && Array.isArray(data.library) ? data.library : [];
+  const snippets = snippetList.filter(looksLikeSnippet);
+  const result = migrateLegacy({ resumes, snippets });
+  return { format: "v1", library: result.library, applications: result.applications, resumes: result.summary.resumes, skipped: list.length - resumes.length + snippetList.length - snippets.length };
 }
 
 /**
@@ -133,5 +173,6 @@ export function restoreMessage(b: BackupContents, added: number, updated: number
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const head = b.format === "v1" ? `Imported ${plural(b.resumes, "resume")} into your career library` : "Restored your career library";
   const parts = [added && `added ${plural(added, "application")}`, updated && `updated ${plural(updated, "application")}`].filter(Boolean);
-  return `${head}${parts.length ? ` and ${parts.join(", ")}` : ""}.`;
+  const skipped = b.skipped ? ` ${plural(b.skipped, "damaged record")} couldn't be read and ${b.skipped === 1 ? "was" : "were"} left out.` : "";
+  return `${head}${parts.length ? ` and ${parts.join(", ")}` : ""}.${skipped}`;
 }

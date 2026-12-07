@@ -174,8 +174,14 @@ final class JourneyTests: XCTestCase {
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation")
         let cancel = app.buttons["Cancel"].firstMatch
-        if cancel.exists { cancel.tap() } else { app.otherElements["PopoverDismissRegion"].firstMatch.tap() }
-        XCTAssertTrue(confirm.waitForNonExistence(timeout: 10), "The confirmation didn't close")
+        for _ in 0..<3 where confirm.exists {
+            if cancel.exists { cancel.tap() } else {
+                // Tap the dismiss region well away from the popover (top) and the button (bottom).
+                app.otherElements["PopoverDismissRegion"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+            }
+            _ = confirm.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(confirm.exists, "The confirmation didn't close")
         expectText("3 roles")
 
         erase.tap()

@@ -1,9 +1,12 @@
 # Elevé for iPhone (native)
 
 SwiftUI app that runs the same engine as the web app. It replaced the earlier
-Expo app and ships under the same bundle ID, `com.ba5eem.eleve`, so it installs
-as an update and brings over what the Expo app saved on first launch. The App
-Store listing text is in [`store/app-store.md`](store/app-store.md).
+Expo app and ships as a new App Store app under the bundle ID
+`dev.cyclebyte.eleve` (team `D9UV5F36QF`). Because the bundle ID differs from
+the Expo app's (`com.ba5eem.eleve`), it installs alongside it rather than as an
+update, and can't read what the Expo app saved: people move their data with a
+backup file. The App Store listing text is in
+[`store/app-store.md`](store/app-store.md).
 
 | Milestone | State |
 | --- | --- |
@@ -41,8 +44,9 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
   - `EleveCore`: `AppStore` holds the career library and applications and
     changes them only through engine functions, one change at a time. It saves
     `Application Support/Eleve/career.json` and one file per application under
-    `applications/`. On first launch it imports what the Expo app saved
-    (`LegacyStorage` reads its AsyncStorage folder) and leaves that data alone.
+    `applications/`. On first launch it would import what an Expo build with
+    the same bundle ID saved (`LegacyStorage` reads its AsyncStorage folder)
+    and leave that data alone. Under the new bundle ID there is none to find.
   - `EleveUI`: the web app's colours (light and dark) and the shared pieces from
     the M1 design: the pinned primary button, cards, chips, section labels, the
     fit badge and the step progress bar (`stepChrome`).
@@ -73,8 +77,7 @@ so every run gives the same output. The app never turns that on.
 
 `.github/workflows/ios.yml` archives the app, signs it and uploads it to App
 Store Connect. Run **iOS release (TestFlight)** from the Actions tab, or push a
-tag like `ios-v1.1.0`. Build numbers come from the time, so they always go up
-(and stay above the Expo app's). The version is `MARKETING_VERSION` in the
+tag like `ios-v1.1.0`. Build numbers come from the time, so they always go up. The version is `MARKETING_VERSION` in the
 Xcode project; raise it for each App Store release.
 
 One-time setup:
@@ -83,16 +86,18 @@ One-time setup:
    Store Connect API. Create a key with the **Admin** role (automatic signing
    needs it to create the distribution certificate and profile). Download the
    `.p8` file; it can only be downloaded once.
-2. Add four repository secrets (Settings, then Secrets and variables, then Actions):
-   - `APPLE_TEAM_ID`: your team ID (Membership details in the developer account)
+2. In App Store Connect, under Apps, add a new app with the bundle ID
+   `dev.cyclebyte.eleve` (register it first under Certificates, Identifiers &
+   Profiles if it isn't in the list). Uploads fail until this app exists.
+3. Add four repository secrets (Settings, then Secrets and variables, then Actions):
+   - `APPLE_TEAM_ID`: `D9UV5F36QF`, the team in the Xcode project
    - `ASC_KEY_ID`: the key's ID
    - `ASC_ISSUER_ID`: the issuer ID shown above the keys list
    - `ASC_KEY_P8`: the whole contents of the `.p8` file
-3. Run the workflow. The build shows in TestFlight once App Store Connect has
+4. Run the workflow. The build shows in TestFlight once App Store Connect has
    processed it (usually 10 to 30 minutes). Submit it for review from there.
 
-The app record already exists from the Expo app (same bundle ID). For App
-Review: "Data Not Collected" still applies, there is no login to demo, and
+For App Review: "Data Not Collected" still applies, there is no login to demo, and
 screenshots are needed for the new design (`-demo` launch flags help, see
 below).
 

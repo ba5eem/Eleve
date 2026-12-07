@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useApplications, useCareer, useReady } from "@/lib/store";
 import { appLabel, createApplication, STEPS, stepIndex } from "@/lib/engine/application";
 import { isLibraryEmpty, librarySize } from "@/lib/engine/career";
-import { sampleLibrary, SAMPLE_POSTING } from "@/lib/engine/samples";
 import { ImportResume } from "./ImportResume";
 import { RoleForm } from "./RoleForm";
 import { StatusPill, timeAgo } from "./bits";
@@ -18,7 +17,6 @@ export function Home() {
   const apps = useApplications((s) => s.apps);
   const add = useApplications((s) => s.add);
   const library = useCareer((s) => s.library);
-  const replaceLibrary = useCareer((s) => s.replaceLibrary);
   const note = useCareer((s) => s.migrationNote);
   const dismissNote = useCareer((s) => s.dismissNote);
   const [posting, setPosting] = useState("");
@@ -37,14 +35,6 @@ export function Home() {
     const app = createApplication(text.trim());
     add(app);
     router.push(`/apply/?id=${app.id}`);
-  };
-
-  const trySample = () => {
-    if (empty) {
-      replaceLibrary(sampleLibrary());
-      toast("Loaded a fictional sample profile (Alex Rivera). Replace it any time from Career library.");
-    }
-    setPosting(SAMPLE_POSTING);
   };
 
   if (!ready) return <p className="py-20 text-center text-sm text-muted">Loading…</p>;
@@ -101,11 +91,6 @@ export function Home() {
                 Paste from clipboard
               </button>
             )}
-            {!posting && (
-              <button type="button" className="link text-sm" onClick={trySample}>
-                Try it with a sample job
-              </button>
-            )}
             {posting && words < 15 && <span className="text-sm text-muted">Paste the whole description so we can find what matters.</span>}
           </div>
         </form>
@@ -123,9 +108,6 @@ export function Home() {
             </button>
             <button className="btn" onClick={() => setRoleOpen(true)}>
               Enter it myself
-            </button>
-            <button className="btn btn-ghost" onClick={trySample}>
-              Explore with a sample profile
             </button>
           </div>
         </section>

@@ -51,7 +51,7 @@ src/lib/engine/        Pure TypeScript, no React, no browser APIs (runs in Node 
   import.ts            Resume → library, and plain-text resume parsing
   migrate.ts           Legacy (v1) data → library + applications
   backup.ts            Reading backup files (v1 and v2) and merging restored applications
-  samples.ts           Fictional sample profile (Alex Rivera) and sample postings
+  samples.ts           Fictional sample profile (Alex Rivera) and sample postings, for tests and screenshots only (the apps start empty)
 src/lib/state/         Store factories shared by web and iOS (storage is injected)
 src/lib/skills-dictionary.ts  153 skills with aliases and kinds, grouped into 24 families
 src/lib/ats.ts         Format and content checks reused by readiness scoring and the scanner

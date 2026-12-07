@@ -31,6 +31,8 @@ export interface CareerState {
   setLibrary: (fn: (lib: CareerLibrary) => CareerLibrary) => void;
   replaceLibrary: (lib: CareerLibrary) => void;
   dismissNote: () => void;
+  /** Empty the library. Version 1 data is not brought back: `migrated` stays set. */
+  reset: () => void;
 }
 
 export interface AppsState {
@@ -41,6 +43,8 @@ export interface AppsState {
   remove: (id: string) => void;
   /** Add applications; one already here is replaced only by a more recently changed copy. */
   importMany: (apps: Application[]) => { added: number; updated: number };
+  /** Delete every application. */
+  clear: () => void;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,6 +61,7 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
         setLibrary: (fn) => set((s) => ({ library: { ...fn(s.library), updatedAt: Date.now() } })),
         replaceLibrary: (library) => set({ library: normalizeLibrary(library) }),
         dismissNote: () => set({ migrationNote: null }),
+        reset: () => set({ library: emptyLibrary(), migrated: true, migrationNote: null }),
       }),
       {
         name: CAREER_KEY,
@@ -87,6 +92,7 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
           if (added || updated) set({ apps });
           return { added, updated };
         },
+        clear: () => set({ apps: [] }),
       }),
       {
         name: APPS_KEY,

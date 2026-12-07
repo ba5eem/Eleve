@@ -21,6 +21,8 @@ export function CareerLibraryPage() {
   const setLibrary = useCareer((s) => s.setLibrary);
   const apps = useApplications((s) => s.apps);
   const importApps = useApplications((s) => s.importMany);
+  const resetLibrary = useCareer((s) => s.reset);
+  const clearApps = useApplications((s) => s.clear);
   const [importOpen, setImportOpen] = useState(false);
   const [roleForm, setRoleForm] = useState<{ role?: Role } | null>(null);
   const [skill, setSkill] = useState("");
@@ -46,6 +48,15 @@ export function CareerLibraryPage() {
     } catch {
       toast("That file isn't an Elevé backup.");
     }
+  };
+
+  const startFresh = () => {
+    const what = `your career library${apps.length ? ` and ${plural(apps.length, "application")}` : ""}`;
+    if (!window.confirm(`Erase everything and start fresh?\n\nThis deletes ${what} from this browser. It can't be undone. Download a backup first if you might want any of it back.`)) return;
+    resetLibrary();
+    clearApps();
+    window.scrollTo({ top: 0 });
+    toast("Everything was erased. You're starting fresh.");
   };
 
   return (
@@ -248,6 +259,12 @@ export function CareerLibraryPage() {
           </button>
           <input ref={restoreRef} type="file" accept="application/json,.json" className="sr-only" aria-label="Backup file" onChange={(e) => e.target.files?.[0] && restore(e.target.files[0])} />
         </div>
+      </Section>
+
+      <Section title="Start fresh" hint="Erase your career library and every application from this browser, as if you had never used Elevé.">
+        <button className="btn text-bad" onClick={startFresh}>
+          Erase everything…
+        </button>
       </Section>
 
       <ImportResume open={importOpen} onClose={() => setImportOpen(false)} />

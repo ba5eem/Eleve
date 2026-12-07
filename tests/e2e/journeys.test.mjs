@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { sampleLibrary } from "../../src/lib/engine/samples.ts";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -97,9 +98,14 @@ async function alignment(page) {
   return Number(text);
 }
 
+/** Fill the library with the fictional sample profile by restoring a backup of it. */
 async function loadSample(page) {
+  await page.goto(`${BASE}/library/`);
+  page.once("dialog", (d) => d.accept());
+  const backup = JSON.stringify({ app: "eleve", version: 2, library: sampleLibrary(), applications: [] });
+  await page.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+  await page.getByText(/Restored your career library/).waitFor();
   await page.goto(`${BASE}/app/`);
-  await page.getByRole("button", { name: "Explore with a sample profile" }).click();
   await page.getByText(/Your career library: 3 roles/).waitFor();
 }
 
@@ -283,6 +289,39 @@ test("completing and exporting a resume saves a version and marks it ready", asy
   assert.equal(await page.getByLabel("Application status").inputValue(), "ready");
   await page.goto(`${BASE}/applications/`);
   assert.ok(await page.getByText(/2 saved versions/).isVisible());
+  assert.deepEqual(page.errors, []);
+});
+
+test("a new visitor starts empty, and Start fresh erases everything after asking", async () => {
+  const page = await newPage();
+  await page.goto(`${BASE}/app/`);
+  await page.getByRole("heading", { name: "Tell Elevé about your experience" }).waitFor();
+  assert.equal(await page.getByText(/sample/i).count(), 0, "no sample data or sample buttons");
+
+  await loadSample(page);
+  await startApplication(page, PLATFORM);
+  await page.goto(`${BASE}/library/`);
+
+  // Saying no keeps everything.
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByRole("button", { name: "Erase everything…" }).click();
+  assert.ok(await page.getByText(/3 roles/).isVisible());
+
+  let message = "";
+  page.once("dialog", (d) => {
+    message = d.message();
+    d.accept();
+  });
+  await page.getByRole("button", { name: "Erase everything…" }).click();
+  await page.getByText("Everything was erased. You're starting fresh.").waitFor();
+  assert.match(message, /career library and 1 application/);
+  assert.match(message, /can't be undone/);
+  assert.equal(await page.getByLabel("Full name").inputValue(), "");
+
+  await page.reload();
+  assert.equal(await page.getByLabel("Full name").inputValue(), "", "stays erased after a reload");
+  await page.goto(`${BASE}/applications/`);
+  await page.getByText(/No applications yet/i).waitFor();
   assert.deepEqual(page.errors, []);
 });
 

@@ -146,11 +146,6 @@ struct MatchesStepView: View {
                     .buttonStyle(.eleveSoft)
                 Button("Enter it myself") { router.push(.library) }
                     .buttonStyle(.eleveSoft)
-                Button("Or explore with a fictional sample profile") {
-                    act { try await store.useSampleLibrary() }
-                }
-                .scaledFont(size: 15)
-                .frame(maxWidth: .infinity, minHeight: 44)
             }
             .pageContent()
         }

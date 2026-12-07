@@ -18,6 +18,7 @@ struct LibraryScreen: View {
     @State private var pendingRestore: String?
     @State private var shareURL: URL?
     @State private var note: String?
+    @State private var erasing = false
 
     struct RoleFormItem: Identifiable {
         let role: LibraryView.Role?
@@ -64,6 +65,17 @@ struct LibraryScreen: View {
         } message: {
             Text("Nothing here is removed. An application in both keeps whichever copy was changed most recently.")
         }
+        .confirmationDialog("Erase everything and start fresh?", isPresented: $erasing, titleVisibility: .visible) {
+            Button("Erase everything", role: .destructive) {
+                act {
+                    try await store.startFresh()
+                    try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory))
+                    note = "Everything was erased. You're starting fresh."
+                }
+            }
+        } message: {
+            Text(eraseMessage)
+        }
         .alert(note ?? "", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) {
             Button("OK", role: .cancel) {}
         }
@@ -102,6 +114,7 @@ struct LibraryScreen: View {
                 credentials(view)
                 if !view.summaries.isEmpty || !view.headlines.isEmpty { saved(view) }
                 backup
+                startFresh
             }
             .pageContent()
         }
@@ -336,6 +349,25 @@ struct LibraryScreen: View {
                 Button("Restore") { restoring = true }.buttonStyle(.eleveSoft)
             }
         }
+    }
+
+    private var startFresh: some View {
+        section("Start fresh", hint: "Erase your career library and every application from this iPhone, as if you had never used Elevé.") {
+            Button(role: .destructive) { erasing = true } label: {
+                Text("Erase everything…")
+                    .scaledFont(size: 16, weight: .semibold)
+                    .foregroundStyle(Theme.bad)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Theme.badSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var eraseMessage: String {
+        let apps = store.applications.count
+        let what = apps > 0 ? "your career library and \(plural(apps, "application"))" : "your career library"
+        return "This deletes \(what) from this iPhone. It can't be undone. Save a backup first if you might want any of it back."
     }
 }
 

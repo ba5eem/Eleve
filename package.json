@@ -10,7 +10,7 @@
     "test": "node --test --experimental-strip-types tests/*.test.ts",
     "predev": "node scripts/copy-pdf-worker.mjs",
     "prebuild": "node scripts/copy-pdf-worker.mjs",
-    "e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
+    "e2e": "node --test --experimental-strip-types --test-concurrency=1 tests/e2e/*.test.mjs",
     "ios:engine": "node scripts/build-ios-engine.mjs",
     "ios:golden": "node --experimental-strip-types ios/engine/golden.ts"
   },

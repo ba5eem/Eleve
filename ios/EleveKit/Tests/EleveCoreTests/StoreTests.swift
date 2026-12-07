@@ -136,6 +136,34 @@ private func tempDir() -> URL {
         #expect(legacy.value(forKey: "eleve:applications:v2") != nil, "old data is never deleted")
     }
 
+    @Test func startingFreshErasesEverythingAndStaysErased() async throws {
+        let engine = try Engine()
+        let library = try engine.callRaw("sampleLibrary", [])
+        let career = #"{"state":{"library":\#(library.text),"migrated":true,"migrationNote":null},"version":2}"#
+        let legacy = try writeLegacy(["eleve:career:v2": career])
+
+        let dir = tempDir()
+        let store = AppStore(directory: dir, legacy: legacy)
+        await store.load()
+        _ = try await store.createApplication(posting: posting)
+        _ = try await store.createApplication(posting: posting)
+        #expect(!store.librarySummary.isEmpty)
+        #expect(store.applications.count == 2)
+
+        try await store.startFresh()
+        #expect(store.librarySummary.isEmpty)
+        #expect(store.applications.isEmpty)
+        #expect(store.importNote == nil)
+
+        // The next launch stays empty: the Expo app's data is not imported again.
+        let again = AppStore(directory: dir, legacy: legacy)
+        await again.load()
+        #expect(again.phase == .ready)
+        #expect(again.librarySummary.isEmpty)
+        #expect(again.applications.isEmpty)
+        #expect(again.importNote == nil)
+    }
+
     @Test func importsFirstVersionResumes() async throws {
         let resume = #"{"id":"r1","label":"My resume","basics":{"name":"Sam Example","email":"sam@example.com","headline":"","phone":"","location":"","links":[],"summary":""},"experience":[{"id":"e1","role":"Engineer","company":"Acme","location":"","start":"2019","end":"Present","bullets":["Built things"]}],"skills":[],"education":[],"sections":[],"job":{"title":"","company":"","url":"","posting":"","ignored":[]},"createdAt":1,"updatedAt":2}"#
         let legacy = try writeLegacy(["eleve:v1": #"{"state":{"resumes":[\#(resume)]},"version":1}"#])

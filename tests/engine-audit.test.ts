@@ -224,3 +224,39 @@ test("the saved version is the resume that was exported, even if the draft chang
   assert.notEqual(saved.app.versions[0].resume.basics.summary, "Changed while exporting");
   assert.ok(!saved.lib.summaries.some((s) => s.text === "Changed while exporting"), "only what was exported is remembered");
 });
+
+test("explicit skill tenure wins over the longer role span (RE-04)", () => {
+  const lib = oneRoleLibrary();
+  lib.roles[0].start = "2015";
+  lib.roles[0].achievements[0].text = "Used Kubernetes for 1 year";
+  const job = jobOf("5 years of experience with Kubernetes");
+  assert.equal(matchRequirement(job.requirements[0], lib, { now: NOW }).coverage, "partial");
+  const resume = resumeWith(["2015", "2025"], "Used Kubernetes for 1 year");
+  assert.equal(scoreResume(resume, job).requirements[0].status, "related");
+});
+
+test("a credential must satisfy the subject and level together (RE-04)", () => {
+  const lib = oneRoleLibrary();
+  lib.credentials.push(newCredential("education", "PhD in History"));
+  const resume = resumeWith(["2015", "2025"], "Built models", "Bachelor of Computer Science");
+  resume.education.push({ id: "phd", degree: "PhD in History", school: "Example", year: "2015" });
+  const job = jobOf("PhD in Computer Science");
+  assert.equal(scoreResume(resume, job).requirements[0].status, "related");
+  resume.education[1].degree = "PhD in Computer Science";
+  assert.equal(scoreResume(resume, job).requirements[0].status, "shown");
+  assert.equal(matchRequirement(req("PhD in Economics"), lib, { now: NOW }).coverage, "partial");
+});
+
+test("a malformed saved version is skipped while the rest of the backup is restored (RE-05)", () => {
+  const library = oneRoleLibrary();
+  const resume = resumeWith(["2015", "2025"], "Built models");
+  const restored = readBackup({
+    app: "eleve", version: 2, library,
+    applications: [{ id: "a", versions: [{ resume: { experience: {} } }, { id: "valid", resume }] }],
+  });
+  assert.ok(restored);
+  assert.equal(restored.library.roles.length, library.roles.length);
+  assert.deepEqual(restored.applications[0].versions.map(v => v.id), ["valid"]);
+  assert.equal(restored.skipped, 1);
+  assert.equal(readBackup({ version: 2, library: {} }), null);
+});

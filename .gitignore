@@ -5,5 +5,5 @@ next-env.d.ts
 *.tsbuildinfo
 .DS_Store
 .env*.local
-public/pdf.worker.min.mjs
+public/pdf.worker.*mjs
 public/fonts/

@@ -77,7 +77,7 @@ public actor FileStore {
         try beginChange(applicationID: applicationID, application: application, career: career)
         try writeApplication(id: applicationID, application)
         if let career { try writeCareer(career) }
-        try? FileManager.default.removeItem(at: journalFile)
+        try FileManager.default.removeItem(at: journalFile)
     }
 
     /// Record a two-file change before making it (separate so tests can stop here).
@@ -90,11 +90,15 @@ public actor FileStore {
     /// Finish a two-file change the app stopped in the middle of. Returns true if there was one.
     @discardableResult
     public func finishInterruptedChange() throws -> Bool {
-        guard let data = try? Data(contentsOf: journalFile) else { return false }
-        if let journal = try? JSONDecoder().decode(Journal.self, from: data) {
-            try writeApplication(id: journal.applicationID, journal.application)
-            if let career = journal.career { try writeCareer(career) }
+        let data: Data
+        do {
+            data = try Data(contentsOf: journalFile)
+        } catch CocoaError.fileReadNoSuchFile {
+            return false
         }
+        let journal = try JSONDecoder().decode(Journal.self, from: data)
+        try writeApplication(id: journal.applicationID, journal.application)
+        if let career = journal.career { try writeCareer(career) }
         try FileManager.default.removeItem(at: journalFile)
         return true
     }

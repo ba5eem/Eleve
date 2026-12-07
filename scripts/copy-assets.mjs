@@ -8,13 +8,16 @@
 //   is copied alongside.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-mkdirSync("public/fonts", { recursive: true });
-copyFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "public/pdf.worker.min.mjs");
-
 const FONTS = "node_modules/dejavu-fonts-ttf";
-copyFileSync(`${FONTS}/ttf/DejaVuSans.ttf`, "public/fonts/DejaVuSans.ttf");
-copyFileSync(`${FONTS}/ttf/DejaVuSans-Bold.ttf`, "public/fonts/DejaVuSans-Bold.ttf");
-copyFileSync(`${FONTS}/LICENSE`, "public/fonts/DejaVu-LICENSE.txt");
+const pdfVersion = JSON.parse(readFileSync("node_modules/pdfjs-dist/package.json", "utf8")).version;
+const fontVersion = JSON.parse(readFileSync(`${FONTS}/package.json`, "utf8")).version;
+const fontDir = `public/fonts/${fontVersion}`;
+mkdirSync(fontDir, { recursive: true });
+copyFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", `public/pdf.worker.${pdfVersion}.min.mjs`);
+
+copyFileSync(`${FONTS}/ttf/DejaVuSans.ttf`, `${fontDir}/DejaVuSans.ttf`);
+copyFileSync(`${FONTS}/ttf/DejaVuSans-Bold.ttf`, `${fontDir}/DejaVuSans-Bold.ttf`);
+copyFileSync(`${FONTS}/LICENSE`, `${fontDir}/DejaVu-LICENSE.txt`);
 
 /** Code points a TrueType font maps to a glyph (cmap formats 4 and 12). */
 function covered(path) {
@@ -44,8 +47,8 @@ function covered(path) {
   return out;
 }
 
-const regular = covered("public/fonts/DejaVuSans.ttf");
-const bold = covered("public/fonts/DejaVuSans-Bold.ttf");
+const regular = covered(`${fontDir}/DejaVuSans.ttf`);
+const bold = covered(`${fontDir}/DejaVuSans-Bold.ttf`);
 const both = [...regular].filter((c) => bold.has(c)).sort((a, b) => a - b);
 // Compact [start, end] ranges.
 const ranges = [];
@@ -54,4 +57,4 @@ for (const c of both) {
   if (last && last[1] === c - 1) last[1] = c;
   else ranges.push([c, c]);
 }
-writeFileSync("public/fonts/dejavu-coverage.json", JSON.stringify(ranges));
+writeFileSync(`${fontDir}/dejavu-coverage.json`, JSON.stringify(ranges));

@@ -289,6 +289,19 @@ test("completing and exporting a resume saves a version and marks it ready", asy
   assert.equal(await page.getByLabel("Application status").inputValue(), "ready");
   await page.goto(`${BASE}/applications/`);
   assert.ok(await page.getByText(/2 saved versions/).isVisible());
+  // Read both exported formats through the scanner, including the worker path.
+  for (const [download, mimeType] of [
+    [pdf, "application/pdf"],
+    [docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  ]) {
+    await page.goto(`${BASE}/scan/`);
+    await page.locator("input[type=file]").setInputFiles({
+      name: download.suggestedFilename(), mimeType, buffer: readFileSync(await download.path()),
+    });
+    await page.getByText(/Click to choose a different file/).waitFor();
+    await page.getByText(/^[1-9]\d* words ·/).waitFor();
+    assert.equal(await page.getByText(/couldn't be read|far more text/i).count(), 0);
+  }
   assert.deepEqual(page.errors, []);
 });
 
@@ -495,4 +508,33 @@ test("the scanner shows the latest file even if an earlier one finishes later (E
   await page.getByText("second.txt").waitFor();
   await page.waitForTimeout(300);
   assert.equal(await page.getByText(/far more text than a resume/).count(), 0);
+});
+
+
+test("CJK print without a saved file leaves the application in draft (RE-06)", async () => {
+  const page = await newPage();
+  await page.addInitScript(() => {
+    const append = Node.prototype.appendChild;
+    Node.prototype.appendChild = function (node) {
+      if (node instanceof HTMLIFrameElement && node.srcdoc) {
+        node.addEventListener("load", () => {
+          node.contentWindow.print = () => { window.printedResume = node.contentDocument.body.innerText; };
+        }, { once: true });
+      }
+      return append.call(this, node);
+    };
+  });
+  await loadSample(page);
+  await page.goto(`${BASE}/library/`);
+  await page.getByLabel("Full name").fill("李小龍");
+  await startApplication(page, PLATFORM);
+  await toMatches(page);
+  await toStory(page);
+  await toResume(page);
+  await toReview(page);
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  await page.getByText(/In the print dialog/).waitFor();
+  assert.match(await page.evaluate(() => window.printedResume), /李小龍/);
+  assert.equal(await page.getByLabel("Application status").inputValue(), "draft");
+  assert.equal(await page.getByText("Saved versions").count(), 0);
 });

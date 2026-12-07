@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { NavLink } from "@/components/app/NavLink";
+import { StorageBanner } from "@/components/app/StorageBanner";
 
 /** Shell for the app itself: compact header, wide content area. */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -24,6 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
       </header>
+      <StorageBanner />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</main>
       <footer className="mx-auto max-w-6xl px-4 pt-4 pb-10 text-xs text-muted print:hidden">
         Everything stays on this device ·{" "}

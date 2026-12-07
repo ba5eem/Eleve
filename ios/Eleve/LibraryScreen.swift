@@ -483,6 +483,7 @@ struct ImportSheet: View {
     @State private var busy = false
     @State private var error: String?
     @State private var preview: (ImportPreview, RawJSON)?
+    @State private var reading: Task<String, Error>?
 
     var body: some View {
         NavigationStack {
@@ -613,20 +614,31 @@ struct ImportSheet: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Only the latest file counts: picking another cancels the earlier read,
+    /// and a slow earlier read can't replace the newer file's result.
     private func read(_ url: URL) {
+        reading?.cancel()
+        let reader = Task.detached(priority: .userInitiated) {
+            let ok = url.startAccessingSecurityScopedResource()
+            defer { if ok { url.stopAccessingSecurityScopedResource() } }
+            return try ResumeText.extract(from: url)
+        }
+        reading = reader
         busy = true
         error = nil
         Task {
-            defer { busy = false }
             do {
-                let text = try await Task.detached(priority: .userInitiated) {
-                    let ok = url.startAccessingSecurityScopedResource()
-                    defer { if ok { url.stopAccessingSecurityScopedResource() } }
-                    return try ResumeText.extract(from: url)
-                }.value
-                preview = try await store.importPreview(text)
+                let text = try await reader.value
+                let next = try await store.importPreview(text)
+                guard reading == reader else { return }
+                preview = next
             } catch {
+                guard reading == reader, !(error is CancellationError) else { return }
                 self.error = (error as? ResumeText.Failure)?.description ?? "That file couldn't be read."
+            }
+            if reading == reader {
+                busy = false
+                reading = nil
             }
         }
     }

@@ -25,18 +25,26 @@ export function Scanner() {
 
   const report = useMemo(() => (text || file ? analyzeText(text, posting, title) : null), [text, file, posting, title]);
 
+  // Only the latest file counts: a slow earlier file is cancelled and its
+  // result ignored, so it can't replace the one chosen after it.
+  const current = useRef<AbortController | null>(null);
   const load = async (f: File | undefined) => {
     if (!f) return;
+    current.current?.abort();
+    const job = new AbortController();
+    current.current = job;
     setError("");
     setBusy(true);
     setFile(f);
     try {
-      setText(await extractText(f));
+      const extracted = await extractText(f, { signal: job.signal });
+      if (current.current === job) setText(extracted);
     } catch (e) {
+      if (current.current !== job) return;
       setText("");
       setError(e instanceof Error ? e.message : "Couldn't read that file.");
     } finally {
-      setBusy(false);
+      if (current.current === job) setBusy(false);
     }
   };
 

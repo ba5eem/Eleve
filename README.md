@@ -135,7 +135,7 @@ Every change says why the score moved. Repeating a keyword never adds points, an
 | 🔒 **Stays on your device** | Your library and applications live in your browser (IndexedDB) or on your iPhone. Back up or export any time. |
 | 🚫 **No data collected** | No account, analytics, cookies or trackers. A strict Content-Security-Policy stops the site from talking to any other domain. |
 | 🧠 **No AI service** | Matching and scoring are deterministic rules running locally. |
-| ✈️ **Works offline** | Install it to your home screen as a PWA. |
+| ✈️ **Works offline** | Install it to your home screen as a PWA. After one visit every page works without a connection. |
 
 ## How it works
 
@@ -160,7 +160,7 @@ Everything runs client-side in TypeScript. There is no backend, so the site is p
 | Web app | Next.js 16 (App Router, static export), React 19, TypeScript, Tailwind CSS 4 |
 | Engine | Pure TypeScript shared by web and iPhone: job parsing, skill aliases and families, evidence matching, scoring |
 | State and storage | Zustand store factories with injected storage (IndexedDB) on the web; JSON files changed through the same engine functions on iPhone |
-| Documents | jsPDF (PDF), docx (Word), pdf.js and mammoth (reading PDF and Word) |
+| Documents | jsPDF (PDF, with DejaVu Sans embedded for text beyond Western European; the browser's print-to-PDF for scripts such as Chinese or Arabic), docx (Word), pdf.js and mammoth (reading PDF and Word) |
 | iPhone | SwiftUI, the engine bundled with esbuild and run in JavaScriptCore, PDFKit, TestFlight uploads from GitHub Actions |
 | Testing | node:test unit tests, Playwright browser journeys |
 | Hosting and CI/CD | Azure Static Web Apps, GitHub Actions (type-check, unit tests, build, browser journeys, iPhone engine and UI journeys, deploy, PR previews) |

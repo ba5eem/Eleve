@@ -5,11 +5,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/build-sw.mjs",
     "start": "npx --yes serve out",
     "lint": "tsc --noEmit",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
-    "predev": "node scripts/copy-pdf-worker.mjs",
-    "prebuild": "node scripts/copy-pdf-worker.mjs",
+    "predev": "node scripts/copy-assets.mjs",
+    "prebuild": "node scripts/copy-assets.mjs",
     "e2e": "node --test --experimental-strip-types --test-concurrency=1 tests/e2e/*.test.mjs",
     "ios:engine": "node scripts/build-ios-engine.mjs",
     "ios:golden": "node --experimental-strip-types ios/engine/golden.ts"
@@ -30,7 +31,8 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "esbuild": "^0.27.7",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "esbuild": "^0.28.2",
     "fflate": "^0.8.3",
     "tailwindcss": "^4.3.5",
     "typescript": "5.9"

@@ -6,8 +6,9 @@ import { migrateLegacy, readPersisted } from "../engine/migrate.ts";
 import { mergeApplications } from "../engine/backup.ts";
 
 /**
- * Persisted stores shared by the web app (IndexedDB) and the iPhone app
- * (AsyncStorage). Each platform passes its own storage.
+ * Persisted stores for the web app. The storage is passed in (IndexedDB with
+ * revision checks on the web; anything that implements PersistStorage in
+ * tests).
  *
  * - career:       the career library (canonical facts), key "eleve:career:v2"
  * - applications: one entry per job, key "eleve:applications:v2"
@@ -27,17 +28,15 @@ export interface CareerState {
   migrated: boolean;
   /** What the migration brought over, shown once on the home screen. */
   migrationNote: string | null;
-  hydrated: boolean;
   setLibrary: (fn: (lib: CareerLibrary) => CareerLibrary) => void;
   replaceLibrary: (lib: CareerLibrary) => void;
   dismissNote: () => void;
-  /** Empty the library. Version 1 data is not brought back: `migrated` stays set. */
+  /** Empty the library in memory (erasing storage is the caller's job). Version 1 data is not brought back: `migrated` stays set. */
   reset: () => void;
 }
 
 export interface AppsState {
   apps: Application[];
-  hydrated: boolean;
   add: (app: Application) => void;
   update: (id: string, fn: (app: Application) => Application) => void;
   remove: (id: string) => void;
@@ -50,14 +49,25 @@ export interface AppsState {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyStorage = PersistStorage<any>;
 
-export function createStores(storage: AnyStorage, readRaw: (key: string) => Promise<string | null>) {
+/** Load progress, kept outside the persisted stores so marking a store loaded never writes it. */
+export interface LoadState {
+  career: boolean;
+  apps: boolean;
+}
+
+export interface StoreOptions {
+  /** Register a callback that reloads a store when another tab saves its key. */
+  onExternalChange?: (key: string, reload: () => void) => void;
+}
+
+export function createStores(storage: AnyStorage, readRaw: (key: string) => Promise<string | null>, options: StoreOptions = {}) {
+  const useLoad = create<LoadState>()(() => ({ career: false, apps: false }));
   const useCareer = create<CareerState>()(
     persist(
       (set) => ({
         library: emptyLibrary(),
         migrated: false,
         migrationNote: null,
-        hydrated: false,
         setLibrary: (fn) => set((s) => ({ library: { ...fn(s.library), updatedAt: Date.now() } })),
         replaceLibrary: (library) => set({ library: normalizeLibrary(library) }),
         dismissNote: () => set({ migrationNote: null }),
@@ -72,9 +82,7 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
           const p = (persisted ?? {}) as Partial<CareerState>;
           return { ...current, ...p, library: normalizeLibrary(p.library) };
         },
-        onRehydrateStorage: () => () => {
-          useCareer.setState({ hydrated: true });
-        },
+        onRehydrateStorage: () => () => useLoad.setState({ career: true }),
       },
     ),
   );
@@ -83,7 +91,6 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
     persist(
       (set, get) => ({
         apps: [],
-        hydrated: false,
         add: (app) => set((s) => ({ apps: [app, ...s.apps] })),
         update: (id, fn) => set((s) => ({ apps: s.apps.map((a) => (a.id === id ? { ...fn(a), updatedAt: Date.now() } : a)) })),
         remove: (id) => set((s) => ({ apps: s.apps.filter((a) => a.id !== id) })),
@@ -99,9 +106,11 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
         version: 2,
         storage,
         partialize: ({ apps }) => ({ apps }) as AppsState,
-        onRehydrateStorage: () => () => {
-          useApplications.setState({ hydrated: true });
+        merge: (persisted, current) => {
+          const p = (persisted ?? {}) as Partial<AppsState>;
+          return { ...current, apps: Array.isArray(p.apps) ? p.apps : [] };
         },
+        onRehydrateStorage: () => () => useLoad.setState({ apps: true }),
       },
     ),
   );
@@ -137,5 +146,8 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
     }
   }
 
-  return { useCareer, useApplications, migrateIfNeeded };
+  options.onExternalChange?.(CAREER_KEY, () => void useCareer.persist.rehydrate());
+  options.onExternalChange?.(APPS_KEY, () => void useApplications.persist.rehydrate());
+
+  return { useCareer, useApplications, useLoad, migrateIfNeeded };
 }

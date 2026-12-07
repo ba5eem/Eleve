@@ -5,7 +5,12 @@ name: CI/CD
 # - TestFlight uploads are in ios.yml.
 # - Push to main: deploy ./out to Azure Static Web Apps (production).
 # - Pull requests: deploy a preview environment, removed when the PR closes.
+# - After a deploy, a read-only smoke check (scripts/smoke.mjs) confirms the
+#   live site serves its routes and security headers.
 # Deploy steps are skipped until the AZURE_STATIC_WEB_APPS_API_TOKEN secret exists.
+#
+# Third-party actions are pinned to reviewed commits (the tag is in the
+# comment). Each job gets only the permissions it needs.
 
 on:
   push:
@@ -17,7 +22,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: ci-cd-${{ github.event.pull_request.number || github.ref }}
@@ -27,13 +31,17 @@ jobs:
   build_and_deploy:
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The Azure action comments the preview URL on pull requests.
+      pull-requests: write
     env:
       NEXT_TELEMETRY_DISABLED: 1
       HAS_AZURE_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -50,15 +58,16 @@ jobs:
           npm run e2e
 
       - name: Upload static site
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: site
           path: out
           retention-days: 7
 
       - name: Deploy to Azure Static Web Apps
+        id: deploy
         if: env.HAS_AZURE_TOKEN == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: Azure/static-web-apps-deploy@v1
+        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
@@ -67,44 +76,38 @@ jobs:
           skip_app_build: true
           skip_api_build: true
 
+      - name: Smoke check the deployed site
+        if: steps.deploy.outcome == 'success' && steps.deploy.outputs.static_web_app_url != ''
+        run: node scripts/smoke.mjs "${{ steps.deploy.outputs.static_web_app_url }}"
+
   ios_native:
     # Native iPhone app (ios/): the bundled engine must be up to date, must give
     # byte-identical results to the TypeScript source, and the app's UI
     # journeys must pass in the simulator.
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: macos-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - name: Engine bundle is up to date
-        run: |
-          npm run ios:engine
-          git diff --exit-code ios/EleveKit/Sources/EleveEngine/Resources/
-      - run: npm run ios:golden
-      - name: Engine tests (JavaScriptCore vs Node golden cases)
-        run: swift test
-        working-directory: ios/EleveKit
-      - name: Pick an iPhone simulator
-        run: |
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
-          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
-          xcrun simctl boot "$id" || true
-      - name: Build and run the UI journeys
-        run: xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination "platform=iOS Simulator,id=$SIMULATOR" CODE_SIGNING_ALLOWED=NO -quiet
+      - uses: ./.github/actions/ios-checks
 
   close_preview:
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     env:
       HAS_AZURE_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN != '' }}
     steps:
       - name: Remove preview environment
         if: env.HAS_AZURE_TOKEN == 'true'
-        uses: Azure/static-web-apps-deploy@v1
+        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
           action: close

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useApplications, useCareer, useReady } from "@/lib/store";
+import { eraseEverything, useApplications, useCareer, useReady } from "@/lib/store";
 import { librarySize, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type Role } from "@/lib/engine/career";
 import { addAchievement, addSkills, removeAchievement, removeSkill, updateAchievement } from "@/lib/engine/library-ops";
 import { backupProblem, readBackup, restoreMessage } from "@/lib/engine/backup";
@@ -21,8 +21,6 @@ export function CareerLibraryPage() {
   const setLibrary = useCareer((s) => s.setLibrary);
   const apps = useApplications((s) => s.apps);
   const importApps = useApplications((s) => s.importMany);
-  const resetLibrary = useCareer((s) => s.reset);
-  const clearApps = useApplications((s) => s.clear);
   const [importOpen, setImportOpen] = useState(false);
   const [roleForm, setRoleForm] = useState<{ role?: Role } | null>(null);
   const [skill, setSkill] = useState("");
@@ -56,10 +54,10 @@ export function CareerLibraryPage() {
   const startFresh = () => {
     const what = `your career library${apps.length ? ` and ${plural(apps.length, "application")}` : ""}`;
     if (!window.confirm(`Erase everything and start fresh?\n\nThis deletes ${what} from this browser. It can't be undone. Download a backup first if you might want any of it back.`)) return;
-    resetLibrary();
-    clearApps();
-    window.scrollTo({ top: 0 });
-    toast("Everything was erased. You're starting fresh.");
+    void eraseEverything().then((ok) => {
+      window.scrollTo({ top: 0 });
+      toast(ok ? "Everything was erased. You're starting fresh." : "Some saved data couldn't be erased. Close other Elevé tabs and try again, or clear this site's data in your browser settings.");
+    });
   };
 
   return (

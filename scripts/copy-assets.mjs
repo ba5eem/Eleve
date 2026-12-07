@@ -1,0 +1,57 @@
+// Copies browser assets from node_modules into public/ so the static site can
+// load them:
+// - the pdf.js worker (the ATS scanner and resume import read PDFs with it)
+// - DejaVu Sans, regular and bold, used by the PDF export for text outside
+//   the standard PDF font (Polish, Czech, Turkish, Greek, Cyrillic, ...), and
+//   the list of characters both weights can draw. DejaVu fonts are free to
+//   redistribute (Bitstream Vera license, changes public domain); the license
+//   is copied alongside.
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+
+mkdirSync("public/fonts", { recursive: true });
+copyFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "public/pdf.worker.min.mjs");
+
+const FONTS = "node_modules/dejavu-fonts-ttf";
+copyFileSync(`${FONTS}/ttf/DejaVuSans.ttf`, "public/fonts/DejaVuSans.ttf");
+copyFileSync(`${FONTS}/ttf/DejaVuSans-Bold.ttf`, "public/fonts/DejaVuSans-Bold.ttf");
+copyFileSync(`${FONTS}/LICENSE`, "public/fonts/DejaVu-LICENSE.txt");
+
+/** Code points a TrueType font maps to a glyph (cmap formats 4 and 12). */
+function covered(path) {
+  const b = readFileSync(path);
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let cmap = 0;
+  for (let i = 0; i < v.getUint16(4); i++) if (b.toString("latin1", 12 + i * 16, 16 + i * 16) === "cmap") cmap = v.getUint32(12 + i * 16 + 8);
+  const out = new Set();
+  for (let i = 0; i < v.getUint16(cmap + 2); i++) {
+    const off = cmap + v.getUint32(cmap + 8 + i * 8);
+    const format = v.getUint16(off);
+    if (format === 4) {
+      const segs = v.getUint16(off + 6) / 2;
+      const ends = off + 14, starts = ends + segs * 2 + 2, deltas = starts + segs * 2, ranges = deltas + segs * 2;
+      for (let s = 0; s < segs; s++) {
+        const end = v.getUint16(ends + s * 2), start = v.getUint16(starts + s * 2), delta = v.getInt16(deltas + s * 2), ro = v.getUint16(ranges + s * 2);
+        for (let c = start; c <= end && c !== 0xffff; c++) {
+          let glyph = ro === 0 ? (c + delta) & 0xffff : v.getUint16(ranges + s * 2 + ro + (c - start) * 2);
+          if (ro !== 0 && glyph) glyph = (glyph + delta) & 0xffff;
+          if (glyph) out.add(c);
+        }
+      }
+    } else if (format === 12) {
+      for (let g = 0; g < v.getUint32(off + 12); g++) for (let c = v.getUint32(off + 16 + g * 12); c <= v.getUint32(off + 20 + g * 12); c++) out.add(c);
+    }
+  }
+  return out;
+}
+
+const regular = covered("public/fonts/DejaVuSans.ttf");
+const bold = covered("public/fonts/DejaVuSans-Bold.ttf");
+const both = [...regular].filter((c) => bold.has(c)).sort((a, b) => a - b);
+// Compact [start, end] ranges.
+const ranges = [];
+for (const c of both) {
+  const last = ranges[ranges.length - 1];
+  if (last && last[1] === c - 1) last[1] = c;
+  else ranges.push([c, c]);
+}
+writeFileSync("public/fonts/dejavu-coverage.json", JSON.stringify(ranges));

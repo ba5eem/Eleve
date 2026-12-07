@@ -1,0 +1,30 @@
+name: Native iPhone app checks
+description: >
+  The bundled engine is up to date and gives byte-identical results to the
+  TypeScript source, the Swift tests pass, and the app's UI journeys pass in
+  the simulator. Expects the repository checked out and Node set up.
+runs:
+  using: composite
+  steps:
+    - run: npm ci
+      shell: bash
+    - name: Engine bundle is up to date
+      shell: bash
+      run: |
+        npm run ios:engine
+        git diff --exit-code ios/EleveKit/Sources/EleveEngine/Resources/
+    - run: npm run ios:golden
+      shell: bash
+    - name: Engine and storage tests (JavaScriptCore vs Node golden cases)
+      shell: bash
+      run: swift test
+      working-directory: ios/EleveKit
+    - name: Pick an iPhone simulator
+      shell: bash
+      run: |
+        id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+        echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+        xcrun simctl boot "$id" || true
+    - name: Build and run the UI journeys
+      shell: bash
+      run: xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination "platform=iOS Simulator,id=$SIMULATOR" CODE_SIGNING_ALLOWED=NO -quiet

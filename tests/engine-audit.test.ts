@@ -208,3 +208,19 @@ test("the match report still connects projects", () => {
   const report = matchCareer(parseJob(app.job.posting), lib, { now: NOW });
   assert.ok(report.projects.length > 0);
 });
+
+// --- ELV-12: export snapshot -------------------------------------------------
+
+test("the saved version is the resume that was exported, even if the draft changed meanwhile", async () => {
+  const { saveVersion } = await import("../src/lib/engine/application.ts");
+  const { finishExport } = await import("../src/lib/engine/flow.ts");
+  const { lib, app } = projectApp();
+  const exportedDraft = structuredClone(app.draft!);
+  const exported = draftToResume(exportedDraft, lib, app);
+  // The user edits the summary while the file is being generated.
+  const edited = { ...app, draft: { ...app.draft!, summary: "Changed while exporting" } };
+  const saved = finishExport({ app: saveVersion(edited, lib, "PDF export", exported), lib }, exportedDraft);
+  assert.deepEqual(saved.app.versions[0].resume, exported);
+  assert.notEqual(saved.app.versions[0].resume.basics.summary, "Changed while exporting");
+  assert.ok(!saved.lib.summaries.some((s) => s.text === "Changed while exporting"), "only what was exported is remembered");
+});

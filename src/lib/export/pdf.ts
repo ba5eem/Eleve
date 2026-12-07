@@ -1,13 +1,33 @@
-import type { Resume } from "../types";
-import { contactLine, dateRange } from "./text";
+import type { Resume } from "../types.ts";
+import { contactLine, dateRange } from "./text.ts";
+import { pdfSafeText } from "./pdf-plan.ts";
+
+/** A TrueType font to embed, regular and bold, base64-encoded. */
+export interface PdfFonts {
+  regular: string;
+  bold: string;
+}
 
 /**
- * Text-based, single-column PDF (selectable text, standard font, no tables
- * or images) so ATS parsers read it reliably. jsPDF is loaded on demand.
+ * Text-based, single-column PDF (selectable text, no tables or images) so
+ * ATS parsers read it reliably. jsPDF is loaded on demand.
+ *
+ * Without `fonts` it uses the standard Helvetica, which only has the
+ * Windows-1252 characters: check with `planPdf` first. With `fonts` (DejaVu
+ * Sans) it embeds them and can draw Latin, Greek and Cyrillic text in full.
  */
-export async function toPdfBlob(r: Resume): Promise<Blob> {
+export async function toPdfBlob(r: Resume, fonts?: PdfFonts): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "letter" });
+  let family = "helvetica";
+  if (fonts) {
+    doc.addFileToVFS("DejaVuSans.ttf", fonts.regular);
+    doc.addFileToVFS("DejaVuSans-Bold.ttf", fonts.bold);
+    doc.addFont("DejaVuSans.ttf", "DejaVu", "normal");
+    doc.addFont("DejaVuSans-Bold.ttf", "DejaVu", "bold");
+    doc.addFont("DejaVuSans.ttf", "DejaVu", "italic");
+    family = "DejaVu";
+  }
   const page = { w: doc.internal.pageSize.getWidth(), h: doc.internal.pageSize.getHeight() };
   const margin = 50;
   const width = page.w - margin * 2;
@@ -25,11 +45,11 @@ export async function toPdfBlob(r: Resume): Promise<Blob> {
   ) => {
     const size = opts.size ?? 10.5;
     const style = opts.bold ? "bold" : opts.italic ? "italic" : "normal";
-    doc.setFont("helvetica", style);
+    doc.setFont(family, style);
     doc.setFontSize(size);
     doc.setTextColor(opts.color ?? 20);
     const indent = opts.indent ?? 0;
-    const lines: string[] = doc.splitTextToSize(value, width - indent);
+    const lines: string[] = doc.splitTextToSize(pdfSafeText(value), width - indent);
     const lh = size * 1.3;
     for (const line of lines) {
       ensure(lh);
@@ -49,9 +69,9 @@ export async function toPdfBlob(r: Resume): Promise<Blob> {
   };
   const bullet = (value: string) => {
     const size = 10.5;
-    doc.setFont("helvetica", "normal");
+    doc.setFont(family, "normal");
     doc.setFontSize(size);
-    const lines: string[] = doc.splitTextToSize(value, width - 14);
+    const lines: string[] = doc.splitTextToSize(pdfSafeText(value), width - 14);
     ensure(size * 1.3);
     doc.text("•", margin + 2, y + size);
     lines.forEach((line, i) => {

@@ -1,0 +1,77 @@
+// Offline: the installed app works without a network after one visit.
+// Run with `npm run e2e` after `npm run build` (which writes out/sw.js).
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const PORT = 5300 + Math.floor(Math.random() * 500);
+const BASE = `http://localhost:${PORT}`;
+let server, browser;
+
+before(async () => {
+  server = spawn(process.execPath, ["scripts/serve-out.mjs"], { env: { ...process.env, PORT: String(PORT) }, stdio: "pipe" });
+  await new Promise((resolve) => server.stdout.once("data", resolve));
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+test("the build's service worker lists every page and the PDF reader", () => {
+  const sw = readFileSync("out/sw.js", "utf8");
+  const list = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]);
+  for (const url of ["./", "app/", "library/", "applications/", "apply/", "scan/", "pdf.worker.min.mjs", "manifest.webmanifest"]) assert.ok(list.includes(url), url);
+  assert.ok(list.some((u) => u.startsWith("_next/static/")));
+  assert.match(sw, /^const BUILD = "[0-9a-f]{12}";$/m);
+});
+
+test("after one visit to the home page, pages never visited open offline (ELV-09)", async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${BASE}/`);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true }));
+  });
+  await context.setOffline(true);
+
+  await page.goto(`${BASE}/library/`);
+  await page.getByLabel("Full name").waitFor();
+  await page.getByLabel("Full name").fill("Offline Ada");
+
+  await page.goto(`${BASE}/app/`);
+  await page.getByLabel("Job description").waitFor();
+  await page.goto(`${BASE}/apply/?id=missing`);
+  assert.ok(await page.locator("body").textContent());
+
+  // Client-side navigation works offline too.
+  await page.goto(`${BASE}/applications/`);
+  await page.getByRole("link", { name: /Career library|Library/ }).first().click();
+  await page.getByLabel("Full name").waitFor();
+  assert.equal(await page.getByLabel("Full name").inputValue(), "Offline Ada");
+  await context.close();
+});
+
+test("an old build's cache is replaced by the new one, and only Elevé's caches are touched", async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${BASE}/privacy/`);
+  await page.evaluate(async () => {
+    await (await caches.open("eleve-oldbuild")).put("/stale", new Response("old"));
+    await (await caches.open("someone-else")).put("/x", new Response("x"));
+  });
+  await page.goto(`${BASE}/`);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(async () => !(await caches.keys()).includes("eleve-oldbuild"));
+  const keys = await page.evaluate(() => caches.keys());
+  assert.ok(keys.includes("someone-else"));
+  assert.equal(keys.filter((k) => k.startsWith("eleve-")).length, 1);
+  await context.close();
+});

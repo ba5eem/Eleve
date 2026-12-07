@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { extractText } from "@/lib/extract-text";
+import { EXTRACT_LIMITS, extractText } from "@/lib/extract-text";
 import { parseResumeText, type ParseResult } from "@/lib/engine/import";
 import { allAchievements, mergeLibraries, roleLabel } from "@/lib/engine/career";
 import { useCareer } from "@/lib/store";
@@ -20,24 +20,33 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
   const [result, setResult] = useState<ParseResult | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const setLibrary = useCareer((s) => s.setLibrary);
+  // Only the latest file counts (see Scanner): earlier reads are cancelled.
+  const current = useRef<AbortController | null>(null);
 
   const reset = () => {
+    current.current?.abort();
+    current.current = null;
+    setBusy(false);
     setResult(null);
     setText("");
     setError("");
   };
 
   const readFile = async (file: File) => {
+    current.current?.abort();
+    const job = new AbortController();
+    current.current = job;
     setBusy(true);
     setError("");
     try {
-      const raw = await extractText(file);
+      const raw = await extractText(file, { signal: job.signal });
+      if (current.current !== job) return;
       if (raw.trim().split(/\s+/).length < 30) throw new Error("We couldn't read much text from that file. If it's a scanned image, try pasting the text instead.");
       setResult(parseResumeText(raw));
     } catch (e) {
-      setError((e as Error).message || "That file couldn't be read.");
+      if (current.current === job) setError((e as Error).message || "That file couldn't be read.");
     } finally {
-      setBusy(false);
+      if (current.current === job) setBusy(false);
     }
   };
 
@@ -96,7 +105,7 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
               <label className="label" htmlFor="paste-resume">
                 Resume text
               </label>
-              <textarea id="paste-resume" className="input min-h-56 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the full text of your resume…" />
+              <textarea id="paste-resume" className="input min-h-56 font-mono text-xs" maxLength={EXTRACT_LIMITS.chars} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the full text of your resume…" />
               <button className="btn btn-primary mt-3" disabled={text.trim().split(/\s+/).length < 20} onClick={() => setResult(parseResumeText(text))}>
                 Read my resume
               </button>

@@ -45,7 +45,7 @@ function draftFromResume(r: Resume, lib: CareerLibrary): Draft {
     headline: r.basics.headline,
     summary: r.basics.summary,
     roles: r.experience.map((e) => {
-      const libRole = lib.roles.find((x) => sameRole(x, { company: e.company, title: e.role }));
+      const libRole = lib.roles.find((x) => sameRole(x, { company: e.company, title: e.role, start: e.start, end: e.end }));
       return {
         roleId: libRole?.id ?? e.id,
         title: e.role,

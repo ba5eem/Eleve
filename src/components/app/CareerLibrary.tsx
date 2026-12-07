@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useApplications, useCareer, useReady } from "@/lib/store";
 import { librarySize, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type Role } from "@/lib/engine/career";
 import { addAchievement, addSkills, removeAchievement, removeSkill, updateAchievement } from "@/lib/engine/library-ops";
-import { readBackup, restoreMessage } from "@/lib/engine/backup";
+import { backupProblem, readBackup, restoreMessage } from "@/lib/engine/backup";
 import { saveBlob } from "@/lib/export";
 import { ImportResume } from "./ImportResume";
 import { RoleForm } from "./RoleForm";
@@ -39,7 +39,10 @@ export function CareerLibraryPage() {
   };
   const restore = async (file: File) => {
     try {
-      const contents = readBackup(JSON.parse(await file.text()));
+      const data: unknown = JSON.parse(await file.text());
+      const problem = backupProblem(data);
+      if (problem) return toast(problem);
+      const contents = readBackup(data);
       if (!contents) throw new Error("Not an Elevé backup");
       if (!window.confirm("Add the career library and applications in this backup to the ones on this device? Nothing here is removed.")) return;
       setLibrary((l) => mergeLibraries(l, contents.library).library);

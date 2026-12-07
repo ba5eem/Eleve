@@ -318,6 +318,14 @@ export function orderSkills(lib: CareerLibrary, job: JobProfile, report: MatchRe
   return uniqueSkills([...relevant, ...rest]).slice(0, Math.max(18, relevant.length));
 }
 
+const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
+
+/** A project's description and its chosen examples, all of them, as one line. */
+function projectText(p: DraftProject): string {
+  const parts = [p.description, ...p.bullets.map((b) => b.text)].map((t) => t.trim()).filter(Boolean);
+  return parts.length > 1 ? parts.map(sentence).join(" ") : (parts[0] ?? "");
+}
+
 export function draftToResume(draft: Draft, lib: CareerLibrary, app: Pick<Application, "id" | "job" | "createdAt" | "updatedAt">): Resume {
   const projects = draft.projects.filter((p) => p.include);
   const certs = draft.credentials.filter((c) => c.include && c.kind === "certification");
@@ -335,7 +343,7 @@ export function draftToResume(draft: Draft, lib: CareerLibrary, app: Pick<Applic
     education: draft.credentials.filter((c) => c.include && c.kind === "education").map((c) => ({ id: c.id, school: c.org, degree: c.title, year: c.year })),
     sections: [
       ...(projects.length
-        ? [{ id: "projects", title: "Projects", items: projects.map((p) => [p.name, p.description || p.bullets.map((b) => b.text).join(" "), p.link].filter(Boolean).join(" – ")) }]
+        ? [{ id: "projects", title: "Projects", items: projects.map((p) => [p.name, projectText(p), p.link].filter(Boolean).join(" – ")) }]
         : []),
       ...(certs.length ? [{ id: "certifications", title: "Certifications", items: certs.map((c) => [c.title, c.org, c.year].filter(Boolean).join(", ")) }] : []),
     ],

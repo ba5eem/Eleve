@@ -1,4 +1,4 @@
-import { extractKeywords, tagPostingLines, type Keyword } from "../keywords.ts";
+import { extractKeywords, isKnownHeadingName, tagPostingLines, type Keyword } from "../keywords.ts";
 import { hash, tokenSet } from "./text.ts";
 import { skillsIn, skillKind } from "./skills.ts";
 
@@ -45,14 +45,6 @@ const SOFT = /\b(communicat|collaborat|team player|interpersonal|stakeholder|own
 
 function cleanLine(line: string): string {
   return line.replace(BULLET, "").replace(/\s+/g, " ").trim();
-}
-
-const HEADING_ONLY = /^[A-Za-z][A-Za-z &'/-]{0,48}:?$/;
-
-function looksLikeHeading(line: string): boolean {
-  const l = line.trim();
-  if (!l || BULLET.test(l)) return false;
-  return (/:$/.test(l) && l.length < 60) || (HEADING_ONLY.test(l) && l.split(/\s+/).length <= 5 && !/[.!?]$/.test(l));
 }
 
 /** Guess the job title: the first short line that reads like a title. */
@@ -114,9 +106,33 @@ function looksLikeSectionName(line: string): boolean {
   return /^(about|overview|responsibilities|requirements|qualifications|benefits|what|who|the role|job description|summary|description|location|remote|hybrid|full[- ]time|part[- ]time|contract)\b/i.test(line);
 }
 
-function yearsIn(text: string): number | undefined {
-  const m = text.match(/(\d{1,2})\s*\+?\s*(?:-\s*\d{1,2}\s*)?(?:years?|yrs?)\b/i);
-  return m ? Number(m[1]) : undefined;
+/**
+ * Minimum years a line asks for: "5+ years", "3-5 years" (3), "2.5 years"
+ * (2.5), "1½ years". The number must start at a word boundary, so the "5"
+ * in "2.5" is never read on its own.
+ */
+export function yearsIn(text: string): number | undefined {
+  const m = text
+    .replace(/(\d)\s*½/g, "$1.5")
+    .match(/(?<![\d.,])(\d{1,2}(?:\.\d{1,2})?)\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}(?:\.\d{1,2})?\s*\+?\s*)?(?:years?|yrs?)\b/i);
+  if (!m) return undefined;
+  const n = Number(m[1]);
+  return n > 0 && n <= 50 ? n : undefined;
+}
+
+/** Degree level a line names: 4 doctorate, 3 master's, 2 bachelor's, 1 associate or diploma, 0 none. */
+export function degreeLevel(text: string, pick: "highest" | "lowest" = "highest"): number {
+  const t = text.toLowerCase();
+  const levels = [
+    /ph\.?d|doctor/.test(t) && 4,
+    /master|\bm\.?s\.?c?\b|\bmba\b|\bm\.?a\.?\b|\bmeng\b/.test(t) && 3,
+    /bachelor|\bb\.?s\.?c?\b|\bb\.?a\.?\b|\bbeng\b|undergraduate/.test(t) && 2,
+    /associate|diploma|certificate/.test(t) && 1,
+  ].filter((x): x is number => typeof x === "number");
+  if (!levels.length) return 0;
+  // A posting's "Bachelor's or Master's" asks for the lower one; a person's
+  // "BSc, MSc" holds the higher.
+  return pick === "lowest" ? Math.min(...levels) : Math.max(...levels);
 }
 
 function categorize(text: string, skills: string[]): RequirementCategory {
@@ -142,11 +158,12 @@ export function parseJob(posting: string, ignored: string[] = []): JobProfile {
   let sawSection = false;
   let inAbout = false;
 
-  tagged.forEach(({ text, mode }, i) => {
+  tagged.forEach(({ text, mode, heading }) => {
     const raw = text;
-    if (!raw || looksLikeHeading(raw)) {
-      if (looksLikeHeading(raw)) {
-        sawSection = true;
+    if (!raw || heading) {
+      if (heading) {
+        // The title and company lines read like headings but start no section.
+        if (sawSection || /:$/.test(raw) || isKnownHeadingName(raw)) sawSection = true;
         // "About the role", "About us", "Who we are": context, not requirements.
         inAbout = /^(about\b|who we are|overview|our (company|team|mission|story)|company\b|the company)/i.test(cleanLine(raw));
       }

@@ -250,8 +250,35 @@ export function findSimilarAchievements(lib: CareerLibrary, text: string, thresh
     .sort((a, b) => b.similarity - a.similarity);
 }
 
-export function sameRole(a: Pick<Role, "company" | "title">, b: Pick<Role, "company" | "title">): boolean {
-  return normalizeText(a.company) === normalizeText(b.company) && (normalizeText(a.title) === normalizeText(b.title) || similarity(a.title, b.title) >= 0.5);
+type RoleIdentity = Pick<Role, "company" | "title"> & Partial<Pick<Role, "start" | "end">>;
+
+/** A role's date span, or null when its start isn't a date we can read. */
+function span(r: RoleIdentity): [number, number] | null {
+  const start = parseYear(r.start ?? "");
+  if (start == null) return null;
+  const end = parseYear(r.end || "present") ?? start;
+  return [start, Math.max(start, end)];
+}
+
+/**
+ * Are two roles the same job? Same company, and either the same title with
+ * dates that don't rule it out, or a similar title over overlapping dates.
+ * Separate stints (a rehire years later, "Engineer" 2011–2012 and 2021–2023)
+ * and promotions with similar titles over different years stay separate.
+ */
+export function sameRole(a: RoleIdentity, b: RoleIdentity): boolean {
+  if (normalizeText(a.company) !== normalizeText(b.company)) return false;
+  const exactTitle = normalizeText(a.title) === normalizeText(b.title);
+  if (!exactTitle && similarity(a.title, b.title) < 0.5) return false;
+  const sa = span(a);
+  const sb = span(b);
+  // The same title may touch or slightly overrun (month-level dates are
+  // imprecise); a similar title must truly overlap, so a promotion that
+  // starts the year the old title ended stays its own role.
+  const slack = exactTitle ? 0.25 : -0.01;
+  if (sa && sb) return sa[0] <= sb[1] + slack && sb[0] <= sa[1] + slack;
+  // Without dates on both sides only an identical title is a safe match.
+  return exactTitle;
 }
 
 /** Case-insensitive unique skill list, keeping the first spelling. */
@@ -339,32 +366,70 @@ export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { 
   return { library: lib, report };
 }
 
-/** Fill in missing fields so older or hand-edited data still loads. */
-export function normalizeLibrary(input: unknown): CareerLibrary {
+/**
+ * Fill in missing fields so older or hand-edited data still loads. Records
+ * that can't be used (an achievement whose text isn't text, a credential of
+ * an unknown kind, a role that isn't an object) are dropped and counted in
+ * `skipped`.
+ */
+export function normalizeLibrary(input: unknown, skipped: { count: number } = { count: 0 }): CareerLibrary {
   const base = emptyLibrary();
-  if (!input || typeof input !== "object") return base;
-  const i = input as Partial<CareerLibrary>;
-  const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
-  const ach = (a: Partial<Achievement>): Achievement => ({
-    id: a.id || uid(),
-    text: String(a.text ?? ""),
-    skills: arr<string>(a.skills),
-    origin: (a.origin as Origin) ?? "manual",
-    createdAt: a.createdAt ?? Date.now(),
-    updatedAt: a.updatedAt ?? Date.now(),
-    usedIn: arr<string>(a.usedIn),
-    variants: arr(a.variants),
-  });
+  if (!input || typeof input !== "object" || Array.isArray(input)) return base;
+  const i = input as Record<string, unknown>;
+  const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+  const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  /** Keep the items `make` accepts; count the rest as skipped. */
+  const list = <T>(v: unknown, make: (x: Record<string, unknown>) => T | null): T[] => {
+    if (!Array.isArray(v)) return [];
+    const out: T[] = [];
+    for (const x of v) {
+      const made = isObj(x) ? make(x) : null;
+      if (made) out.push(made);
+      else skipped.count++;
+    }
+    return out;
+  };
+  const now = Date.now();
+  const ach = (a: Record<string, unknown>): Achievement | null => {
+    // Text may be blank while someone is still typing it; it must be text.
+    if (typeof a.text !== "string") return null;
+    const text = a.text;
+    return {
+      id: str(a.id) || uid(),
+      text,
+      skills: strings(a.skills),
+      origin: (["import", "manual", "application", "legacy", "sample"].includes(a.origin as string) ? a.origin : "manual") as Origin,
+      createdAt: num(a.createdAt, now),
+      updatedAt: num(a.updatedAt, now),
+      usedIn: strings(a.usedIn),
+      variants: list(a.variants, (v) => (typeof v.text === "string" ? { text: str(v.text), appId: str(v.appId), at: num(v.at, now) } : null)),
+    };
+  };
+  const variant = (v: Record<string, unknown>): Variant | null =>
+    typeof v.text === "string" ? { id: str(v.id) || uid(), text: str(v.text), label: str(v.label), createdAt: num(v.createdAt, now), usedIn: strings(v.usedIn) } : null;
+  const profile = isObj(i.profile) ? i.profile : {};
   return {
     version: 2,
-    profile: { ...base.profile, ...(i.profile ?? {}), links: arr<string>(i.profile?.links) },
-    headlines: arr<Variant>(i.headlines),
-    summaries: arr<Variant>(i.summaries),
-    roles: arr<Role>(i.roles).map((r) => ({ ...newRole(r), achievements: arr<Achievement>(r.achievements).map(ach) })),
-    projects: arr<Project>(i.projects).map((p) => ({ ...newProject(p), achievements: arr<Achievement>(p.achievements).map(ach) })),
-    loose: arr<Achievement>(i.loose).map(ach),
-    skills: arr<string>(i.skills),
-    credentials: arr<Credential>(i.credentials),
-    updatedAt: i.updatedAt ?? 0,
+    profile: { name: str(profile.name), email: str(profile.email), phone: str(profile.phone), location: str(profile.location), links: strings(profile.links) },
+    headlines: list(i.headlines, variant),
+    summaries: list(i.summaries, variant),
+    roles: list(i.roles, (r) => ({
+      ...newRole({ id: str(r.id) || undefined, company: str(r.company), title: str(r.title), location: str(r.location), start: str(r.start), end: str(r.end) }),
+      achievements: list(r.achievements, ach),
+    })),
+    projects: list(i.projects, (p) => ({
+      ...newProject({ id: str(p.id) || undefined, name: str(p.name), link: str(p.link), description: str(p.description) }),
+      achievements: list(p.achievements, ach),
+    })),
+    loose: list(i.loose, ach),
+    skills: strings(i.skills),
+    credentials: list(i.credentials, (c) =>
+      typeof c.title === "string" && (c.kind === "education" || c.kind === "certification")
+        ? { id: str(c.id) || uid(), kind: c.kind, title: str(c.title), org: str(c.org), year: str(c.year) }
+        : null,
+    ),
+    updatedAt: num(i.updatedAt, 0),
   };
 }

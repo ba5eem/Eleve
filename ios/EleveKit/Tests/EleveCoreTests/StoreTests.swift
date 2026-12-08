@@ -297,7 +297,7 @@ private func tempDir() -> URL {
         let (store, id) = try await storeWithSample()
         let view = try await store.flowView(id)
         #expect(view.job.title == "Senior Full-Stack Engineer")
-        #expect(Int(view.score.alignment) == 58, "the web shows 58 for the sample profile and posting")
+        #expect(Int(view.score.alignment) == 56, "the web gives partial credit for the JavaScript and TypeScript tenure requirement")
         #expect(!view.libraryEmpty)
         #expect(view.report.matchingSkills.contains("React"))
         #expect(!view.examplesToCheck.isEmpty)

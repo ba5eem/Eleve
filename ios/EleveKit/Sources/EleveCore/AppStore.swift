@@ -116,7 +116,13 @@ public final class AppStore {
             // the application and the library out of step.
             let record = try AppRecord(raw: app)
             let libraryChanged = lib != library
-            try await files.writeTogether(applicationID: record.id, application: app.text, career: libraryChanged ? lib.text : nil)
+            do {
+                try await files.writeTogether(applicationID: record.id, application: app.text, career: libraryChanged ? lib.text : nil)
+            } catch {
+                // A journal may still be on disk. Resume it before any further writes.
+                phase = .failed(String(describing: error))
+                throw error
+            }
             applications.removeAll { $0.id == record.id }
             applications.insert(record, at: 0)
             if libraryChanged { setLibrary(lib) }
@@ -286,6 +292,7 @@ public final class AppStore {
         let previous = queue
         let task = Task { @MainActor () async throws -> T in
             await previous?.value
+            guard phase == .ready else { throw StoreError.recoveryRequired }
             return try await work()
         }
         queue = Task { _ = try? await task.value }
@@ -295,10 +302,12 @@ public final class AppStore {
 
 public enum StoreError: Error, CustomStringConvertible {
     case noSuchApplication(String)
+    case recoveryRequired
 
     public var description: String {
         switch self {
         case .noSuchApplication(let id): "No application with id \(id)"
+        case .recoveryRequired: "Retry loading saved data before making another change."
         }
     }
 }

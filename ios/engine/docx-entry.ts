@@ -10,6 +10,7 @@ import "./polyfills.ts";
 import { toDocxBase64 } from "../../src/lib/export/docx.ts";
 import type { Resume } from "../../src/lib/types.ts";
 import { strFromU8, unzipSync } from "fflate";
+import { checkDocxExpansion } from "../../src/lib/docx-budget.ts";
 
 export function toDocx(resumeJson: string): Promise<string> {
   return toDocxBase64(JSON.parse(resumeJson) as Resume);
@@ -24,6 +25,7 @@ export function readDocx(base64: string): string {
   const bin = atob(base64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  checkDocxExpansion(bytes);
   const files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
   const xml = files["word/document.xml"];
   if (!xml) throw new Error("This isn't a Word document.");

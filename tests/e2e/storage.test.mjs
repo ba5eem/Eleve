@@ -197,3 +197,69 @@ test("erase removes migrated version 1 data from every store, and stale tabs can
   assert.doesNotMatch(everything, /Zebulon|zq@example/, "no copy of the old resume anywhere");
   await context.close();
 });
+
+test("a stale tab cannot write after an erase it never hears about (RE-01)", async () => {
+  const context = await newContext();
+  try {
+    await context.addInitScript(() => Object.defineProperty(window, "BroadcastChannel", { value: undefined }));
+    const a = await context.newPage();
+    await a.goto(`${BASE}/privacy/`);
+    await idbPut(a, CAREER, JSON.stringify({ state: { library: { profile: { name: "Old name" } }, migrated: true }, version: 2, rev: 1 }));
+    await a.goto(`${BASE}/library/`);
+    await a.getByLabel("Full name").waitFor();
+    const b = await openLibrary(context);
+    assert.equal(await b.getByLabel("Full name").inputValue(), "Old name");
+
+    a.once("dialog", (dialog) => dialog.accept());
+    await a.getByRole("button", { name: "Erase everything…" }).click();
+    await a.getByText("Everything was erased. You're starting fresh.").waitFor();
+    assert.equal((await careerOf(a)).rev, 1, "exercise the reused revision");
+    await b.getByLabel("Email").fill("stale@example.invalid");
+    await b.getByText(/changed in another tab/).waitFor();
+    assert.equal((await careerOf(a)).state.library.profile.name, "");
+    assert.doesNotMatch(JSON.stringify(await idbAll(a)), /Old name|stale@example/);
+  } finally {
+    await context.close();
+  }
+});
+
+test("older pending writes survive the upgrade (RE-02)", async () => {
+  const context = await newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/privacy/`);
+    const record = (name) => JSON.stringify({ state: { library: { profile: { name } }, migrated: true }, version: 2 });
+    await idbPut(page, CAREER, record("Committed name"));
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [`${CAREER}:pending`, record("Latest pending name")]);
+    await page.goto(`${BASE}/library/`);
+    await page.getByLabel("Full name").waitFor();
+    assert.equal(await page.getByLabel("Full name").inputValue(), "Latest pending name");
+    assert.equal((await careerOf(page)).state.library.profile.name, "Latest pending name");
+    assert.equal(await page.evaluate((k) => localStorage.getItem(k), `${CAREER}:pending`), null);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a denied IndexedDB open does not prevent writes to available localStorage (RE-03)", async () => {
+  const context = await newContext();
+  try {
+    await context.addInitScript(() => {
+      if (!sessionStorage.getItem("allow-idb")) {
+        IDBFactory.prototype.open = () => { throw new DOMException("Storage blocked by fixture", "SecurityError"); };
+      }
+    });
+    const page = await openLibrary(context);
+    await page.getByLabel("Full name").fill("Fallback edit");
+    await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.state.library.profile.name === "Fallback edit", CAREER);
+    await page.reload();
+    await page.getByLabel("Full name").waitFor();
+    assert.equal(await page.getByLabel("Full name").inputValue(), "Fallback edit");
+    await page.evaluate(() => sessionStorage.setItem("allow-idb", "1"));
+    await page.reload();
+    await page.getByLabel("Full name").waitFor();
+    assert.equal((await careerOf(page)).state.library.profile.name, "Fallback edit");
+  } finally {
+    await context.close();
+  }
+});

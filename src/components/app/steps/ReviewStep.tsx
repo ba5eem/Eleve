@@ -31,9 +31,13 @@ export function ReviewStep({ flow, onBack }: { flow: Flow; onBack: () => void })
     const snapshot = { resume: structuredClone(resume), draft: structuredClone(app.draft) };
     try {
       const { printed } = await downloadResume(snapshot.resume, f);
+      if (printed) {
+        toast(printed);
+        return;
+      }
       const label = `${FORMATS.find((x) => x.id === f)?.label ?? f} export`;
       transition((s) => finishExport({ app: saveVersion(s.app, s.lib, label, snapshot.resume), lib: s.lib }, snapshot.draft));
-      toast(printed ?? "Downloaded. This version is saved with the application.");
+      toast("Downloaded. This version is saved with the application.");
     } catch (e) {
       console.error(e);
       toast("Export failed. Please try again.");

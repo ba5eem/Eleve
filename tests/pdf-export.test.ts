@@ -4,15 +4,19 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { toPdfBlob } from "../src/lib/export/pdf.ts";
 import { planPdf, nonStandardChars, pdfSafeText } from "../src/lib/export/pdf-plan.ts";
 import { normalizeResume } from "../src/lib/resume.ts";
 import type { Resume } from "../src/lib/types.ts";
 
+const { version: fontVersion } = createRequire(import.meta.url)("dejavu-fonts-ttf/package.json");
+const fontDir = `public/fonts/${fontVersion}`;
+
 // The coverage table and fonts are copied by `node scripts/copy-assets.mjs` (prebuild).
-if (!existsSync("public/fonts/dejavu-coverage.json")) execFileSync(process.execPath, ["scripts/copy-assets.mjs"]);
-const coverage = JSON.parse(readFileSync("public/fonts/dejavu-coverage.json", "utf8")) as [number, number][];
-const fonts = { regular: readFileSync("public/fonts/DejaVuSans.ttf").toString("base64"), bold: readFileSync("public/fonts/DejaVuSans-Bold.ttf").toString("base64") };
+if (!existsSync(`${fontDir}/dejavu-coverage.json`)) execFileSync(process.execPath, ["scripts/copy-assets.mjs"]);
+const coverage = JSON.parse(readFileSync(`${fontDir}/dejavu-coverage.json`, "utf8")) as [number, number][];
+const fonts = { regular: readFileSync(`${fontDir}/DejaVuSans.ttf`).toString("base64"), bold: readFileSync(`${fontDir}/DejaVuSans-Bold.ttf`).toString("base64") };
 const hasPdftotext = (() => {
   try {
     execFileSync("pdftotext", ["-v"], { stdio: "ignore" });

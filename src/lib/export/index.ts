@@ -1,3 +1,4 @@
+import { version as fontVersion } from "dejavu-fonts-ttf/package.json";
 import type { Resume } from "../types";
 import { fileBaseName } from "../resume";
 import { toMarkdown, toPlainText } from "./text";
@@ -35,11 +36,11 @@ async function pdfBlob(r: Resume): Promise<Blob> {
   const { toPdfBlob } = await import("./pdf");
   const text = toPlainText(r);
   if (!nonStandardChars(text).length) return toPdfBlob(r);
-  const coverage = await fetchJson<[number, number][]>("/fonts/dejavu-coverage.json");
+  const coverage = await fetchJson<[number, number][]>(`/fonts/${fontVersion}/dejavu-coverage.json`);
   const plan = planPdf(text, coverage);
   if (plan.kind === "print") throw new PdfNeedsPrintError(plan.chars);
   if (plan.kind === "standard") return toPdfBlob(r);
-  const [regular, bold] = await Promise.all([fetchBase64("/fonts/DejaVuSans.ttf"), fetchBase64("/fonts/DejaVuSans-Bold.ttf")]);
+  const [regular, bold] = await Promise.all([fetchBase64(`/fonts/${fontVersion}/DejaVuSans.ttf`), fetchBase64(`/fonts/${fontVersion}/DejaVuSans-Bold.ttf`)]);
   return toPdfBlob(r, { regular, bold });
 }
 

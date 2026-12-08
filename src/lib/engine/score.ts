@@ -1,8 +1,9 @@
 import type { Resume } from "../types.ts";
 import { analyzeResume, type AtsCheck } from "../ats.ts";
 import { aliasRegex, extractKeywords } from "../keywords.ts";
-import { degreeLevel, KIND_WEIGHT, yearsIn, type JobProfile, type RequirementKind } from "./job.ts";
+import { KIND_WEIGHT, type JobProfile, type RequirementKind, type Requirement } from "./job.ts";
 import { yearsOfExperience } from "./career.ts";
+import { credentialEvidence, skillTenure } from "./match.ts";
 import { mentions, sharedFamily, skillsIn } from "./skills.ts";
 import { overlap, sharedTokens, tokenSet } from "./text.ts";
 
@@ -81,17 +82,11 @@ function contentLines(r: Resume): string[] {
   return [r.basics.summary, ...r.experience.flatMap((e) => e.bullets), ...r.sections.flatMap((s) => s.items), ...r.education.map((e) => `${e.degree} ${e.school}`)].filter((x) => x.trim());
 }
 
-/**
- * Years the resume shows for some skills: the span of jobs whose title or
- * bullets name one, or the longest duration a bullet states for it. With no
- * skills, total experience.
- */
-function resumeYears(r: Resume, skills: string[]): number {
-  if (!skills.length) return yearsOfExperience(r.experience);
-  const shows = (t: string) => skills.some((s) => mentions(t.toLowerCase(), s));
-  const jobs = r.experience.filter((e) => shows(e.role) || e.bullets.some(shows));
-  const stated = contentLines(r).filter(shows).map((l) => yearsIn(l) ?? 0);
-  return Math.max(yearsOfExperience(jobs), ...stated, 0);
+function resumeYears(r: Resume, req: Requirement): number {
+  if (!req.skills.length) return yearsOfExperience(r.experience);
+  const roles = r.experience.map((e) => ({ ...e, title: e.role, examples: e.bullets.map((text) => ({ text })) }));
+  const other = [r.basics.summary, ...r.sections.flatMap((s) => s.items)].map((text) => ({ text }));
+  return skillTenure(req, roles, other);
 }
 
 const pct = (got: number, max: number) => (max ? Math.round((got / max) * 100) : 0);
@@ -104,7 +99,17 @@ export function scoreResume(r: Resume, job: JobProfile): ScoreBreakdown {
   const warnings: string[] = [];
 
   // --- Requirement coverage -------------------------------------------
+  const education = r.education.map((e) => ({ id: e.id, kind: "education" as const, title: e.degree, org: e.school, year: e.year }));
   const requirements: RequirementScore[] = job.requirements.map((req) => {
+    if (req.category === "education") {
+      const evidence = credentialEvidence(req, education, yearsOfExperience(r.experience)).sort((a, b) => b.score - a.score)[0];
+      return {
+        id: req.id, text: req.text, kind: req.kind,
+        credit: evidence?.score ?? 0,
+        status: evidence?.strength === "exact" ? "shown" : evidence ? "related" : "missing",
+        why: evidence?.reason ?? "No matching education shown",
+      };
+    }
     if (req.skills.length) {
       const per = req.skills.map((s) => {
         if (mentions(content, s)) return { s, c: 1, st: "shown" as const };
@@ -155,14 +160,12 @@ export function scoreResume(r: Resume, job: JobProfile): ScoreBreakdown {
       why: credit ? `Similar wording in your resume (${bestShared.slice(0, 3).join(", ")})` : "No similar wording",
     };
   });
-  // Naming a skill isn't meeting "5+ years of it", and the right subject at a
-  // lower level isn't the degree asked for: cap those at partial credit.
-  const topDegree = Math.max(0, ...r.education.map((e) => degreeLevel(e.degree)));
+  // Naming a skill is not sufficient evidence of the required duration.
   job.requirements.forEach((req, i) => {
     const got = requirements[i];
     if (got.credit === 0) return;
     if (req.years != null) {
-      const have = resumeYears(r, req.skills);
+      const have = resumeYears(r, req);
       if (have < req.years) {
         const what = req.skills.length ? ` with ${req.skills.join(" or ")}` : "";
         requirements[i] = {
@@ -173,10 +176,6 @@ export function scoreResume(r: Resume, job: JobProfile): ScoreBreakdown {
         };
         return;
       }
-    }
-    if (req.category === "education") {
-      const want = degreeLevel(req.text, "lowest");
-      if (want > 0 && topDegree < want) requirements[i] = { ...got, credit: Math.min(got.credit, 0.5), status: "related", why: "Your degree is below the level the posting asks for" };
     }
   });
   const reqMax = requirements.reduce((s, r) => s + KIND_WEIGHT[r.kind], 0);

@@ -51,7 +51,7 @@ function normalizeDraft(input: unknown): Draft | null {
 }
 
 /** Make an application read from a file safe to load. Returns null if it has no id. */
-export function normalizeApplication(input: unknown, now = Date.now()): Application | null {
+export function normalizeApplication(input: unknown, now = Date.now(), skipped?: { count: number }): Application | null {
   if (!isObj(input)) return null;
   const id = str(input.id).trim();
   if (!id) return null;
@@ -81,9 +81,13 @@ export function normalizeApplication(input: unknown, now = Date.now()): Applicat
     history: arr<unknown>(input.history)
       .filter(isObj)
       .map((h) => ({ at: num(h.at, createdAt), label: str(h.label), alignment: num(h.alignment, 0), readiness: num(h.readiness, 0) })),
-    versions: arr<unknown>(input.versions)
-      .filter((v): v is Record<string, unknown> => isObj(v) && isObj(v.resume))
-      .map((v, i) => ({ id: str(v.id, `${id}-v${i + 1}`), at: num(v.at, createdAt), label: str(v.label), resume: normalizeResume(v.resume as never), alignment: num(v.alignment, 0), readiness: num(v.readiness, 0) })),
+    versions: arr<unknown>(input.versions).flatMap((v, i) => {
+      if (!isObj(v) || !isResumeRecord(v.resume)) {
+        if (skipped) skipped.count++;
+        return [];
+      }
+      return [{ id: str(v.id, `${id}-v${i + 1}`), at: num(v.at, createdAt), label: str(v.label), resume: normalizeResume(v.resume), alignment: num(v.alignment, 0), readiness: num(v.readiness, 0) }];
+    }),
   };
   if (Array.isArray(input.statusLog)) app.statusLog = arr<unknown>(input.statusLog).filter(isObj).map((s) => ({ status: oneOf<AppStatus>(s.status, STATUSES.map((x) => x.id), "draft"), at: num(s.at, createdAt) }));
   if (Array.isArray(input.extras)) app.extras = arr<Extra>(input.extras).filter((e) => isObj(e) && typeof e.id === "string" && typeof e.text === "string");
@@ -93,7 +97,32 @@ export function normalizeApplication(input: unknown, now = Date.now()): Applicat
 /** The newest backup format this code reads. */
 export const BACKUP_VERSION = 2;
 
-const looksLikeResume = (v: unknown) => isObj(v) && isObj(v.basics);
+/** Older resumes may omit sections, but any supplied section must be usable. */
+function isResumeRecord(input: unknown): input is Parameters<typeof normalizeResume>[0] {
+  if (!isObj(input)) return false;
+  const strings = (value: unknown) => value == null || Array.isArray(value) && value.every((item) => typeof item === "string");
+  const validFields = (value: unknown, fields: string[]) =>
+    isObj(value) && fields.every((field) => value[field] == null || typeof value[field] === "string");
+  const basics = input.basics;
+  if (basics != null && (!isObj(basics) ||
+      !validFields(basics, ["name", "email", "phone", "location", "headline", "summary"]) ||
+      !strings(basics.links))) return false;
+  if (input.job != null && !validFields(input.job, ["title", "company", "url", "posting"])) return false;
+  for (const [section, fields, list] of [
+    ["experience", ["company", "role", "location", "start", "end"], "bullets"],
+    ["skills", ["name"], "items"],
+    ["education", ["school", "degree", "year"], ""],
+    ["sections", ["title"], "items"],
+  ] as const) {
+    const items = input[section];
+    if (items == null) continue;
+    if (!Array.isArray(items) || !items.every((item) =>
+      isObj(item) && validFields(item, ["id", ...fields]) && (!list || strings(item[list])))) return false;
+  }
+  return true;
+}
+
+const looksLikeResume = (v: unknown) => isObj(v) && isObj(v.basics) && isResumeRecord(v);
 const looksLikeSnippet = (v: unknown) => isObj(v) && typeof v.text === "string" && typeof v.kind === "string";
 
 /**
@@ -105,13 +134,14 @@ export function backupProblem(data: unknown): string | null {
   if (isObj(data) && "version" in data && (typeof data.version !== "number" || !Number.isInteger(data.version))) return "That backup's version isn't one Elevé knows.";
   if (isObj(data) && typeof data.version === "number" && data.version > BACKUP_VERSION) return "That backup was made by a newer version of Elevé. Update the app, then restore it.";
   if (isObj(data) && data.version === 2) {
+    if (data.app !== "eleve" && (!isObj(data.library) || data.library.version !== 2 || !Array.isArray(data.library.roles))) return "That file isn't an Elevé backup.";
     if (!isObj(data.library)) return "That backup has no career library in it.";
     if ("applications" in data && !Array.isArray(data.applications)) return "That backup's applications are damaged.";
     return null;
   }
   if (isObj(data) && typeof data.version === "number" && data.version !== 1) return "That backup's version isn't one Elevé knows.";
   // Version 1: { app, resumes, library: snippets }, a bare list of resumes, or one resume.
-  if (Array.isArray(data)) return data.length && data.every(looksLikeResume) ? null : "That file isn't an Elevé backup.";
+  if (Array.isArray(data)) return data.length && data.some(looksLikeResume) ? null : "That file isn't an Elevé backup.";
   if (!isObj(data)) return "That file isn't an Elevé backup.";
   if (looksLikeResume(data)) return null;
   const resumes = Array.isArray(data.resumes) ? data.resumes : null;
@@ -135,7 +165,7 @@ export function readBackup(data: unknown): BackupContents | null {
     const skipped = { count: 0 };
     const library = normalizeLibrary(data.library, skipped);
     const raw = arr<unknown>(data.applications);
-    const applications = raw.map((a) => normalizeApplication(a)).filter((a): a is Application => !!a);
+    const applications = raw.map((a) => normalizeApplication(a, Date.now(), skipped)).filter((a): a is Application => !!a);
     return { format: "v2", library, applications, resumes: 0, skipped: skipped.count + raw.length - applications.length };
   }
   const list = Array.isArray(data) ? data : isObj(data) && Array.isArray(data.resumes) ? data.resumes : isObj(data) && isObj(data.basics) ? [data] : [];

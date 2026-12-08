@@ -32,6 +32,7 @@ import { create } from "zustand";
 const DB_NAME = "eleve";
 const STORE = "kv";
 const CHANNEL = "eleve-storage";
+const GENERATION = "eleve:generation";
 
 export type KeyHealth =
   /** Loaded and saving normally. */
@@ -42,6 +43,8 @@ export type KeyHealth =
   | "newer"
   /** The saved data couldn't be read; a copy was kept and the app started empty. */
   | "recovered"
+  /** IndexedDB recovered and contains a different copy from localStorage. */
+  | "fallback"
   /** The last save failed. */
   | "failed";
 
@@ -167,7 +170,7 @@ export async function readRaw(name: string): Promise<string | null> {
 
 // --- Cross-tab notices -----------------------------------------------------
 
-type Notice = { type: "saved"; name: string; rev: number } | { type: "erased" };
+type Notice = { type: "saved"; name: string; rev: number; generation: string | null } | { type: "erased" };
 const channel: BroadcastChannel | null = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
 const reloaders = new Map<string, () => void>();
 
@@ -182,10 +185,9 @@ channel?.addEventListener("message", (e: MessageEvent<Notice>) => {
   for (const name of names) {
     const k = keys.get(name);
     if (!k || k.health === "newer") continue;
-    if (n.type === "saved" && (k.rev ?? 0) >= n.rev) continue;
+    if (n.type === "saved" && k.generation === n.generation && (k.rev ?? 0) >= n.rev) continue;
     // Changes not yet saved here would conflict: let the write find out.
     if (k.queued != null || k.writing) continue;
-    if (n.type === "erased") k.rev = 0;
     reloaders.get(name)?.();
   }
 });
@@ -195,6 +197,8 @@ channel?.addEventListener("message", (e: MessageEvent<Notice>) => {
 interface KeyState {
   /** Revision this tab last read or wrote; null until the key was read. */
   rev: number | null;
+  generation: string | null;
+  backend: "idb" | "local";
   health: KeyHealth;
   /** Latest value waiting to be written (writes are coalesced). */
   queued: string | null;
@@ -203,7 +207,7 @@ interface KeyState {
 const keys = new Map<string, KeyState>();
 const keyState = (name: string) => {
   let k = keys.get(name);
-  if (!k) keys.set(name, (k = { rev: null, health: "ok", queued: null, writing: null }));
+  if (!k) keys.set(name, (k = { rev: null, generation: null, backend: "local", health: "ok", queued: null, writing: null }));
   return k;
 };
 function mark(name: string, health: KeyHealth) {
@@ -218,40 +222,65 @@ function mark(name: string, health: KeyHealth) {
 async function load(name: string, version: number): Promise<StorageValue<unknown> | null> {
   const k = keyState(name);
   let raw: string | null;
-  let fromIdb = hasIdb();
+  let keptFallback = false;
+  const ls = safeLocal();
+  k.backend = hasIdb() ? "idb" : "local";
   try {
-    if (fromIdb) {
+    if (k.backend === "idb") {
       requestPersistentStorage();
-      raw = await idbGet(name);
-      if (raw == null) {
-        // One-time move from localStorage (earlier versions of the app).
-        const legacy = safeLocal()?.getItem(name) ?? null;
-        if (legacy != null) {
-          await idbPut(name, legacy);
-          safeLocal()?.removeItem(name);
-          raw = legacy;
-        }
-      }
-    } else raw = safeLocal()?.getItem(name) ?? null;
+      const record = await transact<{ raw: string | null; generation: string | null; moved: string | null; keptFallback: boolean }>("readwrite", (store, done) => {
+        const generation = store.get(GENERATION);
+        const value = store.get(name);
+        value.onsuccess = () => {
+          const stored = (value.result as string | undefined) ?? null;
+          // A clear invalidates older fallback data even if its removal failed.
+          const epoch = (generation.result as string | undefined) ?? null;
+          const fallback = (ls?.getItem(GENERATION) ?? null) === epoch ? ls?.getItem(name) ?? null : null;
+          const moved = stored == null ? fallback : null;
+          const keptFallback = stored != null && fallback != null && stored !== fallback;
+          if (moved != null) store.put(moved, name);
+          done({ raw: stored ?? moved, generation: epoch, moved, keptFallback });
+        };
+      });
+      k.generation = record.generation;
+      raw = record.raw;
+      keptFallback = record.keptFallback;
+      if (record.moved != null && ls?.getItem(name) === record.moved) ls.removeItem(name);
+    } else {
+      k.generation = ls?.getItem(GENERATION) ?? null;
+      raw = ls?.getItem(name) ?? null;
+    }
   } catch {
-    // Private mode or blocked IndexedDB: localStorage only.
-    fromIdb = false;
-    raw = safeLocal()?.getItem(name) ?? null;
+    // Keep using the fallback for writes as long as this is the loaded copy.
+    k.backend = "local";
+    k.generation = ls?.getItem(GENERATION) ?? null;
+    raw = ls?.getItem(name) ?? null;
   }
   k.rev = revOf(raw);
 
-  // A write-ahead copy from a tab that closed mid-save wins, but only if it
-  // was based on what is saved now.
   const pending = readPending(name);
-  if (pending && pending.base === k.rev && k.rev >= 0) {
-    try {
-      await commit(name, pending.value, fromIdb);
-      raw = pending.value;
-    } catch {
-      /* keep the saved copy */
+  if (pending) {
+    const currentGeneration = pending.generation === k.generation;
+    const legacy = pending.base == null;
+    const eligible = currentGeneration && (legacy ? k.rev === 0 : pending.base === k.rev) && k.rev >= 0;
+    if (eligible && versionOf(raw) <= version && versionOf(pending.value) === version) {
+      try {
+        await commit(name, pending.value);
+        raw = pending.value;
+        clearPending(name, pending.raw);
+      } catch {
+        // Leave the exact pending bytes available for the next successful load.
+        mark(name, "failed");
+        return parseStored(raw);
+      }
+    } else if (!currentGeneration || (!legacy && pending.base !== k.rev)) {
+      clearPending(name, pending.raw);
+    } else {
+      // A newer or unreadable envelope should stay available for recovery.
+      mark(name, "newer");
+      return parseStored(raw);
     }
   }
-  clearPending(name);
 
   if (raw == null) {
     mark(name, "ok");
@@ -264,7 +293,7 @@ async function load(name: string, version: number): Promise<StorageValue<unknown
   } catch {
     // Keep the bytes before anything can replace them.
     try {
-      if (fromIdb) await idbPut(unreadableKey(name), raw);
+      if (k.backend === "idb") await idbPut(unreadableKey(name), raw);
       else safeLocal()?.setItem(unreadableKey(name), raw);
     } catch {
       // Couldn't keep a copy: don't let a save replace the original either.
@@ -278,28 +307,30 @@ async function load(name: string, version: number): Promise<StorageValue<unknown
     mark(name, "newer");
     return null;
   }
-  mark(name, "ok");
+  mark(name, keptFallback ? "fallback" : "ok");
   return { state: parsed.state, version: parsed.version };
 }
 
 /** Write `value` if the saved revision is still `k.rev`; returns the new revision. */
-async function commit(name: string, value: string, idb = hasIdb()): Promise<number> {
+async function commit(name: string, value: string): Promise<number> {
   const k = keyState(name);
   const base = k.rev ?? 0;
   const next = Math.max(base, 0) + 1;
   const record = withRev(value, next);
-  if (idb) {
+  const generation = k.generation;
+  if (k.backend === "idb") {
     await transact<void>("readwrite", (s, done, abort) => {
+      const epoch = s.get(GENERATION);
       const r = s.get(name);
       r.onsuccess = () => {
-        if (revOf((r.result as string | undefined) ?? null) !== base) return abort(new ConflictError());
+        if ((epoch.result ?? null) !== generation || revOf((r.result as string | undefined) ?? null) !== base) return abort(new ConflictError());
         s.put(record, name).onsuccess = () => done();
       };
     });
   } else {
     const ls = safeLocal();
     if (!ls) throw new Error("No storage");
-    if (revOf(ls.getItem(name)) !== base) throw new ConflictError();
+    if (ls.getItem(GENERATION) !== generation || revOf(ls.getItem(name)) !== base) throw new ConflictError();
     ls.setItem(name, record);
   }
   k.rev = next;
@@ -317,26 +348,49 @@ function withRev(value: string, rev: number): string {
   return JSON.stringify({ ...r, rev });
 }
 
-function readPending(name: string): { base: number; value: string } | null {
+function parseStored(raw: string | null): Record_ | null {
   try {
-    const raw = safeLocal()?.getItem(pendingKey(name));
-    if (!raw) return null;
-    const p = JSON.parse(raw) as { base: number; value: string };
-    return typeof p.base === "number" && typeof p.value === "string" ? p : null;
+    const parsed = raw == null ? null : JSON.parse(raw);
+    return parsed && typeof parsed === "object" && "state" in parsed ? parsed : null;
   } catch {
     return null;
   }
 }
-function writePending(name: string, base: number, value: string) {
+
+function versionOf(raw: string | null): number {
+  return parseStored(raw)?.version ?? 0;
+}
+
+function readPending(name: string): { raw: string; base: number | null; generation: string | null; value: string } | null {
   try {
-    safeLocal()?.setItem(pendingKey(name), JSON.stringify({ base, value }));
+    const raw = safeLocal()?.getItem(pendingKey(name));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.base === "number" && typeof parsed.value === "string")
+      return { raw, base: parsed.base, generation: parsed.generation ?? null, value: parsed.value };
+    // Pre-revision builds stored the Zustand envelope directly.
+    return parseStored(raw) ? { raw, base: null, generation: null, value: raw } : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePending(name: string, key: KeyState, value: string): string {
+  const pending = JSON.stringify({ base: key.rev, generation: key.generation, value });
+  try {
+    const ls = safeLocal();
+    // The synchronous copy must not outlive an erase in another tab.
+    if (ls?.getItem(GENERATION) === key.generation) ls.setItem(pendingKey(name), pending);
   } catch {
     /* quota or blocked: IndexedDB alone */
   }
+  return pending;
 }
-function clearPending(name: string) {
+
+function clearPending(name: string, value: string) {
   try {
-    safeLocal()?.removeItem(pendingKey(name));
+    const ls = safeLocal();
+    if (ls?.getItem(pendingKey(name)) === value) ls.removeItem(pendingKey(name));
   } catch {
     /* ignore */
   }
@@ -350,13 +404,14 @@ function flush(name: string): Promise<void> {
     while (k.queued != null && k.health !== "conflict" && k.health !== "newer") {
       const value = k.queued;
       k.queued = null;
+      const pending = writePending(name, k, value);
       try {
         const rev = await commit(name, value);
-        if (k.queued == null) clearPending(name);
-        if (k.health !== "recovered") mark(name, "ok");
-        channel?.postMessage({ type: "saved", name, rev } satisfies Notice);
+        clearPending(name, pending);
+        if (k.health !== "recovered" && k.health !== "fallback") mark(name, "ok");
+        channel?.postMessage({ type: "saved", name, rev, generation: k.generation } satisfies Notice);
       } catch (e) {
-        clearPending(name);
+        if (e instanceof ConflictError) clearPending(name, pending);
         k.queued = null;
         mark(name, e instanceof ConflictError ? "conflict" : "failed");
       }
@@ -371,7 +426,7 @@ function save(name: string, value: string) {
   // Not read yet, or saving is paused: don't write.
   if (k.rev == null || k.health === "conflict" || k.health === "newer") return Promise.resolve();
   k.queued = value;
-  writePending(name, k.rev, value);
+  writePending(name, k, value);
   return flush(name);
 }
 
@@ -397,13 +452,14 @@ export async function settle(): Promise<void> {
 export async function eraseKeys(only?: string[]): Promise<boolean> {
   await settle();
   let ok = true;
+  const generation = crypto.randomUUID();
   if (hasIdb()) {
     try {
       await transact<void>("readwrite", (s, done) => {
         if (only) {
           only.forEach((n) => s.delete(n));
-          done();
-        } else s.clear().onsuccess = () => done();
+        } else s.clear();
+        s.put(generation, GENERATION).onsuccess = () => done();
       });
     } catch {
       ok = false;
@@ -418,11 +474,13 @@ export async function eraseKeys(only?: string[]): Promise<boolean> {
         if (key && (only ? only.some((n) => key === n || key === pendingKey(n)) : key.startsWith("eleve:"))) doomed.push(key);
       }
       doomed.forEach((key) => ls.removeItem(key));
+      ls.setItem(GENERATION, generation);
     } catch {
       ok = false;
     }
   }
   for (const [name, k] of keys) {
+    k.generation = generation;
     if (only && !only.includes(name)) continue;
     k.rev = 0;
     k.queued = null;
@@ -435,4 +493,8 @@ export async function eraseKeys(only?: string[]): Promise<boolean> {
 /** The unreadable copy of a key, if one was kept. */
 export async function readUnreadable(name: string): Promise<string | null> {
   return readRaw(unreadableKey(name));
+}
+
+export function readFallback(name: string): string | null {
+  return safeLocal()?.getItem(name) ?? null;
 }

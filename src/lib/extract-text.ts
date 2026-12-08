@@ -59,7 +59,7 @@ export async function extractText(file: File, { signal }: { signal?: AbortSignal
 
 async function extractPdf(file: File, signal?: AbortSignal): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = `${BASE_PATH}/pdf.worker.min.mjs`;
+  pdfjs.GlobalWorkerOptions.workerSrc = `${BASE_PATH}/pdf.worker.${pdfjs.version}.min.mjs`;
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   const stop = () => void task.destroy();
   signal?.addEventListener("abort", stop, { once: true });
@@ -100,9 +100,23 @@ async function extractPdf(file: File, signal?: AbortSignal): Promise<string> {
 }
 
 async function extractDocx(file: File, signal?: AbortSignal): Promise<string> {
-  const mammoth = await import("mammoth");
   const buffer = await file.arrayBuffer();
   checkCancelled(signal);
-  const { value } = await mammoth.extractRawText({ arrayBuffer: buffer });
-  return value;
+  const worker = new Worker(`${BASE_PATH}/docx-reader.js`);
+  let cancel: () => void = () => {};
+  try {
+    return await new Promise<string>((resolve, reject) => {
+      cancel = () => reject(new ExtractError("Reading was cancelled.", "cancelled"));
+      signal?.addEventListener("abort", cancel, { once: true });
+      worker.onmessage = ({ data }: MessageEvent<{ text: string } | { error: string }>) => {
+        if ("error" in data) reject(new Error(data.error));
+        else resolve(data.text);
+      };
+      worker.onerror = () => reject(new Error("That Word document couldn't be read."));
+      worker.postMessage(buffer, [buffer]);
+    });
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+    worker.terminate();
+  }
 }

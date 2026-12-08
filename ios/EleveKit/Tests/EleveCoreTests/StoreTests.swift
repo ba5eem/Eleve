@@ -207,6 +207,35 @@ private func tempDir() -> URL {
         #expect(!FileManager.default.fileExists(atPath: journal.path))
     }
 
+    @Test func failedJournalWriteBlocksEraseUntilRecovery() async throws {
+        let dir = tempDir()
+        let store = AppStore(directory: dir, legacy: nil)
+        await store.load()
+        try await store.useSampleLibrary()
+        let id = try await store.createApplication(posting: posting)
+        try await store.goStep(id, .review)
+
+        let fm = FileManager.default
+        let appFile = dir.appending(path: "applications/\(id).json")
+        let original = dir.appending(path: "original.json")
+        try fm.moveItem(at: appFile, to: original)
+        try fm.createDirectory(at: appFile, withIntermediateDirectories: false)
+        await #expect(throws: (any Error).self) { try await store.finishExport(id, label: "Test") }
+        let journal = await FileStore(root: dir).journalFile
+        #expect(fm.fileExists(atPath: journal.path))
+        await #expect(throws: StoreError.self) { try await store.startFresh() }
+
+        try fm.removeItem(at: appFile)
+        try fm.moveItem(at: original, to: appFile)
+        await store.load()
+        #expect(store.phase == .ready)
+        #expect(!fm.fileExists(atPath: journal.path))
+        try await store.startFresh()
+        let next = AppStore(directory: dir, legacy: nil)
+        await next.load()
+        #expect(next.applications.isEmpty)
+    }
+
     @Test func startingFreshErasesEverythingAndStaysErased() async throws {
         let engine = try Engine()
         let library = try engine.callRaw("sampleLibrary", [])
@@ -268,7 +297,7 @@ private func tempDir() -> URL {
         let (store, id) = try await storeWithSample()
         let view = try await store.flowView(id)
         #expect(view.job.title == "Senior Full-Stack Engineer")
-        #expect(Int(view.score.alignment) == 58, "the web shows 58 for the sample profile and posting")
+        #expect(Int(view.score.alignment) == 56, "the web gives partial credit for the JavaScript and TypeScript tenure requirement")
         #expect(!view.libraryEmpty)
         #expect(view.report.matchingSkills.contains("React"))
         #expect(!view.examplesToCheck.isEmpty)

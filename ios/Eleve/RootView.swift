@@ -12,7 +12,13 @@ struct RootView: View {
         case .loading:
             LaunchView()
         case .failed(let message):
-            ContentUnavailableView("Elevé couldn't start", systemImage: "exclamationmark.triangle", description: Text(message))
+            ContentUnavailableView {
+                Label("Elevé couldn't load saved data", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Retry") { Task { await store.load() } }
+            }
         case .ready:
             NavigationStack(path: $router.path) {
                 HomeView()

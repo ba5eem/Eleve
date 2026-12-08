@@ -223,9 +223,9 @@ test("discovering a new achievement raises alignment, explains why, and saves it
   await page.getByText(/Kubernetes or Terraform/).first().waitFor();
   await addExample(page, "Moved 12 services onto Kubernetes using Terraform modules, cutting provisioning time by 60%.");
   await page.waitForFunction((b) => Number(document.querySelector("aside .text-4xl")?.textContent) > b, before);
-  assert.ok(await page.getByText(/Now supports “Hands-on experience with Kubernetes and Terraform”/).isVisible());
+  await page.getByText(/Now supports “Hands-on experience with Kubernetes and Terraform”/).waitFor();
   await page.goto(`${BASE}/library/`);
-  assert.ok(await page.locator("textarea").filter({ hasText: "Moved 12 services onto Kubernetes" }).count());
+  await page.locator("textarea").filter({ hasText: "Moved 12 services onto Kubernetes" }).waitFor();
 });
 
 test("reusing achievements from a previous application, without re-entering anything", async () => {

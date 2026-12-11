@@ -90,7 +90,10 @@ final class JourneyTests: XCTestCase {
         let bullets = app.textFields["Reduced month-end reporting time from 3 days to 4 hours"]
         bullets.tap()
         bullets.typeText("Moved 40 services to Kubernetes with Terraform, cutting deploy time by 60%")
-        tap("Add")
+        // The form's own Add: on iPad the library's Add buttons stay on screen behind the sheet.
+        let add = app.navigationBars["Add a role"].buttons["Add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "No Add button on the form")
+        add.tap()
         expectText("Platform Engineer, Harbor Labs")
 
         app.navigationBars.buttons.firstMatch.tap()

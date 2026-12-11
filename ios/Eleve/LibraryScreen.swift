@@ -452,6 +452,8 @@ struct RoleFormSheet: View {
             }
             .navigationTitle(role == nil ? "Add a role" : "Edit role")
             .navigationBarTitleDisplayMode(.inline)
+            // Typed text isn't thrown away by a stray swipe or, on iPad, a tap outside the sheet.
+            .interactiveDismissDisabled(!bullets.isEmpty || !fields.title.isEmpty || !fields.company.isEmpty)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

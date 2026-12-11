@@ -482,6 +482,7 @@ struct ImportSheet: View {
     let done: (String) -> Void
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode = 0
     @State private var text = ""
     @State private var picking = false
@@ -505,7 +506,21 @@ struct ImportSheet: View {
         }
     }
 
-    private var start: some View {
+    /// Pasting keeps "Read my resume" in a bar above the keyboard: at the
+    /// largest text sizes a button under the field ends up behind it.
+    @ViewBuilder private var start: some View {
+        if mode == 1 {
+            startScroll.bottomAction {
+                Button("Read my resume") { parse(text) }
+                    .buttonStyle(.elevePrimary)
+                    .disabled(text.split(whereSeparator: \.isWhitespace).count < 20 || busy)
+            }
+        } else {
+            startScroll
+        }
+    }
+
+    private var startScroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("We'll read your roles, achievements, skills and education so you never have to type them again. The file is read on this iPhone and never uploaded.")
@@ -526,12 +541,9 @@ struct ImportSheet: View {
                     .card()
                 } else {
                     TextField("Paste the full text of your resume…", text: $text, axis: .vertical)
-                        .lineLimit(10...20)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4...8 : 10...20)
                         .scaledFont(size: 14, design: .monospaced)
                         .card(padding: 12)
-                    Button("Read my resume") { parse(text) }
-                        .buttonStyle(.elevePrimary)
-                        .disabled(text.split(whereSeparator: \.isWhitespace).count < 20 || busy)
                 }
                 if let error {
                     Text(error).scaledFont(size: 14).foregroundStyle(Theme.bad)
@@ -541,6 +553,7 @@ struct ImportSheet: View {
             }
             .pageContent()
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func result(_ p: ImportPreview, _ incoming: RawJSON) -> some View {

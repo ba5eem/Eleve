@@ -260,3 +260,45 @@ test("a malformed saved version is skipped while the rest of the backup is resto
   assert.equal(restored.skipped, 1);
   assert.equal(readBackup({ version: 2, library: {} }), null);
 });
+
+test("pay and job-detail lines are never requirements (QA-02)", () => {
+  const job = parseJob(`Staff Accountant
+Northwind Logistics
+
+Requirements
+- BS in Accounting or Finance
+- 1.5+ years of general ledger accounting experience
+Salary: $65,000 - $75,000 per year
+- Pay range: $28–$34 an hour
+Location: Denver, CO (hybrid)
+Job type: Full-time
+- Excel experience required`);
+  const texts = job.requirements.map((r) => r.text);
+  assert.deepEqual(texts, [
+    "BS in Accounting or Finance",
+    "1.5+ years of general ledger accounting experience",
+    "Excel experience required",
+  ]);
+  // A money figure that is part of the work stays.
+  const budget = parseJob("Marketing Manager\n\nResponsibilities\n- Own the quarterly plan and a $1.2M budget");
+  assert.equal(budget.requirements[0]?.text, "Own the quarterly plan and a $1.2M budget");
+});
+
+test("duties headings start a responsibilities section (QA-03)", () => {
+  for (const heading of ["Key duties", "Duties:", "Main duties", "Essential Duties and Responsibilities", "Key accountabilities", "What you'll be doing"]) {
+    const job = parseJob(`Staff Accountant
+Northwind Logistics
+
+${heading}
+- Prepare monthly journal entries and account reconciliations
+- Support the year-end audit
+
+Requirements
+- BS in Accounting or Finance`);
+    assert.deepEqual(
+      job.requirements.map((r) => r.kind),
+      ["responsibility", "responsibility", "required"],
+      heading,
+    );
+  }
+});

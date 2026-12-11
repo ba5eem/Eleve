@@ -231,12 +231,18 @@ public struct ScoreBadge: View {
                 Text("FIT").scaledFont(size: 10, weight: .semibold)
             }
             .foregroundStyle(tone.fg)
+            .lineLimit(1)
+            .fixedSize()
             .frame(minWidth: 52, minHeight: 40)
             .background(tone.bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Job alignment \(score)")
         .accessibilityHint("Explains how the score is worked out")
+        // It sits in the fixed-height bar: a long press shows it large.
+        .accessibilityShowsLargeContentViewer {
+            Text("Job alignment \(score)")
+        }
         .animation(.snappy, value: score)
         .sensoryFeedback(trigger: score) { old, new in new > old ? .increase : nil }
     }
@@ -275,6 +281,9 @@ public struct StepProgress: View {
         .overlay(alignment: .bottom) { Theme.border.frame(height: 1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(current.number) of 5, \(current.label)")
+        .accessibilityShowsLargeContentViewer {
+            Text("Step \(current.number) of 5: \(current.label)")
+        }
     }
 }
 
@@ -291,8 +300,12 @@ extension View {
                         Text("Step \(step.number) of 5 · saved automatically").scaledFont(size: 12).foregroundStyle(Theme.muted)
                     }
                     .accessibilityElement(children: .combine)
-                    // The bar has a fixed height; larger titles are cut off.
+                    // The bar has a fixed height, so larger titles would be
+                    // cut off; a long press shows it full size instead.
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .accessibilityShowsLargeContentViewer {
+                        Text("\(title), step \(step.number) of 5")
+                    }
                 }
                 if let score {
                     if #available(iOS 26, macOS 26, *) {
@@ -305,7 +318,7 @@ extension View {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                StepProgress(current: step, furthest: furthest).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                StepProgress(current: step, furthest: furthest).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .background(Theme.bg)
     }

@@ -6,7 +6,8 @@ name: iOS release tour
 # Each setup uploads its screenshots, the exported PDF/Word/text files and a
 # test summary as an artifact, for a person to review.
 #
-# Run it from the Actions tab. It also runs when the tour or this file changes.
+# Run it from the Actions tab before a release, and after layout changes
+# (Dynamic Type, iPad). It also runs when the tour or this file changes.
 
 on:
   workflow_dispatch:

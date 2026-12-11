@@ -51,10 +51,7 @@ struct ReviewStepView: View {
             .pageContent()
         }
         .bottomAction {
-            Picker("File type", selection: $format) {
-                ForEach(ExportFormat.allCases) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            FormatPicker(format: $format)
             Button {
                 export(review)
             } label: {
@@ -357,5 +354,37 @@ struct ReviewStepView: View {
             try await store.finishExport(id, label: label)
             router.push(.done(id: id, file: url))
         }
+    }
+}
+
+/// PDF, Word or Text. Like a segmented control, but its labels grow with the
+/// reader's text size (the system segmented control's don't).
+private struct FormatPicker: View {
+    @Binding var format: ExportFormat
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(ExportFormat.allCases) { option in
+                let on = option == format
+                Button { format = option } label: {
+                    Text(option.label)
+                        .scaledFont(size: 14, weight: on ? .semibold : .regular)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(Theme.text)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(on ? Theme.surface : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 2, y: 1)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("File type")
+        .sensoryFeedback(.selection, trigger: format)
     }
 }

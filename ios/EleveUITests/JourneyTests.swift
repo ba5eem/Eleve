@@ -31,15 +31,21 @@ final class JourneyTests: XCTestCase {
     /// and the tap lands on the bar's button instead.
     private func reveal(_ element: XCUIElement) {
         let bar = app.otherElements["BottomAction"].firstMatch
-        for _ in 0..<25 {
+        for _ in 0..<40 {
             let window = app.windows.firstMatch.frame
             let bottom = bar.exists ? bar.frame.minY : window.maxY
             let mid = element.frame.midY
             // A button in the bar itself is always on screen.
             if bar.exists && bar.frame.contains(CGPoint(x: element.frame.midX, y: mid)) { return }
             if element.isHittable && mid < bottom - 8 { return }
-            // Slow drags along the right edge: no momentum to overshoot, and
-            // they start beside the page's fields, not inside a text editor.
+            // Far away (the library is many screens long at the largest
+            // sizes): a quick flick. Close by: slow drags along the right
+            // edge, with no momentum to overshoot, that start beside the
+            // page's fields rather than inside a text editor.
+            if element.frame.minY > window.maxY + window.height {
+                app.swipeUp()
+                continue
+            }
             let edge = app.windows.firstMatch
             let upper = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3))
             let lower = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6))

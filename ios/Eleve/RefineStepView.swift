@@ -514,11 +514,7 @@ private struct AddCredentialSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Type", selection: $kind) {
-                    Text("Education").tag("education")
-                    Text("Certification").tag("certification")
-                }
-                .pickerStyle(.segmented)
+                SegmentedChoice("Type", selection: $kind, options: [("education", "Education"), ("certification", "Certification")])
                 TextField(kind == "education" ? "Degree or course" : "Certification", text: $title)
                 TextField(kind == "education" ? "School" : "Issued by", text: $org)
                 TextField("Year", text: $year).keyboardType(.numberPad)

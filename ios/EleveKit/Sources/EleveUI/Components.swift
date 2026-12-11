@@ -331,3 +331,46 @@ extension View {
         #endif
     }
 }
+
+/// A segmented choice whose labels grow with the reader's text size (the
+/// system segmented control's don't). Each option is a button, so VoiceOver
+/// and UI tests find it by its label.
+public struct SegmentedChoice<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [(Value, String)]
+
+    public init(_ title: String, selection: Binding<Value>, options: [(Value, String)]) {
+        self.title = title
+        self._selection = selection
+        self.options = options
+    }
+
+    public var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options.indices, id: \.self) { i in
+                let (value, label) = options[i]
+                let on = value == selection
+                Button { selection = value } label: {
+                    Text(label)
+                        .scaledFont(size: 14, weight: on ? .semibold : .regular)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(on ? Theme.surface : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 2, y: 1)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}

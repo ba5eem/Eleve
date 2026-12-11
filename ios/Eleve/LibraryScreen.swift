@@ -507,11 +507,7 @@ struct ImportSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("We'll read your roles, achievements, skills and education so you never have to type them again. The file is read on this iPhone and never uploaded.")
                     .scaledFont(size: 15).foregroundStyle(Theme.muted)
-                Picker("How", selection: $mode) {
-                    Text("Choose a file").tag(0)
-                    Text("Paste text").tag(1)
-                }
-                .pickerStyle(.segmented)
+                SegmentedChoice("How", selection: $mode, options: [(0, "Choose a file"), (1, "Paste text")])
                 if mode == 0 {
                     VStack(spacing: 10) {
                         Image(systemName: "doc.text").scaledFont(size: 34).foregroundStyle(Theme.accent)
@@ -609,6 +605,7 @@ struct ImportSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(n)").scaledFont(size: 22, weight: .bold).monospacedDigit()
             Text(label).scaledFont(size: 12).foregroundStyle(Theme.muted)
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)

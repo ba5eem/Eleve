@@ -21,7 +21,14 @@ final class JourneyTests: XCTestCase {
     private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "No button “\(label)”", file: file, line: line)
+        reveal(button)
         button.tap()
+    }
+
+    /// Scroll until the element can be tapped: at the largest text sizes
+    /// buttons sit below the fold or under the bottom action bar.
+    private func reveal(_ element: XCUIElement) {
+        for _ in 0..<20 where !element.isHittable { app.swipeUp() }
     }
 
     private func expectText(_ text: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
@@ -154,6 +161,7 @@ final class JourneyTests: XCTestCase {
         expectText("PICK UP WHERE YOU LEFT OFF", timeout: 45)
         let resume = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Step 2 of 5'")).firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 20), "No resume card for step 2")
+        reveal(resume)
         resume.tap()
         expectText("Your matches")
     }
@@ -169,7 +177,7 @@ final class JourneyTests: XCTestCase {
         launch("-resetData", "-demo", "-demoSample", "-demoRoute", "library")
         expectText("3 roles")
         let erase = app.buttons["Erase everything…"]
-        for _ in 0..<12 where !erase.isHittable { app.swipeUp() }
+        reveal(erase)
         XCTAssertTrue(erase.isHittable, "Can't reach Erase everything")
         erase.tap()
 

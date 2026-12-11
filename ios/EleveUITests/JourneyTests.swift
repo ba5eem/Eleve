@@ -80,9 +80,13 @@ final class JourneyTests: XCTestCase {
         tap("Text")
         tap("Export Text")
         expectText("Ready to apply")
-        // The share sheet opens by itself after exporting.
+        // The share sheet opens by itself after exporting; on a busy CI
+        // machine it can take well over 5 seconds to slide up.
         let close = app.buttons["Close"].firstMatch
-        if close.waitForExistence(timeout: 5) { close.tap() }
+        if close.waitForExistence(timeout: 20) {
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The share sheet didn't close")
+        }
         tap("I applied")
         XCTAssertTrue(app.buttons["Marked as applied ✓"].waitForExistence(timeout: 10))
 

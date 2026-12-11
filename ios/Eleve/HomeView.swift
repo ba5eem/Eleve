@@ -115,7 +115,7 @@ struct HomeView: View {
             }
             .buttonStyle(.elevePrimary)
             .disabled(!canStart)
-            Text("Everything stays on this iPhone.")
+            Text("Everything stays on this \(ThisDevice.name).")
                 .scaledFont(size: 13)
                 .foregroundStyle(Theme.muted)
         }

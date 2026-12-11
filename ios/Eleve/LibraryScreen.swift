@@ -58,7 +58,7 @@ struct LibraryScreen: View {
             defer { if ok { url.stopAccessingSecurityScopedResource() } }
             if let text = try? String(contentsOf: url, encoding: .utf8) { pendingRestore = text } else { note = "That file couldn't be read." }
         }
-        .alert("Add the career library and applications in this backup to the ones on this iPhone?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } })) {
+        .alert("Add the career library and applications in this backup to the ones on this \(ThisDevice.name)?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } })) {
             Button("Cancel", role: .cancel) {}
             Button("Restore") {
                 guard let text = pendingRestore else { return }
@@ -98,7 +98,7 @@ struct LibraryScreen: View {
                 if view.empty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Start with a resume you already have").scaledFont(size: 17, weight: .semibold)
-                        Text("We'll read your roles, achievements, skills and education. The file is read on this iPhone and never uploaded.")
+                        Text("We'll read your roles, achievements, skills and education. The file is read on this \(ThisDevice.name) and never uploaded.")
                             .scaledFont(size: 15).foregroundStyle(Theme.muted)
                         Button("Import my resume") { importing = true }.buttonStyle(.elevePrimary)
                         Button("Add a role myself") { roleForm = RoleFormItem(role: nil) }.buttonStyle(.eleveSoft)
@@ -144,7 +144,7 @@ struct LibraryScreen: View {
         section("Contact details", hint: "Shown at the top of every resume.") {
             VStack(alignment: .leading, spacing: 12) {
                 Label {
-                    Text("**Stored only on this iPhone.** Your contact details are never sent to us or anyone else. They only leave this device when you export or share a resume yourself.")
+                    Text("**Stored only on this \(ThisDevice.name).** Your contact details are never sent to us or anyone else. They only leave this device when you export or share a resume yourself.")
                 } icon: { Image(systemName: "lock.fill").foregroundStyle(Theme.good) }
                 .scaledFont(size: 13)
                 .padding(10)
@@ -337,7 +337,7 @@ struct LibraryScreen: View {
     }
 
     private var backup: some View {
-        section("Backup", hint: "Everything lives on this iPhone. Save a backup to keep it safe or move it to the web app.") {
+        section("Backup", hint: "Everything lives on this \(ThisDevice.name). Save a backup to keep it safe or move it to the web app.") {
             HStack(spacing: 8) {
                 Button("Save a backup") {
                     act {
@@ -355,7 +355,7 @@ struct LibraryScreen: View {
     }
 
     private var startFresh: some View {
-        section("Start fresh", hint: "Erase your career library and every application from this iPhone, as if you had never used Elevé.") {
+        section("Start fresh", hint: "Erase your career library and every application from this \(ThisDevice.name), as if you had never used Elevé.") {
             Button(role: .destructive) { erasing = true } label: {
                 Text("Erase everything…")
                     .scaledFont(size: 16, weight: .semibold)
@@ -370,7 +370,7 @@ struct LibraryScreen: View {
     private var eraseMessage: String {
         let apps = store.applications.count
         let what = apps > 0 ? "your career library and \(plural(apps, "application"))" : "your career library"
-        return "This deletes \(what) from this iPhone. It can't be undone. Save a backup first if you might want any of it back."
+        return "This deletes \(what) from this \(ThisDevice.name). It can't be undone. Save a backup first if you might want any of it back."
     }
 }
 
@@ -477,7 +477,7 @@ struct RoleFormSheet: View {
     }
 }
 
-/// Import an existing resume: read on this iPhone, shown before anything is saved.
+/// Import an existing resume: read on this device, shown before anything is saved.
 struct ImportSheet: View {
     let done: (String) -> Void
     @Environment(AppStore.self) private var store
@@ -523,7 +523,7 @@ struct ImportSheet: View {
     private var startScroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("We'll read your roles, achievements, skills and education so you never have to type them again. The file is read on this iPhone and never uploaded.")
+                Text("We'll read your roles, achievements, skills and education so you never have to type them again. The file is read on this \(ThisDevice.name) and never uploaded.")
                     .scaledFont(size: 15).foregroundStyle(Theme.muted)
                 SegmentedChoice("How", selection: $mode, options: [(0, "Choose a file"), (1, "Paste text")])
                 if mode == 0 {

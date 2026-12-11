@@ -25,7 +25,7 @@ struct ScoreSheet: View {
                     }
                     .card()
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Both numbers are estimates computed by fixed, published rules on your iPhone. They are not a prediction of how an employer or an applicant tracking system will rank you.")
+                        Text("Both numbers are estimates computed by fixed, published rules on your \(ThisDevice.name). They are not a prediction of how an employer or an applicant tracking system will rank you.")
                         Text("**Job alignment** combines *requirement coverage* (65%): how many of the job's requirements your resume backs with real content, with required items counting three times as much as nice-to-haves; and *evidence-backed keywords* (35%): posting keywords that appear in your summary or experience count fully, keywords only in your skills list count half.")
                         Text("**Resume readiness** combines *formatting* (contact details, standard sections, consistent dates, plain characters) and *content quality* (summary length, measurable results, action verbs, no filler phrases), 50% each.")
                         Text("Repeating a keyword never adds points. You can continue at any score.")

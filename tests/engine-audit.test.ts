@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { degreeLevel, parseJob, yearsIn, type JobProfile, type Requirement } from "../src/lib/engine/job.ts";
+import { degreeLevel, guessCompany, parseJob, yearsIn, type JobProfile, type Requirement } from "../src/lib/engine/job.ts";
 import { matchCareer, matchRequirement } from "../src/lib/engine/match.ts";
 import { scoreResume } from "../src/lib/engine/score.ts";
 import { emptyLibrary, mergeLibraries, newCredential, newProject, newRole, sameRole, type CareerLibrary } from "../src/lib/engine/career.ts";
@@ -301,4 +301,64 @@ Requirements
       heading,
     );
   }
+});
+
+test("the company is found when its line also gives the location (QA-05)", () => {
+  for (const line of ["Acme Outdoor Co. — Portland, OR (Hybrid)", "Acme Outdoor Co. - Remote", "Acme Outdoor Co. | London (Hybrid)", "Acme Outdoor Co. (Remote)"]) {
+    assert.equal(guessCompany(`Senior Marketing Manager\n${line}\n\nRequirements\n- Strong writing skills`), "Acme Outdoor Co.", line);
+  }
+});
+
+test("short lines that name a degree, certification or skill are kept (QA-06)", () => {
+  const job = parseJob(`Senior Marketing Manager
+Acme
+
+Requirements
+- 5+ years of B2C marketing experience
+- SQL
+
+Preferred
+- MBA
+- CPA
+- N/A`);
+  assert.deepEqual(job.requirements.map((r) => [r.text, r.kind]), [
+    ["5+ years of B2C marketing experience", "required"],
+    ["SQL", "required"],
+    ["MBA", "preferred"],
+    ["CPA", "preferred"],
+  ]);
+  assert.deepEqual(job.education, ["MBA"]);
+});
+
+test("credentials and clearances count as certifications (QA-07)", () => {
+  const job = parseJob(`High School Math Teacher
+Lincoln Unified School District
+
+Minimum qualifications
+- Valid state teaching credential in Mathematics
+- TB clearance and fingerprinting
+- Active security clearance
+- Bachelor's degree
+- Store user credentials securely`);
+  assert.deepEqual(job.certifications, ["Valid state teaching credential in Mathematics", "TB clearance and fingerprinting", "Active security clearance"]);
+});
+
+test("common accounting and marketing tools are skills (QA-08)", () => {
+  const accounting = parseJob(`Staff Accountant
+Northwind Logistics
+
+Requirements
+- Prepare monthly journal entries and account reconciliations
+- General ledger experience under US GAAP
+- Advanced Excel (pivot tables, VLOOKUP); NetSuite or QuickBooks a plus`);
+  for (const s of ["Journal Entries", "Account Reconciliation", "General Ledger", "GAAP", "Excel", "NetSuite", "QuickBooks"]) {
+    assert.ok([...accounting.requiredSkills, ...accounting.preferredSkills].includes(s), s);
+  }
+  const marketing = parseJob(`Marketing Manager
+Acme
+
+Requirements
+- Run email marketing and paid social campaigns
+- Experience with HubSpot or Marketo`);
+  for (const s of ["Email Marketing", "Paid Social", "HubSpot", "Marketo"]) assert.ok(marketing.requiredSkills.includes(s), s);
 });

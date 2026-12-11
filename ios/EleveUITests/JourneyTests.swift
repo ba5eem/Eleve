@@ -33,10 +33,13 @@ final class JourneyTests: XCTestCase {
         let bar = app.otherElements["BottomAction"].firstMatch
         for _ in 0..<40 {
             let window = app.windows.firstMatch.frame
-            let bottom = bar.exists ? bar.frame.minY : window.maxY
+            // A snapshot, not `exists` then `frame`: the bar can go away
+            // between the two calls, and reading a gone element's frame fails.
+            let barFrame = (try? bar.snapshot())?.frame
+            let bottom = barFrame?.minY ?? window.maxY
             let mid = element.frame.midY
             // A button in the bar itself is always on screen.
-            if bar.exists && bar.frame.contains(CGPoint(x: element.frame.midX, y: mid)) { return }
+            if let barFrame, barFrame.contains(CGPoint(x: element.frame.midX, y: mid)) { return }
             if element.isHittable && mid < bottom - 8 { return }
             // Far away (the library is many screens long at the largest
             // sizes): a quick flick. Close by: slow drags along the right

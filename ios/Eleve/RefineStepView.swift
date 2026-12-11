@@ -78,7 +78,8 @@ struct RefineStepView: View {
         } message: {
             Text("This section already makes good use of your library. To strengthen it, add examples in Build your story.")
         }
-        .confirmationDialog("Rebuild this resume from your career library?", isPresented: $confirmRebuild, titleVisibility: .visible) {
+        .alert("Rebuild this resume from your career library?", isPresented: $confirmRebuild) {
+            Button("Cancel", role: .cancel) {}
             Button("Rebuild", role: .destructive) { act { try await store.rebuildDraft(id) } }
         } message: {
             Text("Your edits on this application will be replaced.")

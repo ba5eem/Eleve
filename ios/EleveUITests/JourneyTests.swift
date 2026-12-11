@@ -26,9 +26,25 @@ final class JourneyTests: XCTestCase {
     }
 
     /// Scroll until the element can be tapped: at the largest text sizes
-    /// buttons sit below the fold or under the bottom action bar.
+    /// buttons sit below the fold or under the bottom action bar. `isHittable`
+    /// alone isn't enough: an element partly under the bar counts as hittable,
+    /// and the tap lands on the bar's button instead.
     private func reveal(_ element: XCUIElement) {
-        for _ in 0..<20 where !element.isHittable { app.swipeUp() }
+        let bar = app.otherElements["BottomAction"].firstMatch
+        for _ in 0..<25 {
+            let window = app.windows.firstMatch.frame
+            let bottom = bar.exists ? bar.frame.minY : window.maxY
+            let mid = element.frame.midY
+            // A button in the bar itself is always on screen.
+            if bar.exists && bar.frame.contains(CGPoint(x: element.frame.midX, y: mid)) { return }
+            if element.isHittable && mid < bottom - 8 { return }
+            // Slow drags along the right edge: no momentum to overshoot, and
+            // they start beside the page's fields, not inside a text editor.
+            let edge = app.windows.firstMatch
+            let upper = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3))
+            let lower = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6))
+            lower.press(forDuration: 0.05, thenDragTo: upper)
+        }
     }
 
     private func expectText(_ text: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
@@ -181,19 +197,12 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(erase.isHittable, "Can't reach Erase everything")
         erase.tap()
 
-        // Backing out keeps everything. (On iOS 26 the dialog is a popover
-        // with no Cancel button: tapping outside it dismisses it.)
-        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).firstMatch
+        // Backing out keeps everything.
+        let confirm = app.alerts.buttons["Erase everything"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation")
-        let cancel = app.buttons["Cancel"].firstMatch
-        for _ in 0..<3 where confirm.exists {
-            if cancel.exists { cancel.tap() } else {
-                // Tap the dismiss region well away from the popover (top) and the button (bottom).
-                app.otherElements["PopoverDismissRegion"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
-            }
-            _ = confirm.waitForNonExistence(timeout: 3)
-        }
-        XCTAssertFalse(confirm.exists, "The confirmation didn't close")
+        let cancel = app.alerts.buttons["Cancel"]
+        cancel.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "The confirmation didn't close")
         expectText("3 roles")
 
         erase.tap()

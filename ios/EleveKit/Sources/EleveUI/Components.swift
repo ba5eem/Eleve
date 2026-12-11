@@ -51,6 +51,8 @@ extension View {
                 .padding(.bottom, 8)
                 .background(Theme.surface)
                 .overlay(alignment: .top) { Theme.border.frame(height: 1) }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("BottomAction")
         }
     }
 

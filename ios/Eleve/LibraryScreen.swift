@@ -48,8 +48,9 @@ struct LibraryScreen: View {
         .sheet(isPresented: $importing) { ImportSheet { note = $0 } }
         .sheet(item: $roleForm) { RoleFormSheet(role: $0.role, act: act) }
         .sheet(item: $shareURL) { ShareSheet(url: $0).presentationDetents([.medium, .large]) }
-        .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible, presenting: confirm) { c in
+        .alert(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
             Button("Delete", role: .destructive) { act(c.action) }
+            Button("Cancel", role: .cancel) {}
         } message: { c in Text(c.message) }
         .fileImporter(isPresented: $restoring, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result else { return }
@@ -57,7 +58,8 @@ struct LibraryScreen: View {
             defer { if ok { url.stopAccessingSecurityScopedResource() } }
             if let text = try? String(contentsOf: url, encoding: .utf8) { pendingRestore = text } else { note = "That file couldn't be read." }
         }
-        .confirmationDialog("Add the career library and applications in this backup to the ones on this iPhone?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }), titleVisibility: .visible) {
+        .alert("Add the career library and applications in this backup to the ones on this iPhone?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } })) {
+            Button("Cancel", role: .cancel) {}
             Button("Restore") {
                 guard let text = pendingRestore else { return }
                 act { note = try await store.restoreBackup(text) ?? "That file isn't an Elevé backup." }
@@ -65,7 +67,8 @@ struct LibraryScreen: View {
         } message: {
             Text("Nothing here is removed. An application in both keeps whichever copy was changed most recently.")
         }
-        .confirmationDialog("Erase everything and start fresh?", isPresented: $erasing, titleVisibility: .visible) {
+        .alert("Erase everything and start fresh?", isPresented: $erasing) {
+            Button("Cancel", role: .cancel) {}
             Button("Erase everything", role: .destructive) {
                 act {
                     try await store.startFresh()

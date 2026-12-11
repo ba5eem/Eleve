@@ -50,8 +50,9 @@ struct ApplicationsScreen: View {
         .task(id: store.revision) {
             rows = Dictionary(uniqueKeysWithValues: ((try? await store.applicationRows()) ?? []).map { ($0.id, $0) })
         }
-        .confirmationDialog("Delete this application?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { app in
+        .alert("Delete this application?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { app in
             Button("Delete", role: .destructive) { run { try await store.deleteApplication(app.id) } }
+            Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Your career library is not affected.")
         }

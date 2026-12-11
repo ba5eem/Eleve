@@ -4,6 +4,7 @@ import EleveUI
 
 /// Every job prepared for, newest first, with status and follow-up nudges.
 struct ApplicationsScreen: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppStore.self) private var store
     @Environment(Router.self) private var router
     @State private var rows: [String: ApplicationRow] = [:]
@@ -49,8 +50,9 @@ struct ApplicationsScreen: View {
         .task(id: store.revision) {
             rows = Dictionary(uniqueKeysWithValues: ((try? await store.applicationRows()) ?? []).map { ($0.id, $0) })
         }
-        .confirmationDialog("Delete this application?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { app in
+        .alert("Delete this application?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { app in
             Button("Delete", role: .destructive) { run { try await store.deleteApplication(app.id) } }
+            Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Your career library is not affected.")
         }
@@ -88,10 +90,14 @@ struct ApplicationsScreen: View {
     private func row(_ app: AppRecord) -> some View {
         let s = app.summary
         let info = rows[app.id]
-        return HStack(alignment: .top, spacing: 12) {
+        // At accessibility text sizes the status goes under the title, so the title can wrap.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
             Button { router.open(s) } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(s.job.title.isEmpty ? "Untitled role" : s.job.title).scaledFont(size: 16, weight: .semibold).lineLimit(1)
+                    Text(s.job.title.isEmpty ? "Untitled role" : s.job.title).scaledFont(size: 16, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     Text([info?.detail ?? "", "updated \(s.updated.formatted(.relative(presentation: .named)))"].filter { !$0.isEmpty }.joined(separator: " · "))
                         .scaledFont(size: 14).foregroundStyle(Theme.muted).lineLimit(2)
                     if s.status != .draft, let since = info?.statusDate {
@@ -112,6 +118,8 @@ struct ApplicationsScreen: View {
             } label: {
                 Text(s.status.label)
                     .scaledFont(size: 13, weight: .semibold)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 10)
                     .frame(minHeight: 30)
                     .background(Theme.surface2, in: Capsule())

@@ -21,7 +21,39 @@ final class JourneyTests: XCTestCase {
     private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "No button “\(label)”", file: file, line: line)
+        reveal(button)
         button.tap()
+    }
+
+    /// Scroll until the element can be tapped: at the largest text sizes
+    /// buttons sit below the fold or under the bottom action bar. `isHittable`
+    /// alone isn't enough: an element partly under the bar counts as hittable,
+    /// and the tap lands on the bar's button instead.
+    private func reveal(_ element: XCUIElement) {
+        let bar = app.otherElements["BottomAction"].firstMatch
+        for _ in 0..<40 {
+            let window = app.windows.firstMatch.frame
+            // A snapshot, not `exists` then `frame`: the bar can go away
+            // between the two calls, and reading a gone element's frame fails.
+            let barFrame = (try? bar.snapshot())?.frame
+            let bottom = barFrame?.minY ?? window.maxY
+            let mid = element.frame.midY
+            // A button in the bar itself is always on screen.
+            if let barFrame, barFrame.contains(CGPoint(x: element.frame.midX, y: mid)) { return }
+            if element.isHittable && mid < bottom - 8 { return }
+            // Far away (the library is many screens long at the largest
+            // sizes): a quick flick. Close by: slow drags along the right
+            // edge, with no momentum to overshoot, that start beside the
+            // page's fields rather than inside a text editor.
+            if element.frame.minY > window.maxY + window.height {
+                app.swipeUp()
+                continue
+            }
+            let edge = app.windows.firstMatch
+            let upper = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3))
+            let lower = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6))
+            lower.press(forDuration: 0.05, thenDragTo: upper)
+        }
     }
 
     private func expectText(_ text: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
@@ -57,9 +89,13 @@ final class JourneyTests: XCTestCase {
         tap("Text")
         tap("Export Text")
         expectText("Ready to apply")
-        // The share sheet opens by itself after exporting.
+        // The share sheet opens by itself after exporting; on a busy CI
+        // machine it can take well over 5 seconds to slide up.
         let close = app.buttons["Close"].firstMatch
-        if close.waitForExistence(timeout: 5) { close.tap() }
+        if close.waitForExistence(timeout: 20) {
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The share sheet didn't close")
+        }
         tap("I applied")
         XCTAssertTrue(app.buttons["Marked as applied ✓"].waitForExistence(timeout: 10))
 
@@ -90,7 +126,10 @@ final class JourneyTests: XCTestCase {
         let bullets = app.textFields["Reduced month-end reporting time from 3 days to 4 hours"]
         bullets.tap()
         bullets.typeText("Moved 40 services to Kubernetes with Terraform, cutting deploy time by 60%")
-        tap("Add")
+        // The form's own Add: on iPad the library's Add buttons stay on screen behind the sheet.
+        let add = app.navigationBars["Add a role"].buttons["Add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "No Add button on the form")
+        add.tap()
         expectText("Platform Engineer, Harbor Labs")
 
         app.navigationBars.buttons.firstMatch.tap()
@@ -151,6 +190,7 @@ final class JourneyTests: XCTestCase {
         expectText("PICK UP WHERE YOU LEFT OFF", timeout: 45)
         let resume = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Step 2 of 5'")).firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 20), "No resume card for step 2")
+        reveal(resume)
         resume.tap()
         expectText("Your matches")
     }
@@ -166,23 +206,16 @@ final class JourneyTests: XCTestCase {
         launch("-resetData", "-demo", "-demoSample", "-demoRoute", "library")
         expectText("3 roles")
         let erase = app.buttons["Erase everything…"]
-        for _ in 0..<12 where !erase.isHittable { app.swipeUp() }
+        reveal(erase)
         XCTAssertTrue(erase.isHittable, "Can't reach Erase everything")
         erase.tap()
 
-        // Backing out keeps everything. (On iOS 26 the dialog is a popover
-        // with no Cancel button: tapping outside it dismisses it.)
-        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).firstMatch
+        // Backing out keeps everything.
+        let confirm = app.alerts.buttons["Erase everything"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation")
-        let cancel = app.buttons["Cancel"].firstMatch
-        for _ in 0..<3 where confirm.exists {
-            if cancel.exists { cancel.tap() } else {
-                // Tap the dismiss region well away from the popover (top) and the button (bottom).
-                app.otherElements["PopoverDismissRegion"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
-            }
-            _ = confirm.waitForNonExistence(timeout: 3)
-        }
-        XCTAssertFalse(confirm.exists, "The confirmation didn't close")
+        let cancel = app.alerts.buttons["Cancel"]
+        cancel.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "The confirmation didn't close")
         expectText("3 roles")
 
         erase.tap()

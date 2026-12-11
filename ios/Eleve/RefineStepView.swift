@@ -78,7 +78,8 @@ struct RefineStepView: View {
         } message: {
             Text("This section already makes good use of your library. To strengthen it, add examples in Build your story.")
         }
-        .confirmationDialog("Rebuild this resume from your career library?", isPresented: $confirmRebuild, titleVisibility: .visible) {
+        .alert("Rebuild this resume from your career library?", isPresented: $confirmRebuild) {
+            Button("Cancel", role: .cancel) {}
             Button("Rebuild", role: .destructive) { act { try await store.rebuildDraft(id) } }
         } message: {
             Text("Your edits on this application will be replaced.")
@@ -514,11 +515,7 @@ private struct AddCredentialSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Type", selection: $kind) {
-                    Text("Education").tag("education")
-                    Text("Certification").tag("certification")
-                }
-                .pickerStyle(.segmented)
+                SegmentedChoice("Type", selection: $kind, options: [("education", "Education"), ("certification", "Certification")])
                 TextField(kind == "education" ? "Degree or course" : "Certification", text: $title)
                 TextField(kind == "education" ? "School" : "Issued by", text: $org)
                 TextField("Year", text: $year).keyboardType(.numberPad)

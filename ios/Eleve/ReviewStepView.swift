@@ -51,10 +51,7 @@ struct ReviewStepView: View {
             .pageContent()
         }
         .bottomAction {
-            Picker("File type", selection: $format) {
-                ForEach(ExportFormat.allCases) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            SegmentedChoice("File type", selection: $format, options: ExportFormat.allCases.map { ($0, $0.label) })
             Button {
                 export(review)
             } label: {

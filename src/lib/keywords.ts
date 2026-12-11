@@ -73,10 +73,23 @@ export function containsAny(textLower: string, aliases: string[]): boolean {
 
 const PREFERRED_HEADING = /(nice[\s-]to[\s-]have|preferred|bonus|good to have|desirable|a plus|extra credit)/i;
 const REQUIRED_HEADING = /(requirements|looking for|qualifications|must[\s-]have|what you(?:'ll)? (?:need|bring)|you (?:have|bring)|about you|who you are|required|skills)/i;
-const RESPONSIBILITY_HEADING = /(responsibilit|what you(?:'ll)? (?:do|work on)|the role|day[\s-]to[\s-]day|your impact|in this role)/i;
+const RESPONSIBILITY_HEADING = /(responsibilit|duties|accountabilities|what you(?:'ll)? (?:do|work on|be doing)|the role|day[\s-]to[\s-]day|your impact|in this role)/i;
 const OTHER_HEADING = /(benefits|perks|compensation|salary|about us|who we are|our company|equal opportunity|why join|what we offer|we offer|our offer|why you'?ll love|life at|our culture|our values|rewards|the package|diversity|inclusion)/i;
 
 type Mode = Importance | "ignore";
+
+/**
+ * A line that states a detail of the job rather than something asked of the
+ * candidate: "Salary: $65,000 - $75,000", "Location: Denver", "Job type: Full-time".
+ */
+const DETAIL_LINE = /^(?:[-*•·●▪◦‣–]\s*)?(?:salary|base salary|pay|pay range|base pay|rate of pay|hourly (?:rate|pay)|wage|compensation|total compensation|benefits|perks|bonus|equity|location|work location|job type|employment type|start date|reports to|department|closing date|deadline)\b[^:]{0,20}:/i;
+/** A pay figure: "$65,000 - $75,000 per year", "£18/hour", "$120k–$140k annually". */
+const PAY_LINE = /[$€£]\s?\d[\d,.]*\s*k?(?:\s*(?:-|–|to)\s*[$€£]?\s?\d[\d,.]*\s*k?)?\s*(?:\/|per|an?|a)?\s*(?:year|yr|annum|annually|hour|hr|hourly|month)\b/i;
+
+/** True when a posting line is a job detail or a pay figure, never a requirement. */
+export function isJobDetailLine(line: string): boolean {
+  return DETAIL_LINE.test(line.trim()) || PAY_LINE.test(line);
+}
 
 /** Other common section names, so a short line like "Location" inside a section still reads as a heading. */
 const GENERIC_HEADING = /^(about\b|overview|summary|description|job description|location|tech(nology)? stack|the stack|our stack|stack|team|the team|compensation|how to apply|to apply|next steps|interview process|our process|company|who we are)/i;
@@ -133,6 +146,7 @@ export function tagPostingLines(posting: string): { text: string; mode: Mode; he
       else if (OTHER_HEADING.test(text)) mode = "ignore";
     }
     let lineMode = mode;
+    if (!heading && isJobDetailLine(text)) return { text, mode: "ignore", heading };
     const outsideParens = text.replace(/\([^)]*\)/g, "");
     if (lineMode !== "ignore" && PREFERRED_HEADING.test(outsideParens) && !heading) lineMode = "preferred";
     else if (lineMode === "mentioned" && /\b(required|must|strong experience|proficien|expert)/i.test(text)) lineMode = "required";

@@ -13,7 +13,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
 const PORT = 4300 + Math.floor(Math.random() * 500);
-const BASE = `http://localhost:${PORT}`;
+// E2E_BASE=https://… runs these against a deployed site instead of ./out.
+const BASE = process.env.E2E_BASE?.replace(/\/$/, "") ?? `http://localhost:${PORT}`;
 let server, browser;
 
 const PLATFORM = `Platform Engineer at Brightwave
@@ -72,8 +73,10 @@ SKILLS
 Data Analysis, Excel, Power BI, SQL, Tableau`;
 
 before(async () => {
-  server = spawn(process.execPath, ["scripts/serve-out.mjs"], { env: { ...process.env, PORT: String(PORT) }, stdio: "pipe" });
-  await new Promise((resolve) => server.stdout.once("data", resolve));
+  if (!process.env.E2E_BASE) {
+    server = spawn(process.execPath, ["scripts/serve-out.mjs"], { env: { ...process.env, PORT: String(PORT) }, stdio: "pipe" });
+    await new Promise((resolve) => server.stdout.once("data", resolve));
+  }
   browser = await chromium.launch();
 });
 

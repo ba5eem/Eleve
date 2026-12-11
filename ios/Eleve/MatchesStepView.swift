@@ -82,6 +82,8 @@ struct MatchesStepView: View {
                             Text("\(count)")
                                 .scaledFont(size: 14, weight: .bold)
                                 .foregroundStyle(fg)
+                                .lineLimit(1)
+                                .fixedSize()
                                 .padding(.horizontal, 6)
                                 .frame(minWidth: 28, minHeight: 28)
                                 .background(bg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -160,11 +162,10 @@ private struct ExampleCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
+            TitleWithTag(kind: example.match.requirement.kind) {
                 Text(example.match.requirement.text)
                     .scaledFont(size: 16, weight: .semibold)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                KindTag(kind: example.match.requirement.kind)
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("“\(example.evidence.text)”").scaledFont(size: 15)
@@ -192,6 +193,28 @@ private struct ExampleCard: View {
         .card()
         // The next example replaces this one after either answer.
         .sensoryFeedback(.impact(weight: .light), trigger: example.evidence.id)
+    }
+}
+
+/// A requirement's text with its Required/Preferred tag beside it, or above
+/// it at accessibility text sizes, where beside it would split words.
+struct TitleWithTag<Title: View>: View {
+    let kind: RequirementKind
+    @ViewBuilder let title: Title
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                KindTag(kind: kind)
+                title
+            }
+        } else {
+            HStack(alignment: .top, spacing: 10) {
+                title
+                KindTag(kind: kind)
+            }
+        }
     }
 }
 
@@ -348,10 +371,9 @@ private struct RequirementRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
+            TitleWithTag(kind: match.requirement.kind) {
                 Text(match.requirement.text).scaledFont(size: 15, weight: .medium)
-                Spacer()
-                KindTag(kind: match.requirement.kind)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text(match.summary).scaledFont(size: 13).foregroundStyle(Theme.muted)
             if expanded {

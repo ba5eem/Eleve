@@ -48,8 +48,9 @@ struct LibraryScreen: View {
         .sheet(isPresented: $importing) { ImportSheet { note = $0 } }
         .sheet(item: $roleForm) { RoleFormSheet(role: $0.role, act: act) }
         .sheet(item: $shareURL) { ShareSheet(url: $0).presentationDetents([.medium, .large]) }
-        .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible, presenting: confirm) { c in
+        .alert(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
             Button("Delete", role: .destructive) { act(c.action) }
+            Button("Cancel", role: .cancel) {}
         } message: { c in Text(c.message) }
         .fileImporter(isPresented: $restoring, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result else { return }
@@ -57,7 +58,8 @@ struct LibraryScreen: View {
             defer { if ok { url.stopAccessingSecurityScopedResource() } }
             if let text = try? String(contentsOf: url, encoding: .utf8) { pendingRestore = text } else { note = "That file couldn't be read." }
         }
-        .confirmationDialog("Add the career library and applications in this backup to the ones on this iPhone?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }), titleVisibility: .visible) {
+        .alert("Add the career library and applications in this backup to the ones on this iPhone?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } })) {
+            Button("Cancel", role: .cancel) {}
             Button("Restore") {
                 guard let text = pendingRestore else { return }
                 act { note = try await store.restoreBackup(text) ?? "That file isn't an Elevé backup." }
@@ -65,7 +67,8 @@ struct LibraryScreen: View {
         } message: {
             Text("Nothing here is removed. An application in both keeps whichever copy was changed most recently.")
         }
-        .confirmationDialog("Erase everything and start fresh?", isPresented: $erasing, titleVisibility: .visible) {
+        .alert("Erase everything and start fresh?", isPresented: $erasing) {
+            Button("Cancel", role: .cancel) {}
             Button("Erase everything", role: .destructive) {
                 act {
                     try await store.startFresh()
@@ -452,6 +455,8 @@ struct RoleFormSheet: View {
             }
             .navigationTitle(role == nil ? "Add a role" : "Edit role")
             .navigationBarTitleDisplayMode(.inline)
+            // Typed text isn't thrown away by a stray swipe or, on iPad, a tap outside the sheet.
+            .interactiveDismissDisabled(!bullets.isEmpty || !fields.title.isEmpty || !fields.company.isEmpty)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -477,6 +482,7 @@ struct ImportSheet: View {
     let done: (String) -> Void
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode = 0
     @State private var text = ""
     @State private var picking = false
@@ -500,16 +506,26 @@ struct ImportSheet: View {
         }
     }
 
-    private var start: some View {
+    /// Pasting keeps "Read my resume" in a bar above the keyboard: at the
+    /// largest text sizes a button under the field ends up behind it.
+    @ViewBuilder private var start: some View {
+        if mode == 1 {
+            startScroll.bottomAction {
+                Button("Read my resume") { parse(text) }
+                    .buttonStyle(.elevePrimary)
+                    .disabled(text.split(whereSeparator: \.isWhitespace).count < 20 || busy)
+            }
+        } else {
+            startScroll
+        }
+    }
+
+    private var startScroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("We'll read your roles, achievements, skills and education so you never have to type them again. The file is read on this iPhone and never uploaded.")
                     .scaledFont(size: 15).foregroundStyle(Theme.muted)
-                Picker("How", selection: $mode) {
-                    Text("Choose a file").tag(0)
-                    Text("Paste text").tag(1)
-                }
-                .pickerStyle(.segmented)
+                SegmentedChoice("How", selection: $mode, options: [(0, "Choose a file"), (1, "Paste text")])
                 if mode == 0 {
                     VStack(spacing: 10) {
                         Image(systemName: "doc.text").scaledFont(size: 34).foregroundStyle(Theme.accent)
@@ -525,12 +541,9 @@ struct ImportSheet: View {
                     .card()
                 } else {
                     TextField("Paste the full text of your resume…", text: $text, axis: .vertical)
-                        .lineLimit(10...20)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4...8 : 10...20)
                         .scaledFont(size: 14, design: .monospaced)
                         .card(padding: 12)
-                    Button("Read my resume") { parse(text) }
-                        .buttonStyle(.elevePrimary)
-                        .disabled(text.split(whereSeparator: \.isWhitespace).count < 20 || busy)
                 }
                 if let error {
                     Text(error).scaledFont(size: 14).foregroundStyle(Theme.bad)
@@ -540,6 +553,7 @@ struct ImportSheet: View {
             }
             .pageContent()
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func result(_ p: ImportPreview, _ incoming: RawJSON) -> some View {
@@ -607,6 +621,7 @@ struct ImportSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(n)").scaledFont(size: 22, weight: .bold).monospacedDigit()
             Text(label).scaledFont(size: 12).foregroundStyle(Theme.muted)
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)

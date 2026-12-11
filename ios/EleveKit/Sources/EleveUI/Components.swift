@@ -51,6 +51,8 @@ extension View {
                 .padding(.bottom, 8)
                 .background(Theme.surface)
                 .overlay(alignment: .top) { Theme.border.frame(height: 1) }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("BottomAction")
         }
     }
 
@@ -231,12 +233,18 @@ public struct ScoreBadge: View {
                 Text("FIT").scaledFont(size: 10, weight: .semibold)
             }
             .foregroundStyle(tone.fg)
+            .lineLimit(1)
+            .fixedSize()
             .frame(minWidth: 52, minHeight: 40)
             .background(tone.bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Job alignment \(score)")
         .accessibilityHint("Explains how the score is worked out")
+        // It sits in the fixed-height bar: a long press shows it large.
+        .accessibilityShowsLargeContentViewer {
+            Text("Job alignment \(score)")
+        }
         .animation(.snappy, value: score)
         .sensoryFeedback(trigger: score) { old, new in new > old ? .increase : nil }
     }
@@ -275,6 +283,9 @@ public struct StepProgress: View {
         .overlay(alignment: .bottom) { Theme.border.frame(height: 1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(current.number) of 5, \(current.label)")
+        .accessibilityShowsLargeContentViewer {
+            Text("Step \(current.number) of 5: \(current.label)")
+        }
     }
 }
 
@@ -291,8 +302,12 @@ extension View {
                         Text("Step \(step.number) of 5 · saved automatically").scaledFont(size: 12).foregroundStyle(Theme.muted)
                     }
                     .accessibilityElement(children: .combine)
-                    // The bar has a fixed height; larger titles are cut off.
+                    // The bar has a fixed height, so larger titles would be
+                    // cut off; a long press shows it full size instead.
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .accessibilityShowsLargeContentViewer {
+                        Text("\(title), step \(step.number) of 5")
+                    }
                 }
                 if let score {
                     if #available(iOS 26, macOS 26, *) {
@@ -305,7 +320,7 @@ extension View {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                StepProgress(current: step, furthest: furthest).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                StepProgress(current: step, furthest: furthest).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .background(Theme.bg)
     }
@@ -316,5 +331,48 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+/// A segmented choice whose labels grow with the reader's text size (the
+/// system segmented control's don't). Each option is a button, so VoiceOver
+/// and UI tests find it by its label.
+public struct SegmentedChoice<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [(Value, String)]
+
+    public init(_ title: String, selection: Binding<Value>, options: [(Value, String)]) {
+        self.title = title
+        self._selection = selection
+        self.options = options
+    }
+
+    public var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options.indices, id: \.self) { i in
+                let (value, label) = options[i]
+                let on = value == selection
+                Button { selection = value } label: {
+                    Text(label)
+                        .scaledFont(size: 14, weight: on ? .semibold : .regular)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(on ? Theme.surface : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 2, y: 1)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }

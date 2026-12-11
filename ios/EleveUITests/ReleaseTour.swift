@@ -48,8 +48,8 @@ final class ReleaseTour: XCTestCase {
     func testTourEveryScreen() {
         let screens: [(name: String, args: [String], marker: String)] = [
             ("01-home-empty", ["-resetData"], "Career library"),
-            ("02-library-empty", ["-resetData", "-demoRoute", "library"], "Start with a resume you already have"),
-            ("03-import", ["-resetData", "-demoRoute", "import"], "Paste text"),
+            ("02-library-empty", ["-resetData", "-demo", "-demoRoute", "library"], "Start with a resume you already have"),
+            ("03-import", ["-resetData", "-demo", "-demoRoute", "import"], "Paste text"),
             ("04-home-with-library", ["-resetData", "-demoSample", "-demoPrefill"], "Find my matches"),
             ("05-library-filled", ["-resetData", "-demo", "-demoSample", "-demoRoute", "library"], "3 roles"),
             ("06-job", ["-resetData", "-demo", "-demoSample"], "Check the job"),
@@ -64,7 +64,7 @@ final class ReleaseTour: XCTestCase {
         }
 
         // Pasting a resume and the preview of what was read.
-        if open(["-resetData", "-demoRoute", "import"], showing: "Paste text") {
+        if open(["-resetData", "-demo", "-demoRoute", "import"], showing: "Paste text") {
             app.buttons["Paste text"].firstMatch.tap()
             let field = app.textFields["Paste the full text of your resume…"]
             if field.waitForExistence(timeout: 10) {
@@ -78,7 +78,7 @@ final class ReleaseTour: XCTestCase {
         }
 
         // Adding a role by hand: the form sheet.
-        if open(["-resetData", "-demoRoute", "library"], showing: "Add a role myself") {
+        if open(["-resetData", "-demo", "-demoRoute", "library"], showing: "Add a role myself") {
             app.buttons["Add a role myself"].firstMatch.tap()
             if app.textFields["Job title, e.g. Operations Analyst"].waitForExistence(timeout: 10) {
                 capture("13-role-form", pages: 2)

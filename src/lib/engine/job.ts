@@ -40,7 +40,7 @@ export const KIND_WEIGHT: Record<RequirementKind, number> = { required: 3, respo
 
 const BULLET = /^[-*•·●▪◦‣–]\s*|^\d+[.)]\s+/;
 const EDU = /\b(bachelor'?s?|master'?s?|ph\.?d|degree|b\.?s\.?c?|m\.?s\.?c?|mba|diploma|university|college|computer science|engineering degree)\b/i;
-const CERT = /\b(certifi(ed|cation|cate)s?|licen[cs]e[ds]?|pmp|cpa|cissp|aws certified|azure certified|security\+|comptia)\b/i;
+const CERT = /\b(certifi(ed|cation|cate)s?|licen[cs]e[ds]?|pmp|cpa|cissp|aws certified|azure certified|security\+|comptia|(?:teaching|state|nursing|professional|valid)\s+credential|credentialed|clearance)\b/i;
 const SOFT = /\b(communicat|collaborat|team player|interpersonal|stakeholder|ownership|self-starter|detail-oriented|organized|problem[- ]solving|adaptab|curious|empath|presentation)/i;
 
 function cleanLine(line: string): string {
@@ -67,6 +67,9 @@ function tidyTitle(t: string): string {
   return t.replace(/\s*\((remote|hybrid|on-?site|full[- ]time|contract)[^)]*\)\s*/gi, " ").replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
+/** Where a job is: "Portland, OR", "Remote, US", "London (Hybrid)", "On-site". */
+const LOCATION = /^(?:remote|hybrid|on-?site|in[- ]office)\b|^[A-Z][\w.' -]+,\s*[A-Z][\w.' ]*(?:\s*\([^)]*\))?$|^[A-Z][\w.' -]+\s*\((?:remote|hybrid|on-?site)[^)]*\)$/i;
+
 /** Guess the company from common phrasings. Returns "" when unsure. */
 export function guessCompany(posting: string): string {
   const patterns = [
@@ -80,7 +83,9 @@ export function guessCompany(posting: string): string {
   const bad = /^(the|we|our|you|this|about|us|team|role|company|job|remote|hybrid|requirements|responsibilities)$/i;
   // "Registered Nurse\nRiverside General Hospital": a short name line right under the title.
   const lines = posting.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines[1] && /^[A-Z][\w&.'-]*(?:[ \t]+[A-Z&][\w&.'-]*){0,4}$/.test(lines[1]) && !looksLikeSectionName(lines[1])) return lines[1];
+  // "Acme Outdoor Co. — Portland, OR (Hybrid)": the name, then where.
+  const nameLine = lines[1]?.replace(/\s+[-–—|·•]\s+(.+)$/, (all, where: string) => (LOCATION.test(where) ? "" : all)).replace(/\s*\((remote|hybrid|on-?site)[^)]*\)$/i, "");
+  if (nameLine && /^[A-Z][\w&.'-]*(?:[ \t]+[A-Z&][\w&.'-]*){0,4}$/.test(nameLine) && !looksLikeSectionName(nameLine)) return nameLine;
   patterns.push(/^[^\n]{3,60}?[ \t]+(?:-|–|—)[ \t]+([A-Z][\w&.'-]*(?:[ \t]+[A-Z][\w&.'-]*){0,2})[ \t]*$/m);
   for (const re of patterns) {
     const m = posting.match(re);
@@ -172,9 +177,11 @@ export function parseJob(posting: string, ignored: string[] = []): JobProfile {
     if (mode === "ignore" || inAbout) return;
     const isBullet = BULLET.test(raw);
     const line = cleanLine(raw);
-    if (line.length < 8 || line.length > 400) return;
+    if (line.length > 400) return;
     // Outside any section, only take bullets or lines that name skills or years.
     const skills = withoutAudience(line, skillsIn(line)).filter((s) => !ignoredSet.has(s.toLowerCase()));
+    // Short lines are usually noise, but "MBA", "CPA" or "SQL" on their own are asks.
+    if (line.length < 8 && !(skills.length || EDU.test(line) || CERT.test(line))) return;
     const years = yearsIn(line);
     if (!isBullet && mode === "mentioned" && !skills.length && !years) return;
     if (!isBullet && !sawSection && !years) return; // title and intro paragraph

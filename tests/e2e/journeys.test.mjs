@@ -115,7 +115,7 @@ async function loadSample(page) {
 async function startApplication(page, posting) {
   await page.goto(`${BASE}/app/`);
   await page.getByLabel("Job description").fill(posting);
-  await page.getByRole("button", { name: "Find my matches →" }).click();
+  await page.getByRole("button", { name: /^(Find my matches|Read this job) →$/ }).click();
   await page.waitForURL(/\/apply\/\?id=/);
   await page.getByRole("heading", { name: "The opportunity" }).waitFor();
 }
@@ -159,7 +159,7 @@ test("first-time user with no career information can enter experience mid-flow",
   await startApplication(page, PLATFORM);
   await toMatches(page);
   await page.getByRole("heading", { name: "First, a little about you" }).waitFor();
-  await page.getByRole("button", { name: "Enter it myself" }).click();
+  await page.getByRole("button", { name: "Add a role by hand" }).click();
   await page.getByLabel("Job title").fill("Systems Administrator");
   await page.getByLabel("Company").fill("Harbor Logistics");
   await page.getByLabel("Start", { exact: true }).fill("Feb 2019");
@@ -260,7 +260,7 @@ test("leaving midway and resuming later, then revisiting an earlier step keeps e
   await page.reload();
   await page.goto(`${BASE}/app/`);
   await page.getByText("Pick up where you left off").waitFor();
-  await page.getByRole("link", { name: /Platform Engineer at Brightwave.*Continue/ }).click();
+  await page.getByRole("link", { name: /Platform Engineer.*Brightwave.*Continue/ }).click();
   await page.getByRole("heading", { name: "Refine your resume" }).waitFor();
   assert.equal(await page.getByLabel("Professional summary").inputValue(), "Engineer who automates the boring parts. Custom summary for this job.");
   // Go back to the story step via the stepper and add an example.
@@ -540,4 +540,51 @@ test("CJK print without a saved file leaves the application in draft (RE-06)", a
   assert.match(await page.evaluate(() => window.printedResume), /李小龍/);
   assert.equal(await page.getByLabel("Application status").inputValue(), "draft");
   assert.equal(await page.getByText("Saved versions").count(), 0);
+});
+
+test("home: explains short postings, keeps unsent text, catches duplicates and deletes drafts (UX-04, UX-05, UX-06, UX-12)", async () => {
+  const page = await newPage();
+  await page.goto(`${BASE}/app/`);
+  const field = page.getByLabel("Job description");
+  await field.fill("Senior engineer wanted");
+  await page.getByRole("button", { name: "Read this job →" }).click();
+  await page.getByText("That's 3 words. Paste the whole description, at least 15 words").waitFor();
+  assert.match(page.url(), /\/app\/$/, "too little text doesn't start an application");
+
+  // Unsent text survives a reload.
+  await field.fill(PLATFORM);
+  await page.reload();
+  assert.equal(await field.inputValue(), PLATFORM);
+
+  // Cmd/Ctrl+Enter submits.
+  await field.press("Control+Enter");
+  await page.waitForURL(/\/apply\/\?id=/);
+  await page.goto(`${BASE}/app/`);
+  assert.equal(await field.inputValue(), "", "the sent posting is cleared");
+
+  // Pasting the same posting again offers the existing application.
+  await field.fill(PLATFORM);
+  await page.getByRole("button", { name: "Read this job →" }).click();
+  await page.getByText("You already started an application for this posting").waitFor();
+  await page.getByRole("button", { name: "Start a new copy" }).click();
+  await page.waitForURL(/\/apply\/\?id=/);
+
+  // The newest is the one to continue; the other is listed once and can be deleted.
+  await page.goto(`${BASE}/app/`);
+  await page.getByText("Other applications").waitFor();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Delete Platform Engineer" }).click();
+  await page.getByText("Other applications").waitFor({ state: "detached" });
+  await page.getByText("Pick up where you left off").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("the app header fits a 320px screen (UX-09)", async () => {
+  const page = await newPage({ width: 320, height: 640 });
+  for (const path of ["/app/", "/applications/", "/library/"]) {
+    await page.goto(`${BASE}${path}`);
+    await page.getByRole("navigation").first().waitFor();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 1, `${path} overflows by ${overflow}px`);
+  }
 });

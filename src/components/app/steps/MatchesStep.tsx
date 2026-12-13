@@ -30,7 +30,7 @@ export function MatchesStep({ flow, onBack, onNext }: { flow: Flow; onBack: () =
               Import my resume
             </button>
             <button className="btn btn-lg" onClick={() => setRoleOpen(true)}>
-              Enter it myself
+              Add a role by hand
             </button>
           </div>
         </div>

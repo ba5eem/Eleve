@@ -26,7 +26,7 @@ export function Stepper({ step, furthest, onGo }: { step: Step; furthest: Step; 
               >
                 <span
                   className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${
-                    state === "current" ? "bg-accent text-white" : state === "done" ? "bg-accent-soft text-accent" : "border border-line text-muted"
+                    state === "current" ? "bg-accent text-on-accent" : state === "done" ? "bg-accent-soft text-accent" : "border border-line text-muted"
                   }`}
                 >
                   {state === "done" && i !== cur ? "✓" : i + 1}

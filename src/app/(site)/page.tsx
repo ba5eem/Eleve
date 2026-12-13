@@ -6,51 +6,51 @@ import { MAKER, contactHref, makerLinks } from "@/lib/maker";
 const REPO = "https://github.com/ba5eem/Eleve";
 
 const FEATURES = [
-  { icon: "🎯", title: "Understands the job", body: "Paste a posting and Elevé pulls out the title, company, skills, years and education, sorted into required, part of the role, and nice to have. Fix anything it got wrong, or just continue." },
-  { icon: "🔎", title: "Finds your evidence", body: "Each requirement is matched to the roles, achievements and projects that support it, with the reason shown. Confirm what fits and dismiss what doesn't." },
-  { icon: "💬", title: "Asks, never invents", body: "For gaps, Elevé asks one question at a time. Pick an achievement you already have, write a new one, or skip. Nothing is added that you didn't write." },
-  { icon: "✍️", title: "Refine section by section", body: "Summary, experience, skills, projects and education, each with suggestions and strengths. A suggestion is only offered if it improves the result." },
-  { icon: "📊", title: "Scores you can read", body: "Job alignment and resume readiness are measured separately, and every change says why it moved. Repeating a keyword never adds points." },
-  { icon: "📚", title: "A career library that grows", body: "Your facts are kept once, separately from the wording you tailor for each job. Duplicates are caught, and every application starts further ahead." },
-  { icon: "📄", title: "Clean PDF and Word files", body: "Single-column, text-based files that applicant tracking systems can usually parse. Also Markdown and plain text, plus a saved version of each one." },
-  { icon: "🗂️", title: "Track every application", body: "See where each application stands, from draft and ready to applied, interviewing, offer or closed, and pick up any of them where you left off." },
+  { title: "Understands the job", body: "Paste a posting and Elevé pulls out the title, company, skills, years and education. It sorts each requirement as required, part of the role, or nice to have. You can fix anything it got wrong before you continue." },
+  { title: "Finds your evidence", body: "Elevé matches each requirement to the roles, achievements and projects that support it, and shows the reason. Confirm what fits and dismiss what doesn't." },
+  { title: "Asks, never invents", body: "For each gap, Elevé asks one question at a time. Pick an achievement you already have, write a new one, or skip. Elevé adds nothing you didn't write." },
+  { title: "Refine section by section", body: "Your summary, experience, skills, projects and education each get their own suggestions. Elevé offers a suggestion only when it improves the result." },
+  { title: "Scores you can read", body: "Elevé scores job alignment and resume readiness separately, and every change shows why a score moved. Repeating a keyword never adds points." },
+  { title: "A career library that grows", body: "Elevé stores your facts once, apart from the wording you tailor for each job. It catches duplicates, and each new application starts with more of your history in place." },
+  { title: "Clean PDF and Word files", body: "Single-column, text-based files that applicant tracking systems can usually parse. You can also export Markdown or plain text, and Elevé keeps a copy of each version you export." },
+  { title: "Track every application", body: "Each application shows its status, such as draft, ready, applied, interviewing, offer or closed. Pick up any of them where you left off." },
 ];
 
 const STEPS = [
-  { n: "1", title: "Paste the job", body: "Elevé reads the posting and shows what it understood. The original is kept with the application." },
-  { n: "2", title: "See your matches", body: "Strong matches, partial ones, transferable skills and honest gaps, each backed by your own experience." },
-  { n: "3", title: "Build your story", body: "Answer short questions about the gaps with real examples, or skip them. New examples can be saved for next time." },
-  { n: "4", title: "Refine and export", body: "Polish each section, review alignment from start to finish, and download a clean PDF or Word file." },
+  { n: "1", title: "Paste the job", body: "Elevé reads the posting and shows what it understood. It keeps the original with the application." },
+  { n: "2", title: "See your matches", body: "Elevé sorts your experience into strong matches, partial matches and transferable skills, and lists the gaps." },
+  { n: "3", title: "Build your story", body: "Answer short questions about the gaps with real examples, or skip them. You can save new examples for next time." },
+  { n: "4", title: "Refine and export", body: "Polish each section, check the alignment score, and download a PDF or Word file." },
 ];
 
 const FAQ = [
   {
     q: "Is it really free?",
-    a: "Yes. Free is a core feature, not a trial. No ads, no in-app purchases, no premium tier, no paywalled features and no sign-up, on the web and on iPhone. Elevé is a static website with no servers to pay for, so there's nothing to monetize. The code is open source.",
+    a: "Yes. There are no ads, no in-app purchases, no premium tier and no sign-up, on the web or on iPhone. Elevé is a static website with no servers to pay for, so it doesn't need to make money. The code is open source.",
   },
   {
     q: "Where is my data stored?",
-    a: "On your device and nowhere else: in your browser's own database (IndexedDB) on the web, and in the app's private storage on iPhone. There's no account and no server. Use Download backup in the career library to save a file you can restore on another device. Share links carry the resume inside the link itself, after the #, which browsers never send to a server.",
+    a: "Only on your device. On the web, Elevé saves it in your browser's built-in database, called IndexedDB. On iPhone, it saves it in the app's private storage. There's no account and no server. To move your work to another device, use Download backup in the career library and restore the file there. A share link carries the resume inside the link, after the # sign, and browsers never send that part to a server.",
   },
   {
     q: "Will it make up experience to match the job?",
-    a: "No. Elevé only rearranges and words what you've told it. When a requirement has no evidence, it asks whether you have an example and lets you skip. Gaps are normal, and the score never blocks you from finishing.",
+    a: "No. Elevé only reorders and rewords what you've told it. When a requirement has no evidence, it asks whether you have an example and lets you skip. Gaps are normal, and the score never blocks you from finishing.",
   },
   {
     q: "What do the scores mean?",
-    a: "Job alignment estimates how well your resume shows what the posting asks for: requirement coverage, plus keywords backed by your experience. Resume readiness checks formatting and content quality. Both are estimates from fixed rules you can read on GitHub, not a prediction of how any employer's system will rank you.",
+    a: "Job alignment estimates how well your resume shows what the posting asks for. It counts the requirements you cover and the keywords your experience backs up. Resume readiness checks formatting and content quality. Both scores come from fixed rules you can read on GitHub. Neither one predicts how an employer's system will rank you.",
   },
   {
     q: "Does it use AI or send my resume to one?",
-    a: "No. Matching and scoring run on your device with dictionaries, skill families and transparent rules. Nothing is sent to an AI service or anywhere else.",
+    a: "No. Matching and scoring run on your device with dictionaries, skill families and published rules. Elevé sends nothing to an AI service or anywhere else.",
   },
   {
     q: "I used Elevé before. Is my old work still there?",
-    a: "Yes. The first time you open the new version, your resumes are turned into a career library, and any resume that had a job posting becomes an application with its original saved as version 1. Your old data is left in place as well.",
+    a: "Yes. The first time you open the new version, Elevé turns your resumes into a career library. Each resume that had a job posting becomes an application, with the original resume saved as version 1. Elevé also leaves your old data where it was.",
   },
   {
     q: "Can I use it on my phone?",
-    a: "Yes. The site works on any phone and can be added to your home screen. An iPhone app with the same guided flow is on the way.",
+    a: "Yes. The site works on any phone, and you can add it to your home screen. An iPhone app with the same steps is on the way.",
   },
 ];
 
@@ -73,9 +73,9 @@ export default function Landing() {
               <span className="rt-gradient-text">Show them it fits.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70">
-              <em className="font-serif not-italic">Elevé</em> (French for “elevated”) walks you from a job posting to a tailored resume:
-              it finds the experience you already have that fits, asks about the gaps instead of inventing anything, and explains every
-              change. Each application makes the next one easier.
+              <em className="font-serif not-italic">Elevé</em> is French for &quot;elevated.&quot; It turns a job posting into a tailored resume. It
+              finds the experience you already have that fits, asks about the gaps instead of inventing anything, and explains every
+              change. Each application adds to your career library, so the next one goes faster.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Link href="/app/" className="rounded-xl bg-white px-6 py-3 text-base font-semibold text-[#0b0d17] shadow-lg shadow-indigo-500/20 transition hover:-translate-y-0.5 hover:bg-white/90">
@@ -101,7 +101,7 @@ export default function Landing() {
           <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">A strong fit is easy to miss on paper.</h2>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted">
             Recruiters and applicant tracking systems look for what the posting asks for. Your best evidence is often buried in an old
-            role or left out. Elevé connects each requirement to something you've actually done, so tailoring an application takes
+            role or missing from your resume. Elevé connects each requirement to something you've done, so tailoring an application takes
             minutes and stays honest.
           </p>
         </Reveal>
@@ -112,14 +112,13 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-6">
           <Reveal className="text-center">
             <p className="text-sm font-semibold tracking-wider text-accent uppercase">Features</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">A guided path from posting to resume</h2>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">What Elevé does</h2>
           </Reveal>
           <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map((f, i) => (
               <Reveal key={f.title} delay={(i % 4) * 80}>
                 <div className="group h-full rounded-2xl border border-line bg-bg p-6 transition hover:-translate-y-1 hover:border-accent/40 hover:shadow-xl hover:shadow-accent/5">
-                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-accent-soft text-xl">{f.icon}</div>
-                  <h3 className="mt-4 font-semibold">{f.title}</h3>
+                  <h3 className="font-semibold">{f.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted">{f.body}</p>
                 </div>
               </Reveal>
@@ -132,7 +131,7 @@ export default function Landing() {
       <section className="mx-auto max-w-6xl px-6 py-24">
         <Reveal className="text-center">
           <p className="text-sm font-semibold tracking-wider text-accent uppercase">How it works</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">From job posting to tailored resume, step by step</h2>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Four steps to a tailored resume</h2>
         </Reveal>
         <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
@@ -156,8 +155,8 @@ export default function Landing() {
               <div className="max-w-2xl">
                 <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Free ATS resume scanner</h2>
                 <p className="mt-3 text-lg text-white/80">
-                  Already have a resume? Drop in a PDF or Word file, paste a job posting, and see a score with suggested fixes. Your file is read in
-                  your browser and never uploaded.
+                  Already have a resume? Drop in a PDF or Word file, paste a job posting, and see a score with suggested fixes. Your browser reads the
+                  file, and nothing is uploaded.
                 </p>
               </div>
               <Link href="/scan/" className="shrink-0 rounded-xl bg-white px-6 py-3 font-semibold text-indigo-700 shadow-lg transition hover:-translate-y-0.5">
@@ -173,9 +172,9 @@ export default function Landing() {
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <Reveal>
             <p className="text-sm font-semibold tracking-wider text-accent uppercase">Private by design</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">No data collected. No account. No catch.</h2>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Elevé collects no data and needs no account.</h2>
             <p className="mt-5 text-lg leading-relaxed text-muted">
-              Elevé is a static site with no backend at all. Everything you type is stored on your own device, and you can back it up or
+              Elevé is a static site with no backend. Everything you type is stored on your own device, and you can back it up or
               export it any time. Nobody else sees it.
             </p>
             <Link href="/privacy/" className="mt-6 inline-flex font-semibold text-accent hover:underline">
@@ -185,14 +184,13 @@ export default function Landing() {
           <Reveal delay={120}>
             <ul className="grid gap-3 sm:grid-cols-2">
               {[
-                ["🔒", "Stays on your device", "Saved in your browser's built-in database. Nothing is uploaded."],
-                ["🚫", "No data collected", "No analytics, no cookies, no trackers, no third-party scripts. Nothing to sell."],
-                ["💸", "Free forever", "No in-app purchases, no premium tier, no paywall. Every feature is free."],
-                ["✈️", "Works offline", "Install it to your home screen and use it anywhere."],
-              ].map(([icon, title, body]) => (
+                ["Stays on your device", "Elevé saves your work in your browser's built-in database and uploads nothing."],
+                ["No data collected", "No analytics, cookies, trackers or third-party scripts."],
+                ["Free forever", "No in-app purchases, premium tier or paywall. Every feature is free."],
+                ["Works offline", "Add it to your home screen and use it without a connection."],
+              ].map(([title, body]) => (
                 <li key={title} className="rounded-2xl border border-line bg-surface p-5">
-                  <span className="text-2xl">{icon}</span>
-                  <p className="mt-2 font-semibold">{title}</p>
+                  <p className="font-semibold">{title}</p>
                   <p className="mt-1 text-sm text-muted">{body}</p>
                 </li>
               ))}
@@ -207,11 +205,11 @@ export default function Landing() {
           <div className="grid gap-12 lg:grid-cols-2">
             <Reveal>
               <p className="text-sm font-semibold tracking-wider text-indigo-300 uppercase">How it's built</p>
-              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Open source, fast, and refreshingly simple</h2>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Open source and fully static</h2>
               <p className="mt-5 text-lg leading-relaxed text-white/70">
-                Elevé is a fully static Next.js app. Job parsing, evidence matching, scoring and document export all run
-                client-side in plain TypeScript with no AI service, so pages load quickly and keep working offline. The same engine and
-                flow power the iPhone app.
+                Elevé is a static Next.js app. Job parsing, evidence matching, scoring and document export run in your browser in plain
+                TypeScript, with no AI service. Pages load quickly and keep working offline. The iPhone app is written in SwiftUI and runs
+                the same TypeScript engine.
               </p>
               <a href={REPO} target="_blank" rel="noreferrer" className="mt-8 inline-flex rounded-xl border border-white/20 bg-white/5 px-5 py-2.5 font-semibold hover:bg-white/10">
                 View the source on GitHub →
@@ -224,11 +222,11 @@ export default function Landing() {
                   ["React 19", "UI"],
                   ["TypeScript", "end to end"],
                   ["Tailwind CSS", "styling"],
-                  ["pdf.js + jsPDF", "read & write PDFs"],
+                  ["pdf.js and jsPDF", "read and write PDFs"],
                   ["docx", "Word export"],
                   ["Zustand", "local state"],
-                  ["Expo", "iPhone app"],
-                  ["Azure Static Web Apps", "hosting + CI/CD"],
+                  ["SwiftUI", "iPhone app"],
+                  ["Azure Static Web Apps", "hosting and CI/CD"],
                 ].map(([name, what]) => (
                   <div key={name} className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
                     <p className="text-sm font-semibold">{name}</p>
@@ -302,8 +300,7 @@ export default function Landing() {
                         rel="noreferrer"
                         className="group block h-full rounded-xl border border-white/10 bg-white/[0.04] p-4 transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.08]"
                       >
-                        <span className="text-2xl">{l.icon}</span>
-                        <span className="mt-2 flex items-center justify-between font-semibold">
+                        <span className="flex items-center justify-between font-semibold">
                           {l.label}
                           <span className="text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white">↗</span>
                         </span>
@@ -342,13 +339,13 @@ export default function Landing() {
         <Reveal>
           <div className="mx-auto max-w-4xl rounded-3xl border border-line bg-surface p-10 text-center sm:p-14">
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Ready for the next application?</h2>
-            <p className="mt-4 text-lg text-muted">Free, private and ready in seconds. No sign-up required.</p>
+            <p className="mt-4 text-lg text-muted">It's free, and there's nothing to sign up for. Your work stays on your device.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link href="/app/" className="btn btn-primary px-6 py-3 text-base">
                 Start an application →
               </Link>
               <Link href="/scan/" className="btn px-6 py-3 text-base">
-                Try the ATS scanner
+                Scan my resume
               </Link>
             </div>
           </div>

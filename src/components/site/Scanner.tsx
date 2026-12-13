@@ -70,16 +70,16 @@ export function Scanner() {
           className={`card cursor-pointer border-2 border-dashed p-8 text-center transition ${over ? "border-accent bg-accent-soft" : "hover:border-accent/60"}`}
         >
           <input ref={inputRef} type="file" hidden accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={(e) => load(e.target.files?.[0])} />
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-2xl">📄</div>
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft"><svg viewBox="0 0 24 24" className="h-7 w-7 text-accent" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg></div>
           <p className="mt-4 font-semibold">{file ? file.name : "Drop your resume here"}</p>
-          <p className="mt-1 text-sm text-muted">{busy ? "Reading…" : file ? "Click to choose a different file" : "PDF, Word (.docx) or text · or click to browse"}</p>
-          <p className="mt-3 text-xs text-muted">🔒 Read in your browser. Never uploaded.</p>
+          <p className="mt-1 text-sm text-muted">{busy ? "Reading…" : file ? "Click to choose a different file" : "PDF, Word .docx or text file. You can also click to browse."}</p>
+          <p className="mt-3 text-xs text-muted">Your browser reads the file. Nothing is uploaded.</p>
         </div>
         {error && <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p>}
 
         <div className="card space-y-3 p-5">
           <div>
-            <p className="font-semibold">Target job (optional, recommended)</p>
+            <p className="font-semibold">Target job, optional but recommended</p>
             <p className="text-sm text-muted">Paste a posting to see which keywords your resume is missing.</p>
           </div>
           <input className="input" placeholder="Job title, e.g. Senior Frontend Engineer" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -99,7 +99,7 @@ export function Scanner() {
           <div className="card grid h-full min-h-72 place-items-center p-10 text-center">
             <div>
               <p className="text-lg font-semibold">Your results appear here</p>
-              <p className="mt-1 text-sm text-muted">Score, missing keywords, and specific fixes, in about a second.</p>
+              <p className="mt-1 text-sm text-muted">You get a score, missing keywords and specific fixes in about a second.</p>
             </div>
           </div>
         ) : (
@@ -160,13 +160,13 @@ export function Scanner() {
             </div>
 
             <details className="card p-5">
-              <summary className="cursor-pointer font-semibold">What an ATS “sees” (extracted text)</summary>
+              <summary className="cursor-pointer font-semibold">The text an ATS extracts from your file</summary>
               <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-surface-2 p-3 text-xs whitespace-pre-wrap text-muted">{text || "(no text)"}</pre>
             </details>
 
             <div className="rounded-2xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 p-6 text-white">
               <p className="text-lg font-semibold">Fix it in minutes with Elevé</p>
-              <p className="mt-1 text-sm text-white/80">Paste a job description and Elevé will match it to your experience, ask about the gaps, and build an ATS-friendly resume. Free, no sign-up.</p>
+              <p className="mt-1 text-sm text-white/80">Paste a job description and Elevé will match it to your experience, ask about the gaps, and build a resume that applicant tracking systems can read. It's free, with no sign-up.</p>
               <Link href="/app/" className="mt-4 inline-flex rounded-xl bg-white px-5 py-2.5 font-semibold text-indigo-700">
                 Open Elevé →
               </Link>

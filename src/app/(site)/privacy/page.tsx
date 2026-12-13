@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Privacy policy – Elevé",
-  description: "Elevé collects no personal data. Your resumes stay on your device. No accounts, no analytics, no cookies, no ads.",
+  title: "Privacy policy | Elevé",
+  description: "Elevé collects no personal data. Your resumes stay on your device. There are no accounts, analytics, cookies or ads.",
 };
 
 const UPDATED = "December 3, 2026";
@@ -24,7 +24,7 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
     body: (
       <>
         <p>
-          <strong>On the web,</strong> everything you create is saved in your browser&apos;s own database (IndexedDB) on your device. It
+          <strong>On the web,</strong> everything you create is saved in your browser&apos;s built-in database, called IndexedDB, on your device. It
           stays there until you delete it or clear your browser&apos;s site data.
         </p>
         <p>
@@ -44,12 +44,12 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
         <p>Only when you choose to send it:</p>
         <ul>
           <li>
-            <strong>Exports and backups</strong> (PDF, Word, text, JSON) are files you save or share yourself.
+            <strong>Exports and backups</strong> are PDF, Word, text or JSON files that you save or share yourself.
           </li>
           <li>
             <strong>Share links</strong> carry the resume inside the link, after the <code>#</code>. Browsers don&apos;t send that part to our
-            host. Anyone who has the link can read the resume, and if you post the link through another service (for example LinkedIn,
-            WhatsApp, Telegram, X or email), that service handles it under its own privacy policy.
+            host. Anyone who has the link can read the resume. If you post the link through another service, such as LinkedIn,
+            WhatsApp, Telegram, X or email, that service handles it under its own privacy policy.
           </li>
         </ul>
       </>
@@ -59,8 +59,8 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
     h: "Hosting",
     body: (
       <p>
-        The website is a set of static files served by Microsoft Azure Static Web Apps. Like any web host, Azure handles the technical
-        details of each request (such as your IP address) to deliver the page, under Microsoft&apos;s own privacy terms. Elevé adds no
+        The website is a set of static files served by Microsoft Azure Static Web Apps. Like any web host, Azure processes request details
+        such as your IP address to deliver the page, under Microsoft&apos;s own privacy terms. Elevé adds no
         logging, analytics or tracking of its own, and we don&apos;t use that information.
       </p>
     ),
@@ -69,8 +69,8 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
     h: "Deleting your data",
     body: (
       <p>
-        Delete resumes or library items in the app, clear this site&apos;s data in your browser settings, or delete the iPhone app. Since
-        we never have a copy, there&apos;s nothing for us to delete on our side.
+        Delete resumes or library items in the app, clear this site&apos;s data in your browser settings, or delete the iPhone app. We never
+        have a copy, so there&apos;s nothing for us to delete.
       </p>
     ),
   },
@@ -104,7 +104,7 @@ export default function PrivacyPage() {
         <div className="relative mx-auto max-w-3xl px-6 pt-36 pb-16 text-center">
           <p className="inline-flex rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">Updated {UPDATED}</p>
           <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Privacy policy</h1>
-          <p className="mt-4 text-lg text-white/70">The short version: we collect no data. Your resumes stay on your device.</p>
+          <p className="mt-4 text-lg text-white/70">In short, we collect no data. Your resumes stay on your device.</p>
         </div>
       </section>
       <div className="mx-auto mt-10 max-w-3xl px-6">

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Scanner } from "@/components/site/Scanner";
 
 export const metadata: Metadata = {
-  title: "Free ATS Resume Scanner – Elevé",
-  description: "Check how applicant tracking systems read your resume. Upload a PDF or Word file, paste a job posting, and get a score with fixes. Free, private, no sign-up.",
+  title: "Free ATS resume scanner | Elevé",
+  description: "Check how applicant tracking systems read your resume. Upload a PDF or Word file, paste a job posting, and get a score with fixes. It's free and private, with no sign-up.",
 };
 
 export default function ScanPage() {
@@ -18,7 +18,7 @@ export default function ScanPage() {
             Free <span className="rt-gradient-text">ATS resume scanner</span>
           </h1>
           <p className="mt-4 text-lg text-white/70">
-            See your resume the way applicant tracking systems do. Get a score, the keywords you're missing, and exactly what to fix.
+            See your resume the way applicant tracking systems do. Get a score, a list of missing keywords and specific fixes.
           </p>
         </div>
       </section>

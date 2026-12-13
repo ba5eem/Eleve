@@ -10,9 +10,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-line bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Link href="/" aria-label="Elevé home">
-            <Logo />
+            <Logo wordmarkClassName="max-[359px]:hidden" />
           </Link>
-          <nav className="flex items-center gap-1 text-sm">
+          <nav className="flex items-center gap-0.5 text-sm min-[360px]:gap-1">
             <NavLink href="/app/" match={["/apply/"]}>
               <span className="sm:hidden">New</span>
               <span className="hidden sm:inline">New application</span>

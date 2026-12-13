@@ -5,7 +5,7 @@ import { eraseEverything, useApplications, useCareer, useReady } from "@/lib/sto
 import { librarySize, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type Role } from "@/lib/engine/career";
 import { addAchievement, addSkills, removeAchievement, removeSkill, updateAchievement } from "@/lib/engine/library-ops";
 import { backupProblem, readBackup, restoreMessage } from "@/lib/engine/backup";
-import { saveBlob } from "@/lib/export";
+import { downloadBackup } from "@/lib/backup-file";
 import { ImportResume } from "./ImportResume";
 import { RoleForm } from "./RoleForm";
 import { Chip } from "./bits";
@@ -31,10 +31,7 @@ export function CareerLibraryPage() {
   const p = lib.profile;
   const setProfile = (k: keyof typeof p, v: string) => setLibrary((l) => ({ ...l, profile: { ...l.profile, [k]: v } }));
 
-  const backup = () => {
-    const blob = new Blob([JSON.stringify({ app: "eleve", version: 2, exportedAt: new Date().toISOString(), library: lib, applications: apps }, null, 2)], { type: "application/json" });
-    saveBlob(blob, `eleve-backup-${new Date().toISOString().slice(0, 10)}.json`);
-  };
+  const backup = () => downloadBackup(lib, apps);
   const restore = async (file: File) => {
     try {
       const data: unknown = JSON.parse(await file.text());

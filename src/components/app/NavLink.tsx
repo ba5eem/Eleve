@@ -11,7 +11,7 @@ export function NavLink({ href, match, children }: { href: string; match?: strin
     <Link
       href={href}
       aria-current={on ? "page" : undefined}
-      className={`rounded-md px-2.5 py-1.5 hover:bg-surface-2 hover:text-fg ${on ? "bg-surface-2 font-medium text-fg" : "text-muted"}`}
+      className={`rounded-md px-2 py-1.5 min-[360px]:px-2.5 hover:bg-surface-2 hover:text-fg ${on ? "bg-surface-2 font-medium text-fg" : "text-muted"}`}
     >
       {children}
     </Link>

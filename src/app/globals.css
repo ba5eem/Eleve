@@ -8,6 +8,7 @@
   --text: #16181d;
   --muted: #5f6673;
   --accent: #2f5bea;
+  --on-accent: #ffffff;
   --accent-soft: #e8eeff;
   --good: #1a7f4b;
   --good-soft: #e3f5ea;
@@ -27,6 +28,8 @@
     --text: #e8eaee;
     --muted: #9aa2b1;
     --accent: #7c9bff;
+    /* White on the light dark-mode blue is 2.6:1; near-black is 7:1. */
+    --on-accent: #0f1115;
     --accent-soft: #1d2647;
     --good: #4cc488;
     --good-soft: #15301f;
@@ -46,6 +49,7 @@
   --color-fg: var(--text);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
@@ -61,6 +65,26 @@ body {
   color: var(--text);
 }
 
+p {
+  text-wrap: pretty;
+}
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+/* One focus ring everywhere, in the accent colour, following each element's
+   own corner radius. Unlayered so no component or utility can recolour it.
+   Fields keep their border-and-glow focus style instead. */
+/* Set the colour before focus too, so a transitioning control doesn't flash
+   from black to the accent as the ring appears. */
+:where(a, button, summary, [tabindex], [role="button"], [role="tab"]) {
+  outline-color: var(--accent);
+}
+:where(a, button, summary, [tabindex], [role="button"], [role="tab"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 @layer components {
   .card {
     @apply rounded-xl border border-line bg-surface;
@@ -69,7 +93,7 @@ body {
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-fg transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-transparent bg-accent text-white hover:bg-accent hover:brightness-110;
+    @apply border-transparent bg-accent text-on-accent hover:bg-accent hover:brightness-110;
   }
   .btn-ghost {
     @apply border-transparent bg-transparent hover:bg-surface-2;
@@ -78,7 +102,7 @@ body {
     @apply inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-surface-2 hover:text-fg disabled:opacity-30;
   }
   .input {
-    @apply w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-base text-fg sm:text-sm outline-none placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/20;
+    @apply w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-base text-fg sm:text-sm outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20;
   }
   .label {
     @apply mb-1 block text-xs font-medium text-muted;
@@ -119,9 +143,6 @@ body {
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-  }
-  button:focus-visible, a:focus-visible {
-    @apply rounded-md;
   }
 }
 

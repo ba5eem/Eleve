@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { EXTRACT_LIMITS, extractText } from "@/lib/extract-text";
 import { parseResumeText, type ParseResult } from "@/lib/engine/import";
+import { takeSnapshot } from "@/lib/snapshots";
 import { allAchievements, mergeLibraries, roleLabel } from "@/lib/engine/career";
 import { useCareer } from "@/lib/store";
 import { Modal, toast } from "@/components/ui";
@@ -53,6 +54,8 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
   const save = () => {
     if (!result) return;
     let message = "";
+    // Reads the current library synchronously, before the import below changes it.
+    void takeSnapshot("import");
     setLibrary((lib) => {
       const { library, report } = mergeLibraries(lib, result.library);
       const parts = [

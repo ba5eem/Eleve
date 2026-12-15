@@ -459,7 +459,7 @@ api.__importMerge = ((base: Lib, incoming: Lib) => {
 }) as Fn;
 
 /** A backup file in the web app's format. */
-api.__backup = ((lib: Lib, apps: App[]) => JSON.stringify({ app: "eleve", version: 2, exportedAt: new Date().toISOString(), library: lib, applications: apps }, null, 2)) as Fn;
+api.__backup = ((lib: Lib, apps: App[]) => JSON.stringify(backup.makeBackup(lib, apps), null, 2)) as Fn;
 
 /**
  * Restore a backup file the way the web app does: version 1 backups are

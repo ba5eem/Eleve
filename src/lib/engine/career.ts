@@ -64,6 +64,20 @@ export interface Variant {
   usedIn: string[];
 }
 
+/** Where a cover letter paragraph goes. */
+export type LetterPart = "opening" | "body" | "closing";
+export const LETTER_PARTS: LetterPart[] = ["opening", "body", "closing"];
+
+/**
+ * A reusable cover letter paragraph, written by the user. Letters are put
+ * together from these and never claim anything they don't say.
+ */
+export interface LetterParagraph extends Variant {
+  part: LetterPart;
+  /** Skills or topics it speaks to, used to pick it for a posting. */
+  skills: string[];
+}
+
 export interface Profile {
   name: string;
   email: string;
@@ -83,6 +97,8 @@ export interface CareerLibrary {
   loose: Achievement[];
   skills: string[];
   credentials: Credential[];
+  /** Cover letter paragraphs. Libraries saved before this existed have none. */
+  letterParagraphs: LetterParagraph[];
   updatedAt: number;
 }
 
@@ -97,6 +113,7 @@ export function emptyLibrary(): CareerLibrary {
     loose: [],
     skills: [],
     credentials: [],
+    letterParagraphs: [],
     updatedAt: 0,
   };
 }
@@ -471,6 +488,10 @@ export function normalizeLibrary(input: unknown, skipped: { count: number } = { 
         ? { id: str(c.id) || uid(), kind: c.kind, title: str(c.title), org: str(c.org), year: str(c.year) }
         : null,
     ),
+    letterParagraphs: list(i.letterParagraphs, (p) => {
+      const v = variant(p);
+      return v ? { ...v, part: LETTER_PARTS.includes(p.part as LetterPart) ? (p.part as LetterPart) : "body", skills: strings(p.skills) } : null;
+    }),
     updatedAt: num(i.updatedAt, 0),
   };
 }

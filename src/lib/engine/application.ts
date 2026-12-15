@@ -23,7 +23,7 @@ import { overlap, sharedTokens, tokenSet } from "./text.ts";
  */
 
 export type Step = "job" | "matches" | "story" | "resume" | "review";
-export type AppStatus = "draft" | "ready" | "applied" | "interviewing" | "offer" | "closed";
+export type AppStatus = "saved" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
 export type ResumeSection = "summary" | "experience" | "skills" | "projects" | "education";
 
 export const STEPS: { id: Step; label: string; title: string }[] = [
@@ -35,13 +35,46 @@ export const STEPS: { id: Step; label: string; title: string }[] = [
 ];
 
 export const STATUSES: { id: AppStatus; label: string }[] = [
-  { id: "draft", label: "Draft" },
-  { id: "ready", label: "Ready" },
+  { id: "saved", label: "Saved" },
   { id: "applied", label: "Applied" },
   { id: "interviewing", label: "Interviewing" },
   { id: "offer", label: "Offer" },
-  { id: "closed", label: "Closed" },
+  { id: "rejected", label: "Rejected" },
+  { id: "withdrawn", label: "Withdrawn" },
 ];
+
+/**
+ * Statuses from before version 3. "draft" and "ready" both become Saved;
+ * "closed" becomes Rejected, which the user can change to Withdrawn.
+ */
+const LEGACY_STATUS: Record<string, AppStatus> = { draft: "saved", ready: "saved", closed: "rejected" };
+
+/** A status read from storage or a file, in the current set. Unknown values become Saved. */
+export function migrateStatus(value: unknown): AppStatus {
+  if (typeof value === "string") {
+    if (STATUSES.some((s) => s.id === value)) return value as AppStatus;
+    if (value in LEGACY_STATUS) return LEGACY_STATUS[value];
+  }
+  return "saved";
+}
+
+/** True when an application still has a status, or a status log entry, from before version 3. */
+export function needsMigration(app: { status?: unknown; statusLog?: { status?: unknown }[] }): boolean {
+  const known = (v: unknown) => STATUSES.some((s) => s.id === v);
+  return !known(app?.status) || (Array.isArray(app?.statusLog) && app.statusLog.some((e) => !known(e?.status)));
+}
+
+/**
+ * Bring an application saved by an older version up to date. Only the status
+ * and its log change; everything else is kept as it was. Returns the same
+ * object when nothing needs to change.
+ */
+export function migrateApplication<T extends { status?: unknown; statusLog?: { status?: unknown; at?: unknown }[] }>(app: T): T {
+  if (!app || typeof app !== "object" || !needsMigration(app)) return app;
+  const next = { ...app, status: migrateStatus(app.status) } as T;
+  if (Array.isArray(app.statusLog)) next.statusLog = app.statusLog.map((e) => ({ ...e, status: migrateStatus(e?.status) }));
+  return next;
+}
 
 export const SECTION_LABEL: Record<ResumeSection, string> = {
   summary: "Professional summary",
@@ -128,7 +161,7 @@ export function followUpHint(app: Application, now = Date.now()): string | null 
   const days = Math.floor((now - since) / DAY);
   if (app.status === "applied" && days >= 7) return `Applied ${days} days ago. A short, polite follow-up is often welcome.`;
   if (app.status === "interviewing" && days >= 5) return `Interviewing for ${days} days. A thank-you note or check-in can keep things moving.`;
-  if (app.status === "ready" && days >= 3) return `Ready for ${days} days. Apply when you're set, or mark it closed.`;
+  if (app.status === "saved" && app.sent && days >= 3) return `Saved ${days} days ago. Apply when you're set, or mark it withdrawn.`;
   return null;
 }
 
@@ -160,6 +193,35 @@ export interface Application {
   versions: ResumeVersion[];
   /** Examples added for this application only (not saved to the library). */
   extras?: Extra[];
+  /** The user's own notes about this job (contacts, dates, salary talk). */
+  notes?: string;
+  /** Exactly what was sent, frozen when the user copied, downloaded, emailed or shared it. */
+  sent?: SentPacket;
+}
+
+/**
+ * The resume and letter as they left the app. Later edits to the library or
+ * the draft never change it, so the history shows what the employer received.
+ */
+export interface SentPacket {
+  at: number;
+  /** How it left: "copy", "pdf", "docx", "email" or "share". */
+  via: string;
+  resume: Resume;
+  letter: string;
+  alignment: number;
+  readiness: number;
+}
+
+/** Freeze what was sent. Sending again replaces the packet with the newer one. */
+export function freezePacket(app: Application, packet: Omit<SentPacket, "at">, now = Date.now()): Application {
+  return { ...app, sent: { ...packet, resume: structuredClone(packet.resume), at: now }, updatedAt: now };
+}
+
+/** Replace the notes. */
+export function setNotes(app: Application, notes: string, now = Date.now()): Application {
+  if ((app.notes ?? "") === notes) return app;
+  return { ...app, notes, updatedAt: now };
 }
 
 export interface Extra {
@@ -178,7 +240,7 @@ export function createApplication(posting: string, id = uid()): Application {
     id,
     createdAt: now,
     updatedAt: now,
-    status: "draft",
+    status: "saved",
     step: "job",
     furthest: "job",
     job: { title: job.title, company: job.company, url: "", posting },

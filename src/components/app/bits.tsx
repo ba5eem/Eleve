@@ -156,12 +156,12 @@ export function ScoreExplainer() {
 
 export function StatusPill({ status }: { status: AppStatus }) {
   const cls: Record<AppStatus, string> = {
-    draft: "bg-surface-2 text-muted",
-    ready: "bg-accent-soft text-accent",
+    saved: "bg-surface-2 text-muted",
     applied: "bg-accent-soft text-accent",
     interviewing: "bg-warn-soft text-warn",
     offer: "bg-good-soft text-good",
-    closed: "bg-surface-2 text-muted",
+    rejected: "bg-surface-2 text-muted",
+    withdrawn: "bg-surface-2 text-muted",
   };
   return <span className={`pill ${cls[status]}`}>{STATUSES.find((s) => s.id === status)?.label}</span>;
 }

@@ -1,12 +1,16 @@
 import { normalizeResume } from "../resume.ts";
 import { normalizeLibrary, type CareerLibrary } from "./career.ts";
-import { STATUSES, STEPS, type Application, type AppStatus, type Draft, type Extra, type ResumeSection, type Step } from "./application.ts";
+import { migrateStatus, STEPS, type Application, type Draft, type Extra, type ResumeSection, type SentPacket, type Step } from "./application.ts";
 import { migrateLegacy } from "./migrate.ts";
 
 /**
  * Backup files, shared by the web and iPhone apps.
  *
+ * - Version 3: as version 2. Applications may carry notes and the packet that
+ *   was sent; statuses are Saved, Applied, Interviewing, Offer, Rejected and
+ *   Withdrawn. The library may hold cover letter paragraphs.
  * - Version 2: { app: "eleve", version: 2, library: CareerLibrary, applications: Application[] }
+ *   Older statuses are converted: draft and ready become Saved, closed becomes Rejected.
  * - Version 1: { app: "eleve", resumes: Resume[], library?: Snippet[] }, a bare
  *   array of resumes, or a single resume. These go through the same migration
  *   as first launch.
@@ -15,7 +19,7 @@ import { migrateLegacy } from "./migrate.ts";
  */
 
 export interface BackupContents {
-  format: "v2" | "v1";
+  format: "v3" | "v2" | "v1";
   library: CareerLibrary;
   applications: Application[];
   /** Resumes read from a version 1 backup (0 for version 2). */
@@ -66,7 +70,7 @@ export function normalizeApplication(input: unknown, now = Date.now(), skipped?:
     id,
     createdAt,
     updatedAt: num(input.updatedAt, createdAt),
-    status: oneOf<AppStatus>(input.status, STATUSES.map((s) => s.id), "draft"),
+    status: migrateStatus(input.status),
     step,
     furthest: steps.indexOf(furthest) < steps.indexOf(step) ? step : furthest,
     job: { title: str(job.title), company: str(job.company), url: str(job.url), posting: str(job.posting) },
@@ -89,13 +93,34 @@ export function normalizeApplication(input: unknown, now = Date.now(), skipped?:
       return [{ id: str(v.id, `${id}-v${i + 1}`), at: num(v.at, createdAt), label: str(v.label), resume: normalizeResume(v.resume), alignment: num(v.alignment, 0), readiness: num(v.readiness, 0) }];
     }),
   };
-  if (Array.isArray(input.statusLog)) app.statusLog = arr<unknown>(input.statusLog).filter(isObj).map((s) => ({ status: oneOf<AppStatus>(s.status, STATUSES.map((x) => x.id), "draft"), at: num(s.at, createdAt) }));
+  if (Array.isArray(input.statusLog)) app.statusLog = arr<unknown>(input.statusLog).filter(isObj).map((s) => ({ status: migrateStatus(s.status), at: num(s.at, createdAt) }));
+  if (typeof input.notes === "string" && input.notes) app.notes = input.notes;
+  const sent = normalizeSent(input.sent, createdAt);
+  if (sent) app.sent = sent;
+  else if (input.sent != null && skipped) skipped.count++;
   if (Array.isArray(input.extras)) app.extras = arr<Extra>(input.extras).filter((e) => isObj(e) && typeof e.id === "string" && typeof e.text === "string");
   return app;
 }
 
-/** The newest backup format this code reads. */
-export const BACKUP_VERSION = 2;
+function normalizeSent(input: unknown, createdAt: number): SentPacket | null {
+  if (!isObj(input) || !isResumeRecord(input.resume)) return null;
+  return {
+    at: num(input.at, createdAt),
+    via: str(input.via),
+    resume: normalizeResume(input.resume),
+    letter: str(input.letter),
+    alignment: num(input.alignment, 0),
+    readiness: num(input.readiness, 0),
+  };
+}
+
+/** The newest backup format this code reads and writes. */
+export const BACKUP_VERSION = 3;
+
+/** A backup file's contents, ready to save. */
+export function makeBackup(library: CareerLibrary, applications: Application[], now = new Date()) {
+  return { app: "eleve", version: BACKUP_VERSION, exportedAt: now.toISOString(), library, applications };
+}
 
 /** Older resumes may omit sections, but any supplied section must be usable. */
 function isResumeRecord(input: unknown): input is Parameters<typeof normalizeResume>[0] {
@@ -133,7 +158,7 @@ export function backupProblem(data: unknown): string | null {
   if (isObj(data) && "app" in data && data.app !== "eleve") return "That file isn't an Elevé backup.";
   if (isObj(data) && "version" in data && (typeof data.version !== "number" || !Number.isInteger(data.version))) return "That backup's version isn't one Elevé knows.";
   if (isObj(data) && typeof data.version === "number" && data.version > BACKUP_VERSION) return "That backup was made by a newer version of Elevé. Update the app, then restore it.";
-  if (isObj(data) && data.version === 2) {
+  if (isObj(data) && (data.version === 2 || data.version === 3)) {
     if (data.app !== "eleve" && (!isObj(data.library) || data.library.version !== 2 || !Array.isArray(data.library.roles))) return "That file isn't an Elevé backup.";
     if (!isObj(data.library)) return "That backup has no career library in it.";
     if ("applications" in data && !Array.isArray(data.applications)) return "That backup's applications are damaged.";
@@ -166,7 +191,7 @@ export function readBackup(data: unknown): BackupContents | null {
     const library = normalizeLibrary(data.library, skipped);
     const raw = arr<unknown>(data.applications);
     const applications = raw.map((a) => normalizeApplication(a, Date.now(), skipped)).filter((a): a is Application => !!a);
-    return { format: "v2", library, applications, resumes: 0, skipped: skipped.count + raw.length - applications.length };
+    return { format: isObj(data) && data.version === 3 ? "v3" : "v2", library, applications, resumes: 0, skipped: skipped.count + raw.length - applications.length };
   }
   const list = Array.isArray(data) ? data : isObj(data) && Array.isArray(data.resumes) ? data.resumes : isObj(data) && isObj(data.basics) ? [data] : [];
   const resumes = list.filter(looksLikeResume);

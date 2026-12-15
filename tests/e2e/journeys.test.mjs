@@ -289,7 +289,7 @@ test("completing and exporting a resume saves a version and marks it ready", asy
   const [docx] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word (.docx)" }).click()]);
   assert.match(docx.suggestedFilename(), /\.docx$/);
   await page.getByText("Saved versions").waitFor();
-  assert.equal(await page.getByLabel("Application status").inputValue(), "ready");
+  assert.equal(await page.getByLabel("Application status").inputValue(), "saved");
   await page.goto(`${BASE}/applications/`);
   await page.getByText(/2 saved versions/).waitFor();
   // Read both exported formats through the scanner, including the worker path.
@@ -538,7 +538,7 @@ test("CJK print without a saved file leaves the application in draft (RE-06)", a
   await page.getByRole("button", { name: "Download PDF" }).click();
   await page.getByText(/In the print dialog/).waitFor();
   assert.match(await page.evaluate(() => window.printedResume), /李小龍/);
-  assert.equal(await page.getByLabel("Application status").inputValue(), "draft");
+  assert.equal(await page.getByLabel("Application status").inputValue(), "saved");
   assert.equal(await page.getByText("Saved versions").count(), 0);
 });
 

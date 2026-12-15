@@ -6,7 +6,7 @@ import { APPS_KEY, CAREER_KEY, createStores } from "./state/stores";
 import { emptyLibrary } from "./engine/career";
 
 /** Web stores, persisted to IndexedDB with revision checks. */
-export const { useCareer, useApplications, useLoad, migrateIfNeeded } = createStores(revisionedStorage(2), readRaw, { onExternalChange });
+export const { useCareer, useApplications, useLoad, migrateIfNeeded } = createStores(revisionedStorage(3), readRaw, { onExternalChange });
 
 /** True once both stores have loaded and any one-time migration has run. */
 export function useReady(): boolean {

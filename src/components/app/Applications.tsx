@@ -58,7 +58,7 @@ export function ApplicationsPage() {
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                {statusSince(a) != null && a.status !== "draft" && (
+                {statusSince(a) != null && a.status !== "saved" && (
                   <span className="block text-xs text-muted">
                     {STATUSES.find((s) => s.id === a.status)?.label} {timeAgo(statusSince(a)!)}
                   </span>

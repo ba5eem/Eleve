@@ -46,7 +46,7 @@ struct DoneView: View {
         .toolbar(.hidden, for: .navigationBar)
         .bottomAction {
             Button(applied ? "Marked as applied ✓" : "I applied") {
-                let next: AppStatus = applied ? .ready : .applied
+                let next: AppStatus = applied ? .saved : .applied
                 Task {
                     do { try await store.setStatus(id, next) } catch { failure = String(describing: error) }
                 }

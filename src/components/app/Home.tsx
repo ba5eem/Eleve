@@ -71,7 +71,7 @@ export function Home() {
   const [roleOpen, setRoleOpen] = useState(false);
 
   const sorted = useMemo(() => [...apps].sort((a, b) => b.updatedAt - a.updatedAt), [apps]);
-  const inProgress = sorted.find((a) => a.status === "draft" && stepIndex(a.step) < stepIndex("review"));
+  const inProgress = sorted.find((a) => a.status === "saved" && stepIndex(a.step) < stepIndex("review"));
   const others = sorted.filter((a) => a !== inProgress);
   const empty = isLibraryEmpty(library);
   const size = librarySize(library);

@@ -7,6 +7,8 @@ import {
   uniqueSkills,
   type Achievement,
   type CareerLibrary,
+  type LetterParagraph,
+  type LetterPart,
   type Origin,
 } from "./career.ts";
 import { canonicalSkill, skillsIn } from "./skills.ts";
@@ -82,6 +84,29 @@ export function addSummary(lib: CareerLibrary, text: string, label: string): Car
 export function addHeadline(lib: CareerLibrary, text: string, label: string): CareerLibrary {
   if (!text.trim() || lib.headlines.some((s) => normalizeText(s.text) === normalizeText(text))) return lib;
   return touch({ ...lib, headlines: [...lib.headlines, newVariant(text, label)] });
+}
+
+/** Add a cover letter paragraph. A near-copy of one already in the library is not added again. */
+export function addLetterParagraph(lib: CareerLibrary, text: string, part: LetterPart, label = ""): CareerLibrary {
+  if (!text.trim() || lib.letterParagraphs.some((p) => similarity(p.text, text) >= 0.9)) return lib;
+  const paragraph: LetterParagraph = { ...newVariant(text.trim(), label), part, skills: skillsIn(text) };
+  return touch({ ...lib, letterParagraphs: [...lib.letterParagraphs, paragraph] });
+}
+
+/** Change a cover letter paragraph's text or part. */
+export function updateLetterParagraph(lib: CareerLibrary, id: string, patch: { text?: string; part?: LetterPart }): CareerLibrary {
+  if (!lib.letterParagraphs.some((p) => p.id === id)) return lib;
+  return touch({
+    ...lib,
+    letterParagraphs: lib.letterParagraphs.map((p) =>
+      p.id !== id ? p : { ...p, ...patch, ...(patch.text != null ? { skills: skillsIn(patch.text) } : {}) },
+    ),
+  });
+}
+
+export function removeLetterParagraph(lib: CareerLibrary, id: string): CareerLibrary {
+  if (!lib.letterParagraphs.some((p) => p.id === id)) return lib;
+  return touch({ ...lib, letterParagraphs: lib.letterParagraphs.filter((p) => p.id !== id) });
 }
 
 export function sortLibrary(lib: CareerLibrary): CareerLibrary {

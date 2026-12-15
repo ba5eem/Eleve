@@ -31,9 +31,21 @@ public enum Step: String, CaseIterable, Sendable, Codable, Hashable {
 }
 
 public enum AppStatus: String, CaseIterable, Sendable, Codable, Hashable {
-    case draft, ready, applied, interviewing, offer, closed
+    case saved, applied, interviewing, offer, rejected, withdrawn
 
     public var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+    /// Statuses from before version 3 read as their new names, the same way
+    /// the engine converts them: draft and ready are Saved, closed is Rejected.
+    /// Anything unknown reads as Saved, so one odd file never hides the list.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case "draft", "ready": self = .saved
+        case "closed": self = .rejected
+        default: self = AppStatus(rawValue: raw) ?? .saved
+        }
+    }
 }
 
 /// The fields of an application the lists and headers show. The whole

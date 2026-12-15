@@ -56,7 +56,7 @@ test("damaged applications are repaired or dropped", () => {
   assert.ok(app);
   assert.equal(app.step, "job");
   assert.equal(app.furthest, "job");
-  assert.equal(app.status, "draft");
+  assert.equal(app.status, "saved");
   assert.equal(app.createdAt, 1000);
   assert.deepEqual(app.job, { title: "", company: "", url: "", posting: "" });
   assert.deepEqual(app.confirmed, { r1: ["e1"] });

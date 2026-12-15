@@ -61,7 +61,7 @@ export function ResumeEditor({
       aria-controls={open === k ? `panel-${k}` : undefined}
       aria-label={label}
       onClick={() => toggle(k)}
-      className={`-mx-1.5 w-[calc(100%+0.75rem)] rounded-md px-1.5 py-0.5 text-left transition hover:bg-st-match/60 focus-visible:bg-st-match/60 ${open === k ? "bg-st-match" : ""}`}
+      className={`-mx-1.5 block w-[calc(100%+0.75rem)] rounded-md px-1.5 py-0.5 text-left transition hover:bg-st-match/60 focus-visible:bg-st-match/60 ${open === k ? "bg-st-match" : ""}`}
     >
       {children}
     </button>
@@ -130,7 +130,7 @@ export function ResumeEditor({
   const hiddenProjects = draft.projects.filter((p) => !p.include);
 
   return (
-    <article className="mx-auto w-full max-w-[816px] bg-white px-5 py-6 font-[Helvetica,Arial,sans-serif] text-[13px] leading-snug text-neutral-900 sm:px-10 sm:py-9">
+    <article className="paper mx-auto w-full max-w-[816px] bg-white px-5 py-6 font-[Helvetica,Arial,sans-serif] text-[13px] leading-snug text-neutral-900 sm:px-10 sm:py-9">
       <h2 className="text-[26px] leading-tight font-bold">{b.name || "Your Name"}</h2>
       <div className="mt-0.5 text-[15px] text-neutral-600">
         {line("headline", draft.headline || <span className="italic">Add a headline</span>, draft.headline ? undefined : "Add a headline")}
@@ -178,7 +178,7 @@ export function ResumeEditor({
               <span className="flex items-baseline gap-2 text-[12px] text-neutral-600 italic">
                 {[dateRange(r.start, r.end), r.location].filter(Boolean).join(" | ")}
                 <button
-                  className="rounded-full px-2 font-sans text-[11px] font-semibold text-muted not-italic opacity-70 transition group-hover/role:opacity-100 hover:bg-wash hover:text-fg focus-visible:opacity-100"
+                  className="rounded-full px-2 font-sans text-[11px] font-semibold text-neutral-600 not-italic transition hover:bg-neutral-100 hover:text-neutral-900"
                   aria-label={`Hide ${[r.title, r.company].filter(Boolean).join(" at ")}`}
                   onClick={() => onChange(setIncluded(draft, r.roleId, false), `Hid ${r.title || "a role"}`)}
                 >
@@ -221,7 +221,7 @@ export function ResumeEditor({
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <p className="font-bold">{p.name}</p>
                 <button
-                  className="rounded-full px-2 font-sans text-[11px] font-semibold text-muted opacity-70 transition group-hover/role:opacity-100 hover:bg-wash hover:text-fg focus-visible:opacity-100"
+                  className="rounded-full px-2 font-sans text-[11px] font-semibold text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
                   aria-label={`Hide project ${p.name}`}
                   onClick={() => onChange(setIncluded(draft, p.projectId, false), `Hid ${p.name}`)}
                 >

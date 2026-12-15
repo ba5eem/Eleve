@@ -358,8 +358,44 @@ h1, h2, h3 {
 .tint-rise { animation: tint-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .tint-grow-x { transform-origin: left; animation: tint-grow-x 0.35s cubic-bezier(0.4, 0, 0.2, 1) both; }
 .tint-pop { animation: tint-pop 0.4s both; }
+@keyframes tint-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.tint-fade { animation: tint-fade 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* The resume and letter are paper: always light, whatever the app's theme,
+   and so is everything drawn on them (line panels, buttons). */
+.tint .paper {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #ece8df;
+  --border: #e0dbd0;
+  --text: #1c1b19;
+  --muted: #56534d;
+  --accent: #1f3a2e;
+  --on-accent: #f6f4ef;
+  --accent-soft: #dde8e1;
+  --good: #1f6b45;
+  --good-soft: #d8eedf;
+  --warn: #8a5300;
+  --warn-soft: #f8e9cf;
+  --bad: #9b2c1f;
+  --bad-soft: #f6ddd8;
+  --sand: #ebe7de;
+  --st-posting: #f6e7a8;
+  --st-match: #dcd8ee;
+  --st-resume: #ffffff;
+  --st-letter: #cfe5f2;
+  --st-send: #fbd8c3;
+  --tangerine: #e8622c;
+  --tangerine-ink: #a83f14;
+  --on-tangerine: #1c1b19;
+  --wash: rgba(255, 255, 255, 0.6);
+  --rule: rgba(28, 27, 25, 0.12);
+  color-scheme: light;
+}
 @media (prefers-reduced-motion: reduce) {
-  .tint-rise, .tint-grow-x, .tint-pop { animation: none; }
+  .tint-rise, .tint-grow-x, .tint-pop, .tint-fade { animation: none; }
 }
 body:has(.tint) { background: #f6f4ef; }
 @media (prefers-color-scheme: dark) {

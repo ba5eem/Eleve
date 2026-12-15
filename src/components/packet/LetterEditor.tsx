@@ -38,7 +38,7 @@ export function LetterEditor({
   };
 
   return (
-    <article className="rounded-[16px] bg-white p-5 text-[15px] leading-relaxed text-neutral-900 sm:p-8">
+    <article className="paper rounded-[16px] bg-white p-5 text-[15px] leading-relaxed text-neutral-900 sm:p-8">
       {letter.greeting && <p>{letter.greeting}</p>}
       {letter.blocks.map((b, i) => {
         const choices = letterChoices(alternatives[b.part], letter).map((a) => ({ ...a, text: fillPlaceholders(a.text, job) }));

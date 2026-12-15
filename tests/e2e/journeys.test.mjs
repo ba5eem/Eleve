@@ -591,8 +591,9 @@ test("data from the first version of Elevé migrates and old links still work", 
   await page.getByText("Built the billing service in Node.js").waitFor();
 });
 
-test("phone layout: no horizontal scrolling or clipped content on the main screens", async () => {
-  const page = await newPage({ width: 375, height: 812 });
+for (const width of [375, 320])
+test(`phone layout at ${width}px: no horizontal scrolling or clipped content on the main screens`, async () => {
+  const page = await newPage({ width, height: 812 });
   const check = async (label) => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `${label} overflows by ${overflow}px`);
@@ -623,8 +624,76 @@ test("phone layout: no horizontal scrolling or clipped content on the main scree
     await stage(page, s);
     await check(s);
   }
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("aside").getByRole("button", { name: "Copy letter" }).click();
+  await page.getByRole("region", { name: "Save this application" }).getByRole("button", { name: "Save as applied" }).click();
+  await page.waitForURL(/\?id=/);
+  await check("saved packet");
+  await page.goto(`${BASE}/applications/`);
+  await page.getByRole("link", { name: /Platform Engineer/ }).first().waitFor();
+  await check("applications");
   await page.goto(`${BASE}/library/`);
   await check("library");
+});
+
+test("packet stages work from the keyboard: arrows, Home and End (M8)", async () => {
+  const page = await newPage();
+  await loadSample(page);
+  await generate(page, PLATFORM);
+  const tab = (name) => page.getByRole("tab", { name: new RegExp(name) });
+  await tab("Resume").focus();
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await tab("Letter").getAttribute("aria-selected"), "true");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "tab-letter");
+  await page.keyboard.press("End");
+  assert.equal(await tab("Send").getAttribute("aria-selected"), "true");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await tab("Posting").getAttribute("aria-selected"), "true", "wraps around");
+  await page.keyboard.press("Tab");
+  assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute("role")), "tab", "Tab leaves the tab list");
+});
+
+const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+
+/** Serious or critical problems axe finds on the page as it is now. */
+async function axeProblems(page, label) {
+  await page.waitForTimeout(400); // let entrance animations settle so colors are final
+  await page.addScriptTag({ content: AXE });
+  const found = await page.evaluate(async () =>
+    (await window.axe.run(document, { resultTypes: ["violations"] })).violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical" || v.id === "heading-order")
+      .map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")}`),
+  );
+  return found.map((f) => `${label} · ${f}`);
+}
+
+for (const colorScheme of ["light", "dark"])
+test(`axe finds no serious problems on the app's screens, ${colorScheme} theme (M8)`, async () => {
+  const page = await newPage({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme });
+  const problems = [];
+  await loadSample(page);
+  problems.push(...(await axeProblems(page, "home")));
+  await generate(page, PLATFORM);
+  for (const s of ["Posting", "Match", "Resume", "Letter", "Send"]) {
+    await stage(page, s);
+    problems.push(...(await axeProblems(page, s)));
+  }
+  await stage(page, "Resume");
+  await page.locator("[id^=trigger-b-]").first().click();
+  await page.getByRole("group", { name: "Options for this line" }).waitFor();
+  problems.push(...(await axeProblems(page, "line panel")));
+  await page.goto(`${BASE}/library/`);
+  await page.getByLabel("Full name").waitFor();
+  problems.push(...(await axeProblems(page, "library")));
+  await page.getByRole("button", { name: "Import a resume" }).click();
+  await page.getByRole("dialog").waitFor();
+  problems.push(...(await axeProblems(page, "import dialog")));
+  for (const path of ["/applications/", "/", "/scan/", "/privacy/"]) {
+    await page.goto(`${BASE}${path}`);
+    problems.push(...(await axeProblems(page, path)));
+  }
+  assert.deepEqual(problems, []);
 });
 
 test("accessibility basics: every control has a name on every stage", async () => {

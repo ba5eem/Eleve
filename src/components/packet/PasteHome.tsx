@@ -14,6 +14,10 @@ import { RoleForm } from "@/components/app/RoleForm";
 import { timeAgo } from "@/components/app/bits";
 import { toast } from "@/components/ui";
 import { STAGES, StageSwatch } from "./stages";
+import { SetupChecklist } from "./SetupChecklist";
+import { setupComplete, setupSteps } from "@/lib/engine/setup";
+
+const SETUP_HIDDEN = "eleve:setup-hidden";
 
 /** A posting shorter than this is almost certainly not the whole description. */
 export const MIN_WORDS = 15;
@@ -65,6 +69,24 @@ export function PasteHome() {
     if (savedId) clearSession();
   }, [savedId, clearSession]);
   const [needLibrary, setNeedLibrary] = useState(false);
+  const [setupHidden, setSetupHidden] = useState(true);
+  useEffect(() => {
+    try {
+      setSetupHidden(localStorage.getItem(SETUP_HIDDEN) === "1");
+    } catch {
+      setSetupHidden(false);
+    }
+  }, []);
+  const steps = setupSteps(library, lastBackup);
+  const showSetup = !isLibraryEmpty(library) && !setupHidden && !setupComplete(steps);
+  const hideSetup = () => {
+    setSetupHidden(true);
+    try {
+      localStorage.setItem(SETUP_HIDDEN, "1");
+    } catch {
+      // Private mode: it shows again next visit.
+    }
+  };
 
   const words = posting.trim().split(/\s+/).filter(Boolean).length;
   const enough = words >= MIN_WORDS;
@@ -257,6 +279,7 @@ export function PasteHome() {
 
         {ready && (
           <div className="grid gap-4 sm:grid-cols-2">
+            {showSetup && <SetupChecklist steps={steps} onImport={() => setImportOpen(true)} onAddRole={() => setRoleOpen(true)} onHide={hideSetup} onBackup={() => downloadBackup(library, apps)} />}
             {empty ? (
               <section className={`tile p-5 sm:col-span-2 ${needLibrary ? "bg-st-send" : "bg-sand"}`} role={needLibrary ? "alert" : undefined}>
                 <h2 className="font-semibold">Your library is empty</h2>

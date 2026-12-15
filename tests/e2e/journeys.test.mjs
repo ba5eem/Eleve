@@ -367,6 +367,76 @@ test("the resume is the editor: tap a line to remove, add back, reword, hide a r
   assert.deepEqual(page.errors, []);
 });
 
+test("setup checklist, letter paragraphs and other wordings flow from the library into packets (M5)", async () => {
+  const page = await newPage();
+  await page.goto(`${BASE}/app/`);
+  await page.getByRole("button", { name: "Import my resume" }).click();
+  await page.getByRole("tab", { name: "Paste text" }).click();
+  await page.getByLabel("Resume text").fill(RESUME_TEXT);
+  await page.getByRole("button", { name: "Read my resume" }).click();
+  await page.getByRole("button", { name: "Add to my career library" }).click();
+
+  // The checklist reads the library: experience and contact are done, the rest are suggestions.
+  const setup = page.getByRole("region", { name: "Set up your library" });
+  await setup.waitFor();
+  await setup.getByText("2 of 5 done").waitFor();
+  assert.ok(await setup.getByText("Done: Add your experience").count());
+  assert.ok(await setup.getByText(/Optional: Write a letter opening and closing/).count());
+
+  // Write the letter paragraphs in the library.
+  await page.goto(`${BASE}/library/#letter`);
+  await page.getByLabel("New opening paragraph").fill("I'd like to bring my reporting work to {company} as its {role}.");
+  await page.getByRole("button", { name: "Add opening" }).click();
+  await page.getByLabel("New closing paragraph").fill("Thanks for reading. I'd be glad to talk.");
+  await page.getByRole("button", { name: "Add closing" }).click();
+  await page.getByLabel("Opening paragraph", { exact: true }).waitFor();
+
+  // Another wording of a line, kept with the line.
+  await page.getByRole("button", { name: "+ Another wording" }).first().click();
+  await page.getByLabel("New wording of this line").fill("Gave 40 managers a weekly Power BI view of on-time delivery");
+  await page.getByRole("button", { name: "Add wording" }).click();
+  await page.getByLabel("Other wording", { exact: true }).waitFor();
+
+  // In-app navigation, as a person would: the library's last write has time to land.
+  await page.locator("header").getByRole("link", { name: "New", exact: true }).click();
+  await setup.getByText("3 of 5 done").waitFor();
+  await setup.getByRole("button", { name: "Hide this list" }).click();
+  await setup.waitFor({ state: "detached" });
+  await page.reload();
+  await page.getByLabel("Job description").waitFor();
+  assert.equal(await setup.count(), 0, "a hidden checklist stays hidden");
+
+  const posting = `Reporting Analyst\nNorthwind Logistics\n\nRequirements\n- Build dashboards in Power BI for operations managers\n- Automate recurring Excel reporting\n- Strong SQL skills\n- Clear communication with stakeholders`;
+  await generate(page, posting);
+  await stage(page, "Letter");
+  const doc = page.getByRole("tabpanel");
+  await doc.getByRole("button", { name: "I'd like to bring my reporting work to Northwind Logistics as its Reporting Analyst." }).waitFor();
+  await doc.getByRole("button", { name: "Thanks for reading. I'd be glad to talk." }).waitFor();
+
+  // The other wording is offered for its line, and swapping keeps one wording of the fact on the resume.
+  await stage(page, "Resume");
+  const DASH = "Built weekly Power BI dashboards used by 40 managers to track on-time delivery";
+  await doc.getByRole("button", { name: DASH }).click();
+  const panel = page.getByRole("group", { name: "Options for this line" });
+  await panel.getByRole("button", { name: /Gave 40 managers a weekly Power BI view/ }).click();
+  await doc.getByRole("button", { name: "Gave 40 managers a weekly Power BI view of on-time delivery" }).waitFor();
+  assert.equal(await doc.getByRole("button", { name: DASH }).count(), 0);
+
+  // A new wording written in the packet can be kept in the library.
+  const REPORT = "Reduced month-end reporting time from 3 days to 4 hours by automating Excel workflows";
+  await doc.getByRole("button", { name: REPORT }).click();
+  await panel.getByRole("button", { name: "Edit wording" }).click();
+  await page.getByLabel("Your wording").fill("Automated month-end Excel reporting, from 3 days to 4 hours");
+  await page.getByLabel("Also keep this wording in my library").check();
+  await page.getByRole("button", { name: "Save wording" }).click();
+  await page.getByText("Kept in your library as another wording of that line.").waitFor();
+  await page.locator("header").getByRole("link", { name: "Library", exact: true }).click();
+  await page.getByLabel("Other wording", { exact: true }).first().waitFor();
+  const wordings = await page.getByLabel("Other wording", { exact: true }).evaluateAll((els) => els.map((e) => e.value));
+  assert.ok(wordings.includes("Automated month-end Excel reporting, from 3 days to 4 hours"));
+  assert.deepEqual(page.errors, []);
+});
+
 test("a new visitor starts empty, and Start fresh erases everything after asking", async () => {
   const page = await newPage();
   await loadSample(page);

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Draft, DraftBullet } from "@/lib/engine/application";
 import type { Alternative } from "@/lib/engine/generate";
 import {
-  addBullet, bulletChoices, editBullet, moveBullet, removeBullet, replaceBullet, setHeadline, setIncluded, setSummary,
+  addBullet, bulletChoices, choicesFor, editBullet, moveBullet, removeBullet, replaceBullet, setHeadline, setIncluded, setSummary,
 } from "@/lib/engine/edit";
 import { contactLine, dateRange } from "@/lib/export/text";
 import type { Resume } from "@/lib/types";
@@ -26,6 +26,7 @@ export function ResumeEditor({
   headlines,
   summaries,
   onChange,
+  onKeep,
 }: {
   draft: Draft;
   resume: Resume;
@@ -33,6 +34,8 @@ export function ResumeEditor({
   headlines: Alternative[];
   summaries: Alternative[];
   onChange: Change;
+  /** Save a new wording to the library: as another wording of a line, or as a headline or summary. */
+  onKeep?: (what: { kind: "line"; sourceId: string } | { kind: "headline" } | { kind: "summary" }, text: string) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const b = resume.basics;
@@ -80,10 +83,11 @@ export function ResumeEditor({
                     id={`panel-${k}`}
                     label="Options for this line"
                     text={x.text}
-                    choices={choices}
-                    choiceTitle={`Other lines from this ${kind}`}
+                    choices={choicesFor(pool[ownerId], draft, x)}
+                    choiceTitle={`Other wordings and lines from this ${kind}`}
                     onPick={(alt) => change(replaceBullet(draft, ownerId, x.id, alt), `Swapped “${short(x.text)}”`)}
                     onSave={(t) => change(editBullet(draft, ownerId, x.id, t), "Reworded a line")}
+                    keep={onKeep && x.sourceId ? { label: "Also keep this wording in my library", onKeep: (t) => onKeep({ kind: "line", sourceId: x.sourceId! }, t) } : undefined}
                     onUp={i > 0 ? () => onChange(moveBullet(draft, ownerId, x.id, -1), "Moved a line up") : undefined}
                     onDown={i < bullets.length - 1 ? () => onChange(moveBullet(draft, ownerId, x.id, 1), "Moved a line down") : undefined}
                     onRemove={() => change(removeBullet(draft, ownerId, x.id), `Removed “${short(x.text)}”`)}
@@ -140,6 +144,7 @@ export function ResumeEditor({
             choiceTitle="Your other headlines"
             onPick={(alt) => change(setHeadline(draft, alt.text), "Changed the headline")}
             onSave={(t) => change(setHeadline(draft, t), "Reworded the headline")}
+            keep={onKeep ? { label: "Also add it to my headlines", onKeep: (t) => onKeep({ kind: "headline" }, t) } : undefined}
             onClose={() => close("headline")}
           />
         )}
@@ -157,6 +162,7 @@ export function ResumeEditor({
           choiceTitle="Your other summaries"
           onPick={(alt) => change(setSummary(draft, alt.text), "Changed the summary")}
           onSave={(t) => change(setSummary(draft, t), "Reworded the summary")}
+          keep={onKeep ? { label: "Also add it to my summaries", onKeep: (t) => onKeep({ kind: "summary" }, t) } : undefined}
           onRemove={draft.summary ? () => change(setSummary(draft, ""), "Removed the summary") : undefined}
           onClose={() => close("summary")}
         />

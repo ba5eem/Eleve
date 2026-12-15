@@ -53,6 +53,8 @@ export interface Alternative {
   relevance: number;
   /** Plain-language reasons, e.g. "Shows Kubernetes". */
   reasons: string[];
+  /** For another wording of a library line: the line's id. */
+  of?: string;
 }
 
 export interface LetterBlock {
@@ -425,6 +427,15 @@ const LINE_BUDGET = 20;
 const toBullet = (a: Achievement): DraftBullet => ({ id: uid(), text: a.text, sourceId: a.id });
 const toAlt = (r: Ranked): Alternative => ({ id: r.a.id, text: r.a.text, relevance: Math.round(r.rel * 100), reasons: r.reasons });
 
+/** Every line with its other wordings right after it. A wording ranks with the line it rewords. */
+const withWordings = (items: Ranked[]): Alternative[] =>
+  items.flatMap((r) => [
+    toAlt(r),
+    ...(r.a.variants ?? [])
+      .filter((v) => v.text.trim())
+      .map((v, i): Alternative => ({ id: `${r.a.id}~${i}`, of: r.a.id, text: v.text, relevance: Math.round(r.rel * 100), reasons: ["Your other wording of this line", ...r.reasons] })),
+  ]);
+
 export function generate(posting: string, lib: CareerLibrary, opts: GenerateOptions = {}): Generated {
   const now = opts.now != null ? new Date(opts.now) : new Date();
   const parsed = parseJob(posting, opts.ignored ?? []);
@@ -447,7 +458,7 @@ export function generate(posting: string, lib: CareerLibrary, opts: GenerateOpti
     budget -= chosen.length;
     chosen.forEach((c) => picked.add(c.a.id));
     bulletAlts[role.id] = items.filter((x) => !picked.has(x.a.id)).sort((a, b) => b.rel - a.rel).map(toAlt);
-    pool[role.id] = items.map(toAlt);
+    pool[role.id] = withWordings(items);
     return { roleId: role.id, title: role.title, company: role.company, location: role.location, start: role.start, end: role.end, include: true, bullets: chosen.map((c) => toBullet(c.a)) };
   });
 
@@ -457,7 +468,7 @@ export function generate(posting: string, lib: CareerLibrary, opts: GenerateOpti
     const chosen = pickMMR(items.sort((a, b) => b.rel - a.rel), 2, covered);
     chosen.forEach((c) => picked.add(c.a.id));
     bulletAlts[p.id] = items.filter((x) => !picked.has(x.a.id)).sort((a, b) => b.rel - a.rel).map(toAlt);
-    pool[p.id] = items.map(toAlt);
+    pool[p.id] = withWordings(items);
     return { projectId: p.id, name: p.name, link: p.link, description: p.description, include: relevantProjects.has(p.id), bullets: chosen.map((c) => toBullet(c.a)) };
   });
 

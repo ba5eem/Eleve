@@ -97,6 +97,10 @@ export default function Landing() {
               </Link>
             </div>
             <p className="label-quiet mt-3">Free · On your device · No AI · No account</p>
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-tangerine/15 px-3 py-1 text-sm font-semibold text-tangerine-ink">
+              <span aria-hidden="true" className="size-2 rounded-full bg-tangerine" />
+              iPhone app coming soon
+            </p>
           </div>
         </div>
         <PacketDemo />
@@ -218,6 +222,11 @@ export default function Landing() {
               <h2 className="display text-[clamp(2rem,4.4vw,3.5rem)] leading-[0.98] tracking-[-0.02em]">
                 Like how this works? I&apos;m looking for my next team.
               </h2>
+              <p className="mt-5 text-xl font-semibold leading-snug">
+                {MAKER.tagline.map((l) => (
+                  <span key={l} className="block">{l}</span>
+                ))}
+              </p>
               <p className="mt-5 font-semibold">
                 {MAKER.name} · {MAKER.role}
               </p>

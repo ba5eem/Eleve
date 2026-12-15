@@ -99,19 +99,16 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
 export default function PrivacyPage() {
   return (
     <main className="pb-24">
-      <section className="relative overflow-hidden bg-[#0b0d17] text-white">
-        <div className="rt-grid-bg absolute inset-0" />
-        <div className="relative mx-auto max-w-3xl px-6 pt-36 pb-16 text-center">
-          <p className="inline-flex rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">Updated {UPDATED}</p>
-          <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Privacy policy</h1>
-          <p className="mt-4 text-lg text-white/70">In short, we collect no data. Your resumes stay on your device.</p>
-        </div>
+      <section className="mx-auto max-w-3xl px-6 pt-8 lg:pt-12">
+        <h1 className="display text-[clamp(2.6rem,6vw,4.5rem)] leading-[0.95] tracking-[-0.03em]">Privacy policy</h1>
+        <p className="mt-5 text-lg leading-relaxed text-muted">In short, we collect no data. Your resumes stay on your device.</p>
+        <p className="label-quiet mt-3">Updated {UPDATED}</p>
       </section>
       <div className="mx-auto mt-10 max-w-3xl px-6">
         <div className="card grid gap-3 p-5 sm:grid-cols-2">
           {["No personal data collected", "No accounts or sign-up", "No analytics, cookies or trackers", "No ads or in-app purchases"].map((t) => (
             <p key={t} className="flex items-center gap-2 text-sm font-medium">
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-good-soft text-[11px] font-bold text-good">✓</span>
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="h-5 w-5 shrink-0 rounded-full bg-good-soft p-1 text-good" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
               {t}
             </p>
           ))}
@@ -119,7 +116,7 @@ export default function PrivacyPage() {
         <div className="mt-10 space-y-10">
           {SECTIONS.map((s) => (
             <section key={s.h}>
-              <h2 className="text-xl font-bold tracking-tight">{s.h}</h2>
+              <h2 className="display text-2xl">{s.h}</h2>
               <div className="mt-3 space-y-3 leading-relaxed text-muted [&_a]:text-accent [&_a]:underline [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-fg [&_ul]:space-y-2">
                 {s.body}
               </div>

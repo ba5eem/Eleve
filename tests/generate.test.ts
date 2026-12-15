@@ -195,3 +195,23 @@ test("results are deterministic apart from generated ids, and fast", () => {
   // Target is under 50 ms on a laptop; allow headroom for slow CI machines.
   assert.ok(ms < 150, `generate took ${ms.toFixed(1)} ms`);
 });
+
+test("the landing page's picture matches what the engine gives for the sample profile", () => {
+  // src/components/site/PacketDemo.tsx shows these numbers and lines. If this
+  // fails, update the landing page to what the engine now produces.
+  const g = generate(PLATFORM_POSTING, sampleLibrary());
+  const count = (test: (s: string) => boolean) => g.score.requirements.filter((r) => test(r.status)).length;
+  assert.equal(g.score.alignment, 60);
+  assert.equal(count((s) => s === "shown"), 5);
+  assert.equal(count((s) => s === "listed" || s === "related"), 4);
+  assert.equal(count((s) => s === "missing"), 1);
+  const status = (start: string) => g.score.requirements.find((r) => r.text.startsWith(start))?.status;
+  assert.equal(status("Hands-on experience with Kubernetes"), "related");
+  assert.equal(status("Experience automating deployments"), "shown");
+  assert.equal(status("Strong Linux and Bash"), "shown");
+  assert.equal(status("AWS Certified"), "shown");
+  assert.equal(status("Partner with product engineers"), "missing");
+  const bullets = g.resume.experience.flatMap((e) => e.bullets);
+  assert.ok(bullets.includes("Introduced Docker-based CI pipelines, reducing release time from 2 days to 30 minutes."));
+  assert.ok(bullets.includes("Automated infrastructure provisioning with Bash and Ansible scripts."));
+});

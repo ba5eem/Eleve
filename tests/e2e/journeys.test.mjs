@@ -143,6 +143,30 @@ async function downloadPdfs(page) {
   return downloads;
 }
 
+test("landing page: the posting-to-resume picture draws its lines, and every header link lands", async () => {
+  const page = await newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/`);
+  await page.getByRole("heading", { level: 1, name: /Paste a job/ }).waitFor();
+  // One line per requirement: four reach the resume, the missing one stops short.
+  await page.locator("svg.demo-links path").nth(4).waitFor({ state: "attached" });
+  assert.equal(await page.locator("svg.demo-links circle").count(), 4);
+  await page.getByText("not added").waitFor();
+  assert.match(await page.getByRole("figure", { name: /tailored resume/ }).textContent(), /Alex Rivera/);
+  for (const id of ["how", "private", "hire-me"]) {
+    assert.equal(await page.locator(`header a[href="/#${id}"]`).count(), 1, `header links to #${id}`);
+    assert.equal(await page.locator(`#${id}`).count(), 1, `#${id} exists`);
+  }
+  await page.getByRole("link", { name: /Start an application/ }).first().click();
+  await page.waitForURL(/\/app\/$/);
+  // On a phone the picture stacks and draws no lines.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`${BASE}/`);
+  await page.getByText("5 shown · 4 partly · 1 missing").waitFor();
+  assert.equal(await page.locator("svg.demo-links").count(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
 test("first-time user with an empty library is asked for experience first, then gets a packet from it", async () => {
   const page = await newPage();
   await page.goto(`${BASE}/app/`);

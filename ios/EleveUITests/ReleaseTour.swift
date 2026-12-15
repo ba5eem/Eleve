@@ -57,7 +57,7 @@ final class ReleaseTour: XCTestCase {
             ("08-story", ["-resetData", "-demo", "-demoSample", "-demoStep", "story"], "Build your story"),
             ("09-refine", ["-resetData", "-demo", "-demoSample", "-demoStep", "resume"], "Refine your resume"),
             ("10-review", ["-resetData", "-demo", "-demoSample", "-demoStep", "review"], "Review and export"),
-            ("11-applications", ["-resetData", "-demo", "-demoSample", "-demoRoute", "applications"], "Draft"),
+            ("11-applications", ["-resetData", "-demo", "-demoSample", "-demoRoute", "applications"], "Saved"),
         ]
         for screen in screens where open(screen.args, showing: screen.marker) {
             capture(screen.name)

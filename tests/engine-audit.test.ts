@@ -168,8 +168,8 @@ test("rejecting a project example removes it from the draft", () => {
 test("unrelated JSON and future versions are refused with a reason", () => {
   assert.equal(readBackup({ app: "other", version: 99, library: {} }), null);
   assert.match(backupProblem({ app: "other", version: 99, library: {} })!, /isn't an Elevé backup/);
-  assert.equal(readBackup({ app: "eleve", version: 3, library: {} }), null);
-  assert.match(backupProblem({ app: "eleve", version: 3, library: {} })!, /newer version/);
+  assert.equal(readBackup({ app: "eleve", version: 4, library: {} }), null);
+  assert.match(backupProblem({ app: "eleve", version: 4, library: {} })!, /newer version/);
   assert.equal(readBackup({ app: "eleve", version: "2", library: {} }), null);
   assert.equal(readBackup({ app: "eleve", version: 2, library: [] }), null);
   assert.equal(readBackup({ library: {} }), null, "an object with a library key is not enough");

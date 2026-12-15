@@ -155,7 +155,7 @@ test("data from a newer version is left alone and saving pauses (ELV-02)", async
   const context = await newContext();
   const page = await context.newPage();
   await page.goto(`${BASE}/privacy/`);
-  const newer = JSON.stringify({ state: { library: { profile: { name: "Future me" } }, futureField: 1 }, version: 3, rev: 7 });
+  const newer = JSON.stringify({ state: { library: { profile: { name: "Future me" } }, futureField: 1 }, version: 4, rev: 7 });
   await idbPut(page, CAREER, newer);
   await page.goto(`${BASE}/library/`);
   await page.getByText(/newer version of Elevé/).waitFor();
@@ -262,6 +262,45 @@ test("a denied IndexedDB open does not prevent writes to available localStorage 
     await page.reload();
     await page.getByLabel("Full name").waitFor();
     assert.equal((await careerOf(page)).state.library.profile.name, "Fallback edit");
+  } finally {
+    await context.close();
+  }
+});
+
+test("version 2 applications load with their new statuses, and restoring keeps a snapshot first (M1)", async () => {
+  const context = await newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/privacy/`);
+    const now = Date.now();
+    const app = {
+      id: "old-app", createdAt: now, updatedAt: now, status: "closed", statusLog: [{ status: "ready", at: now - 1000 }, { status: "closed", at: now }],
+      step: "review", furthest: "review", job: { title: "Platform Engineer", company: "Northwind", url: "", posting: "x" },
+      ignored: [], confirmed: {}, rejected: [], skipped: [], draft: null, section: "summary", reviewed: [], baseline: null, history: [], versions: [],
+    };
+    await idbPut(page, "eleve:applications:v2", JSON.stringify({ state: { apps: [app] }, version: 2, rev: 1 }));
+    await idbPut(page, CAREER, JSON.stringify({ state: { library: { profile: { name: "Before restore" }, skills: ["Go"] }, migrated: true }, version: 2, rev: 1 }));
+    await page.goto(`${BASE}/applications/`);
+    await page.getByText("Platform Engineer").waitFor();
+    assert.equal(await page.getByLabel("Application status").inputValue(), "rejected");
+
+    await page.goto(`${BASE}/library/`);
+    await page.getByLabel("Full name").waitFor();
+    page.once("dialog", (d) => d.accept());
+    const backup = JSON.stringify({ app: "eleve", version: 3, library: { version: 2, profile: { name: "" }, roles: [], skills: ["Rust"] }, applications: [] });
+    await page.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+    await page.getByText(/Restored your career library/).waitFor();
+    const snapshots = JSON.parse((await idbAll(page))["eleve:snapshots:v1"] ?? "[]");
+    assert.equal(snapshots.length, 1);
+    assert.equal(snapshots[0].reason, "restore");
+    assert.equal(snapshots[0].library.profile.name, "Before restore");
+    assert.deepEqual(snapshots[0].library.skills, ["Go"]);
+    assert.equal(snapshots[0].applications[0].status, "rejected");
+
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Erase everything…" }).click();
+    await page.getByText("Everything was erased. You're starting fresh.").waitFor();
+    assert.equal((await idbAll(page))["eleve:snapshots:v1"], undefined, "erasing everything removes snapshots too");
   } finally {
     await context.close();
   }

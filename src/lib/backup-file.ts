@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { saveBlob } from "./export";
+import { makeBackup } from "./engine/backup";
+import type { CareerLibrary } from "./engine/career";
+import type { Application } from "./engine/application";
 
 const LAST_BACKUP_KEY = "eleve-last-backup";
 const listeners = new Set<(t: number | null) => void>();
@@ -16,8 +19,8 @@ function readLastBackup(): number | null {
 }
 
 /** Download everything as an Elevé backup file and remember when. */
-export function downloadBackup(library: unknown, applications: unknown[]): void {
-  const blob = new Blob([JSON.stringify({ app: "eleve", version: 2, exportedAt: new Date().toISOString(), library, applications }, null, 2)], { type: "application/json" });
+export function downloadBackup(library: CareerLibrary, applications: Application[]): void {
+  const blob = new Blob([JSON.stringify(makeBackup(library, applications), null, 2)], { type: "application/json" });
   saveBlob(blob, `eleve-backup-${new Date().toISOString().slice(0, 10)}.json`);
   const now = Date.now();
   try {

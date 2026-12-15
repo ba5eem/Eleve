@@ -329,7 +329,7 @@ struct ReviewStepView: View {
         HStack {
             Text("Status").scaledFont(size: 15)
             Spacer()
-            Picker("Status", selection: Binding(get: { store.application(id)?.summary.status ?? .draft }, set: { s in act { try await store.setStatus(id, s) } })) {
+            Picker("Status", selection: Binding(get: { store.application(id)?.summary.status ?? .saved }, set: { s in act { try await store.setStatus(id, s) } })) {
                 ForEach(AppStatus.allCases, id: \.self) { Text($0.label).tag($0) }
             }
             .pickerStyle(.menu)

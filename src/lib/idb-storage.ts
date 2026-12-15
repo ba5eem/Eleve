@@ -263,7 +263,7 @@ async function load(name: string, version: number): Promise<StorageValue<unknown
     const currentGeneration = pending.generation === k.generation;
     const legacy = pending.base == null;
     const eligible = currentGeneration && (legacy ? k.rev === 0 : pending.base === k.rev) && k.rev >= 0;
-    if (eligible && versionOf(raw) <= version && versionOf(pending.value) === version) {
+    if (eligible && versionOf(raw) <= version && versionOf(pending.value) <= version && versionOf(pending.value) >= versionOf(raw)) {
       try {
         await commit(name, pending.value);
         raw = pending.value;
@@ -488,6 +488,27 @@ export async function eraseKeys(only?: string[]): Promise<boolean> {
   }
   channel?.postMessage({ type: "erased" } satisfies Notice);
   return ok;
+}
+
+/**
+ * Write a plain value outside the revisioned stores (snapshots). IndexedDB
+ * when available, localStorage otherwise. Returns false if it couldn't be saved.
+ */
+export async function writeRaw(name: string, value: string): Promise<boolean> {
+  if (hasIdb()) {
+    try {
+      await idbPut(name, value);
+      return true;
+    } catch {
+      // fall through to localStorage
+    }
+  }
+  try {
+    safeLocal()?.setItem(name, value);
+    return !!safeLocal();
+  } catch {
+    return false;
+  }
 }
 
 /** The unreadable copy of a key, if one was kept. */

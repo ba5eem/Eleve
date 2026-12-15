@@ -55,7 +55,11 @@ public final class AppStore {
                 try await importLegacyIfNeeded()
                 let careerText = await files.readCareer()
                 let lib = try await engine.call("normalizeLibrary", [careerText.map { .raw(RawJSON($0)) } ?? .raw(.null)])
-                let apps = await files.readApplications().compactMap { try? AppRecord(raw: RawJSON($0)) }
+                var apps: [AppRecord] = []
+                for text in await files.readApplications() {
+                    guard let record = try? await migratedRecord(RawJSON(text)) else { continue }
+                    apps.append(record)
+                }
                 setLibrary(lib)
                 applications = apps.sorted { $0.summary.updatedAt > $1.summary.updatedAt }
                 phase = .ready
@@ -75,7 +79,7 @@ public final class AppStore {
 
     /// The application furthest from done that was touched most recently, for "Pick up where you left off".
     public var inProgress: AppRecord? {
-        applications.first { $0.summary.status == .draft }
+        applications.first { $0.summary.status == .saved && $0.summary.step != .review }
     }
 
     // MARK: Changing
@@ -269,6 +273,15 @@ public final class AppStore {
         if !lib.isNull || moved > 0 {
             importNote = "We brought over your career library" + (moved > 0 ? " and \(moved) application\(moved == 1 ? "" : "s")" : "") + " from the previous version of Elevé."
         }
+    }
+
+    /// An application file brought up to date: statuses from before version 3
+    /// are converted by the engine and the file is saved again.
+    private func migratedRecord(_ raw: RawJSON) async throws -> AppRecord {
+        guard try await engine.call("needsMigration", [.raw(raw)], as: Bool.self) else { return try AppRecord(raw: raw) }
+        let record = try AppRecord(raw: try await engine.call("migrateApplication", [.raw(raw)]))
+        try? await files.writeApplication(id: record.id, record.raw.text)
+        return record
     }
 
     private func elements(of list: RawJSON) async throws -> [RawJSON] {

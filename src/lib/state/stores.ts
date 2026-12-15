@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
 import { emptyLibrary, normalizeLibrary, type CareerLibrary } from "../engine/career.ts";
-import type { Application } from "../engine/application.ts";
+import { migrateApplication, type Application } from "../engine/application.ts";
 import { migrateLegacy, readPersisted } from "../engine/migrate.ts";
 import { mergeApplications } from "../engine/backup.ts";
 
@@ -12,6 +12,11 @@ import { mergeApplications } from "../engine/backup.ts";
  *
  * - career:       the career library (canonical facts), key "eleve:career:v2"
  * - applications: one entry per job, key "eleve:applications:v2"
+ *
+ * Both records are at schema version 3. Records from version 2 load through
+ * merge(), which converts them (statuses, missing letter paragraphs); the
+ * converted copy is saved with the next change. Records from a newer version
+ * are refused by the storage and left untouched.
  *
  * Data from the first version of Elevé ("eleve:v1" resumes and
  * "eleve:library:v1" snippets) is migrated once and left in place.
@@ -75,7 +80,9 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
       }),
       {
         name: CAREER_KEY,
-        version: 2,
+        // Version 3 added cover letter paragraphs; normalizeLibrary fills them in for older records.
+        version: 3,
+        migrate: (persisted) => persisted as CareerState,
         storage,
         partialize: ({ library, migrated, migrationNote }) => ({ library, migrated, migrationNote }) as CareerState,
         merge: (persisted, current) => {
@@ -103,12 +110,14 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
       }),
       {
         name: APPS_KEY,
-        version: 2,
+        // Version 3 renamed the statuses; merge() converts older records as they load.
+        version: 3,
+        migrate: (persisted) => persisted as AppsState,
         storage,
         partialize: ({ apps }) => ({ apps }) as AppsState,
         merge: (persisted, current) => {
           const p = (persisted ?? {}) as Partial<AppsState>;
-          return { ...current, apps: Array.isArray(p.apps) ? p.apps : [] };
+          return { ...current, apps: Array.isArray(p.apps) ? p.apps.map(migrateApplication) : [] };
         },
         onRehydrateStorage: () => () => useLoad.setState({ apps: true }),
       },

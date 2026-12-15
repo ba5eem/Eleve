@@ -100,7 +100,7 @@ struct ApplicationsScreen: View {
                     Text(s.job.title.isEmpty ? "Untitled role" : s.job.title).scaledFont(size: 16, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     Text([info?.detail ?? "", "updated \(s.updated.formatted(.relative(presentation: .named)))"].filter { !$0.isEmpty }.joined(separator: " · "))
                         .scaledFont(size: 14).foregroundStyle(Theme.muted).lineLimit(2)
-                    if s.status != .draft, let since = info?.statusDate {
+                    if s.status != .saved, let since = info?.statusDate {
                         Text("\(s.status.label) \(since.formatted(.relative(presentation: .named)))").scaledFont(size: 13).foregroundStyle(Theme.muted)
                     }
                     if let hint = info?.followUp {

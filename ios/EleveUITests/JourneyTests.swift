@@ -243,7 +243,7 @@ final class JourneyTests: XCTestCase {
             ("Refine your resume", ["-demo", "-demoSample", "-demoStep", "resume"]),
             ("Review and export", ["-demo", "-demoSample", "-demoStep", "review"]),
             ("Contact details", ["-demo", "-demoSample", "-demoRoute", "library"]),
-            ("Draft", ["-demo", "-demoSample", "-demoRoute", "applications"]),
+            ("Saved", ["-demo", "-demoSample", "-demoRoute", "applications"]),
         ]
         for (marker, args) in screens {
             app.launchArguments = ["-resetData"] + args

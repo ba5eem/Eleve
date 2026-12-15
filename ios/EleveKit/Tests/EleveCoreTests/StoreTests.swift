@@ -72,7 +72,37 @@ private func tempDir() -> URL {
         let id = try await store.createApplication(posting: posting)
         try await store.updateApplication(id, "startResume") { app, lib in [.raw(app), .raw(lib)] }
         try await store.transition(id, "finishExport")
-        #expect(store.application(id)?.summary.status == .ready)
+        #expect(store.application(id)?.summary.status == .saved)
+    }
+
+    @Test func olderStatusesAreConvertedOnLoad() async throws {
+        let dir = tempDir()
+        let store = AppStore(directory: dir, legacy: nil)
+        await store.load()
+        let id = try await store.createApplication(posting: posting)
+        let raw = try #require(store.application(id)).raw.text
+        var object = try #require(try JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        object["status"] = "closed"
+        object["statusLog"] = [["status": "ready", "at": 1], ["status": "closed", "at": 2]]
+        let old = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        try await FileStore(root: dir).writeApplication(id: id, old)
+
+        let again = AppStore(directory: dir, legacy: nil)
+        await again.load()
+        #expect(again.application(id)?.summary.status == .rejected)
+        let saved = try #require(await FileStore(root: dir).readApplications().first)
+        #expect(saved.contains("\"rejected\""))
+        #expect(!saved.contains("\"closed\""))
+        #expect(saved.contains("\"saved\""), "the status log is converted too")
+    }
+
+    @Test func olderStatusNamesDecode() throws {
+        let decode = { (s: String) in try JSONDecoder().decode(AppStatus.self, from: Data("\"\(s)\"".utf8)) }
+        #expect(try decode("draft") == .saved)
+        #expect(try decode("ready") == .saved)
+        #expect(try decode("closed") == .rejected)
+        #expect(try decode("withdrawn") == .withdrawn)
+        #expect(try decode("unheard-of") == .saved)
     }
 
     @Test func unknownApplicationIsAnError() async {
@@ -460,7 +490,7 @@ private func tempDir() -> URL {
         #expect(try await store.resumeText(resume).localizedCaseInsensitiveContains("Alex Rivera"))
 
         try await store.finishExport(id, label: "PDF export")
-        #expect(store.application(id)?.summary.status == .ready)
+        #expect(store.application(id)?.summary.status == .saved)
         let after = try #require(try await store.reviewView(id)).0
         #expect(after.versions.map(\.label) == ["PDF export"])
         #expect(store.library.text.contains("usedIn"), "the library remembers what was used")

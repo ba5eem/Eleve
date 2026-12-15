@@ -262,7 +262,8 @@ async function load(name: string, version: number): Promise<StorageValue<unknown
   if (pending) {
     const currentGeneration = pending.generation === k.generation;
     const legacy = pending.base == null;
-    const eligible = currentGeneration && (legacy ? k.rev === 0 : pending.base === k.rev) && k.rev >= 0;
+    const onTop = !legacy && (pending.base === k.rev || pending.after === k.rev);
+    const eligible = currentGeneration && (legacy ? k.rev === 0 : onTop) && k.rev >= 0;
     if (eligible && versionOf(raw) <= version && versionOf(pending.value) <= version && versionOf(pending.value) >= versionOf(raw)) {
       try {
         await commit(name, pending.value);
@@ -273,7 +274,7 @@ async function load(name: string, version: number): Promise<StorageValue<unknown
         mark(name, "failed");
         return parseStored(raw);
       }
-    } else if (!currentGeneration || (!legacy && pending.base !== k.rev)) {
+    } else if (!currentGeneration || (!legacy && !onTop)) {
       clearPending(name, pending.raw);
     } else {
       // A newer or unreadable envelope should stay available for recovery.
@@ -361,22 +362,30 @@ function versionOf(raw: string | null): number {
   return parseStored(raw)?.version ?? 0;
 }
 
-function readPending(name: string): { raw: string; base: number | null; generation: string | null; value: string } | null {
+function readPending(name: string): { raw: string; base: number | null; after: number | null; generation: string | null; value: string } | null {
   try {
     const raw = safeLocal()?.getItem(pendingKey(name));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (typeof parsed?.base === "number" && typeof parsed.value === "string")
-      return { raw, base: parsed.base, generation: parsed.generation ?? null, value: parsed.value };
+      return { raw, base: parsed.base, after: typeof parsed.after === "number" ? parsed.after : null, generation: parsed.generation ?? null, value: parsed.value };
     // Pre-revision builds stored the Zustand envelope directly.
-    return parseStored(raw) ? { raw, base: null, generation: null, value: raw } : null;
+    return parseStored(raw) ? { raw, base: null, after: null, generation: null, value: raw } : null;
   } catch {
     return null;
   }
 }
 
-function writePending(name: string, key: KeyState, value: string): string {
-  const pending = JSON.stringify({ base: key.rev, generation: key.generation, value });
+/**
+ * Keep a synchronous copy of the latest value, so a save the page didn't
+ * live to finish is written on the next load. While an earlier write of this
+ * tab is still in flight, the copy may land on either revision: the one now
+ * saved, or the one that write produces (`after`). Each value holds the whole
+ * state, so applying it on top of either loses nothing.
+ */
+function writePending(name: string, key: KeyState, value: string, inFlight = false): string {
+  const base = key.rev ?? 0;
+  const pending = JSON.stringify({ base: key.rev, ...(inFlight ? { after: Math.max(base, 0) + 1 } : {}), generation: key.generation, value });
   try {
     const ls = safeLocal();
     // The synchronous copy must not outlive an erase in another tab.
@@ -387,10 +396,11 @@ function writePending(name: string, key: KeyState, value: string): string {
   return pending;
 }
 
-function clearPending(name: string, value: string) {
+/** Remove the pending copy if it is still `value` (or whatever it is, with null). */
+function clearPending(name: string, value: string | null) {
   try {
     const ls = safeLocal();
-    if (ls?.getItem(pendingKey(name)) === value) ls.removeItem(pendingKey(name));
+    if (value == null || ls?.getItem(pendingKey(name)) === value) ls?.removeItem(pendingKey(name));
   } catch {
     /* ignore */
   }
@@ -411,7 +421,8 @@ function flush(name: string): Promise<void> {
         if (k.health !== "recovered" && k.health !== "fallback") mark(name, "ok");
         channel?.postMessage({ type: "saved", name, rev, generation: k.generation } satisfies Notice);
       } catch (e) {
-        if (e instanceof ConflictError) clearPending(name, pending);
+        // Another tab wrote first: nothing this tab still holds may be applied later.
+        if (e instanceof ConflictError) clearPending(name, null);
         k.queued = null;
         mark(name, e instanceof ConflictError ? "conflict" : "failed");
       }
@@ -426,7 +437,7 @@ function save(name: string, value: string) {
   // Not read yet, or saving is paused: don't write.
   if (k.rev == null || k.health === "conflict" || k.health === "newer") return Promise.resolve();
   k.queued = value;
-  writePending(name, k, value);
+  writePending(name, k, value, k.writing != null);
   return flush(name);
 }
 

@@ -1,0 +1,25 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fromFile, fromShare } from "../src/lib/engine/incoming.ts";
+
+test("shared postings: text, a link inside text, a link alone, and nothing", () => {
+  const long = "Senior Platform Engineer. We need Kubernetes, Terraform and Go. You will own our CI pipelines and on-call rotation across three regions.";
+  const a = fromShare({ title: "Platform Engineer at Brightwave", text: `${long} https://jobs.example.com/123.`, url: "" })!;
+  assert.equal(a.url, "https://jobs.example.com/123");
+  assert.ok(!a.posting.includes("http"), "the link is not part of the posting");
+  assert.ok(a.posting.startsWith("Platform Engineer at Brightwave\n\n"));
+  assert.match(a.note, /whole posting/);
+
+  const b = fromShare({ title: "Senior Platform Engineer", text: long, url: "https://x.example/j" })!;
+  assert.ok(!b.posting.startsWith("Senior Platform Engineer\n\n"), "a title already in the text isn't repeated");
+  assert.equal(b.url, "https://x.example/j");
+
+  const c = fromShare({ text: "https://jobs.example.com/9" })!;
+  assert.equal(c.posting, "");
+  assert.equal(c.url, "https://jobs.example.com/9");
+  assert.match(c.note, /Only a link/);
+
+  assert.equal(fromShare({}), null);
+  assert.equal(fromFile("job.txt", "Line one\r\n\r\n\r\n\r\nLine two ").posting, "Line one\n\nLine two");
+  assert.match(fromFile("x.pdf", "  ").note, /no text/);
+});

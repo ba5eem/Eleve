@@ -176,6 +176,57 @@ export function newCredential(kind: Credential["kind"], title: string, org = "",
 }
 
 // ---------------------------------------------------------------------------
+// Status tags
+// ---------------------------------------------------------------------------
+
+/** Statuses that mean "use it". Any other status (review, planned…) holds an item back from packets. */
+export const USABLE_STATUSES = ["ready", "done", "complete", "completed", "confirmed", "verified", "approved"];
+/** Statuses offered when changing one in the library. */
+export const STATUS_CHOICES = ["ready", "done", "review", "planned"];
+const STATUS_TAG = /^status:\s*(.+)$/i;
+
+/** The status in an item's tags, lower-cased, or null when it has none. */
+export function statusOf(tags: string[] | undefined): string | null {
+  for (const t of tags ?? []) {
+    const m = t.match(STATUS_TAG);
+    if (m) return m[1].trim().toLowerCase();
+  }
+  return null;
+}
+
+export const isStatusTag = (tag: string) => STATUS_TAG.test(tag);
+
+/** True when an item's status says not to use it yet. Items without a status are usable. */
+export function isHeld(tags: string[] | undefined): boolean {
+  const s = statusOf(tags);
+  return s != null && !USABLE_STATUSES.includes(s);
+}
+
+/** A placeholder other than {company} and {role} that a letter can't fill. */
+const UNFILLABLE = /\{(?!(?:company|role|title|position)\})\w+\}/i;
+
+/**
+ * The library as packets see it: items whose status holds them back are left
+ * out (a held role or project takes its lines with it), and so are letter
+ * paragraphs with placeholders Elevé can't fill. The library itself keeps them.
+ */
+export function usableLibrary(lib: CareerLibrary): CareerLibrary {
+  const ok = (x: { tags?: string[] }) => !isHeld(x.tags);
+  const lines = (list: Achievement[]) => list.filter(ok);
+  return {
+    ...lib,
+    headlines: lib.headlines.filter(ok),
+    summaries: lib.summaries.filter(ok),
+    roles: lib.roles.filter(ok).map((r) => ({ ...r, achievements: lines(r.achievements) })),
+    projects: lib.projects.filter(ok).map((p) => ({ ...p, achievements: lines(p.achievements) })),
+    loose: lines(lib.loose),
+    skills: lib.skills.filter((s) => !isHeld(lib.skillTags?.[s.toLowerCase()])),
+    credentials: lib.credentials.filter(ok),
+    letterParagraphs: (lib.letterParagraphs ?? []).filter((p) => ok(p) && !UNFILLABLE.test(p.text)),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------
 

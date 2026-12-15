@@ -306,7 +306,7 @@ export function libraryFromContentLibrary(data: unknown, origin: Origin = "impor
 export function contentImportNote(r: Pick<ContentImport, "statuses" | "notImported" | "empty">): string[] {
   const out: string[] = [];
   const marked = Object.entries(r.statuses).filter(([s, n]) => n > 0 && s !== "ready");
-  if (marked.length) out.push(`Imported everything, including ${marked.map(([s, n]) => `${n} marked ${s}`).join(" and ")}. Each item shows its status as a tag; delete what you don't want or remove the tag once you've checked it.`);
+  if (marked.length) out.push(`Imported everything, including ${marked.map(([s, n]) => `${n} marked ${s}`).join(" and ")}. Each item shows its status. Items not marked ready stay out of packets until you change their status to ready or done.`);
   if (r.notImported.length) out.push(`Not imported, because the library has no place for them: ${r.notImported.map((x) => `${words(x.section)} (${x.count})`).join(", ")}.`);
   if (r.empty) out.push(`${r.empty} record${r.empty === 1 ? " had" : "s had"} no text, so there was nothing to import.`);
   return out;

@@ -2,10 +2,10 @@
 
 import { useRef, useState } from "react";
 import { eraseEverything, useApplications, useCareer, useReady } from "@/lib/store";
-import { LETTER_PARTS, librarySize, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type LetterPart, type Role } from "@/lib/engine/career";
+import { isHeld, isStatusTag, LETTER_PARTS, librarySize, STATUS_CHOICES, statusOf, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type LetterPart, type Role } from "@/lib/engine/career";
 import {
   addAchievement, addHeadline, addLetterParagraph, addSkills, addSummary, addWording, removeAchievement, removeLetterParagraph, removeSkill,
-  removeTag, removeVariant, removeWording, setWordingText, updateAchievement, updateLetterParagraph, updateVariant, updateWording, type Tagged,
+  removeTag, removeVariant, removeWording, setStatus, setWordingText, updateAchievement, updateLetterParagraph, updateVariant, updateWording, type Tagged,
 } from "@/lib/engine/library-ops";
 import { LINES_FOR_CHOICE } from "@/lib/engine/setup";
 import { takeSnapshot } from "@/lib/snapshots";
@@ -17,6 +17,9 @@ import { SnapshotList, StorageProtection } from "./DataSafety";
 import { RoleForm } from "./RoleForm";
 import { Chip, timeAgo } from "./bits";
 import { AutoTextarea, Field, toast } from "@/components/ui";
+
+/** The first placeholder a letter can't fill, e.g. "{hiring_manager}". */
+const unfillable = (text: string) => text.match(/\{(?!(?:company|role|title|position)\})\w+\}/i)?.[0];
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -349,7 +352,7 @@ export function CareerLibraryPage() {
                           Delete
                         </button>
                       </div>
-                      <TagList tags={x.tags} target={{ kind: "letter", id: x.id }} />
+                      <TagList tags={x.tags} target={{ kind: "letter", id: x.id }} held={unfillable(x.text) ? `Not used in packets until ${unfillable(x.text)} is replaced` : undefined} />
                     </li>
                   ))}
                 </ul>
@@ -393,26 +396,46 @@ export function CareerLibraryPage() {
 }
 
 /**
- * Informational tags from an import, such as "status: review". They never
- * decide what goes into a packet; the user removes a tag once it's settled.
+ * Informational tags from an import, such as "status: review" or "stage:
+ * prototype". The status decides whether packets use the item: ready or done
+ * means yes, review or planned means not yet. Other tags are notes; × removes one.
  */
-function TagList({ tags, target, inline = false }: { tags?: string[]; target: Tagged; inline?: boolean }) {
+function TagList({ tags, target, inline = false, held: heldBy }: { tags?: string[]; target: Tagged; inline?: boolean; held?: string }) {
   const setLibrary = useCareer((s) => s.setLibrary);
-  if (!tags?.length) return null;
+  if (!tags?.length && !heldBy) return null;
+  const status = statusOf(tags);
+  const held = isHeld(tags);
   const Wrap = inline ? "span" : "div";
+  const choices = status && !STATUS_CHOICES.includes(status) ? [status, ...STATUS_CHOICES] : STATUS_CHOICES;
   return (
     <Wrap className={`flex flex-wrap items-center gap-1 ${inline ? "" : "mt-1.5"}`}>
-      {tags.map((t) => {
-        const unsettled = /^status: (?!ready$)/.test(t) || /^fill in:/.test(t);
-        return (
-          <span key={t} title={t} className={`inline-flex max-w-full items-center gap-0.5 rounded-full border py-0.5 pr-0.5 pl-2 text-[11px] leading-4 ${unsettled ? "border-warn/30 bg-warn-soft text-warn" : "border-line bg-surface-2 text-muted"}`}>
+      {(tags ?? []).map((t) =>
+        isStatusTag(t) ? (
+          <label key={t} className={`inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-[11px] leading-4 ${held ? "border-warn/30 bg-warn-soft text-warn" : "border-line bg-surface-2 text-muted"}`}>
+            <span>status</span>
+            <select
+              className="rounded bg-transparent font-semibold focus:outline-none"
+              value={status ?? ""}
+              aria-label="Status"
+              onChange={(e) => setLibrary((l) => setStatus(l, target, e.target.value))}
+            >
+              {choices.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <span key={t} title={t} className={`inline-flex max-w-full items-center gap-0.5 rounded-full border py-0.5 pr-0.5 pl-2 text-[11px] leading-4 ${/^fill in:/.test(t) ? "border-warn/30 bg-warn-soft text-warn" : "border-line bg-surface-2 text-muted"}`}>
             <span className="truncate">{t.length > 90 ? `${t.slice(0, 88)}…` : t}</span>
             <button type="button" className="grid h-5 w-5 shrink-0 place-items-center rounded-full opacity-70 hover:bg-fg/10 hover:opacity-100" aria-label={`Remove tag ${t}`} onClick={() => setLibrary((l) => removeTag(l, target, t))}>
               ×
             </button>
           </span>
-        );
-      })}
+        ),
+      )}
+      {(held || heldBy) && <span className="text-[11px] text-warn">{held ? "Not used in packets until it's ready or done" : heldBy}</span>}
     </Wrap>
   );
 }

@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contentImportNote, formatContentDate, isContentLibrary, libraryFromContentLibrary } from "../src/lib/engine/content-library.ts";
 import { allAchievements, emptyLibrary, mergeLibraries, normalizeLibrary } from "../src/lib/engine/career.ts";
-import { removeTag } from "../src/lib/engine/library-ops.ts";
+import { removeTag, setStatus } from "../src/lib/engine/library-ops.ts";
+import { isHeld, usableLibrary } from "../src/lib/engine/career.ts";
+import { generate } from "../src/lib/engine/generate.ts";
 
 /** A small, fictional career content library in the exported format. */
 function fixture() {
@@ -161,4 +163,32 @@ test("merging an import keeps letter paragraphs and skips repeats", () => {
   assert.equal(again.report.letterParagraphsAdded, 0);
   assert.equal(again.report.achievementsAdded, 0);
   assert.equal(allAchievements(again.library).length, allAchievements(first.library).length);
+});
+
+test("items marked review or planned stay out of packets until their status changes", () => {
+  const { library } = libraryFromContentLibrary(fixture());
+  const usable = usableLibrary(library);
+  assert.deepEqual(usable.roles.map((r) => r.company), ["Northwind", "Acme"], "the review role is held back");
+  assert.deepEqual(usable.roles[0].achievements.map((a) => a.text), ["Cut API latency by 40% by rewriting PostgreSQL queries in the Node.js service."]);
+  assert.deepEqual(usable.projects.map((p) => p.name), ["Tidy"]);
+  assert.deepEqual(usable.skills, ["Node.js", "Rust"]);
+  assert.deepEqual(usable.credentials.map((c) => c.title), ["BSc Computer Science", "Cloud Architect"]);
+  assert.ok(!usable.letterParagraphs.some((p) => p.text.includes("{hiring_manager}")), "unfillable placeholders are held back");
+  assert.equal(library.roles.length, 3, "the library itself keeps everything");
+
+  const posting = "Senior Backend Engineer at Initech. Requirements: Kubernetes, Node.js, PostgreSQL.";
+  const before = generate(posting, library);
+  assert.ok(!before.draft.roles.some((r) => r.company === "Globex"));
+  assert.ok(!before.draft.skills.includes("Kubernetes"));
+  assert.ok(!JSON.stringify(before.draft).includes("Something unconfirmed"));
+
+  // Once the work is done, marking it ready (or done) lets packets use it.
+  let lib = setStatus(library, { kind: "skill", skill: "Kubernetes" }, "done");
+  const unsure = lib.roles[0].achievements[1].id;
+  lib = setStatus(lib, { kind: "achievement", id: unsure }, "ready");
+  assert.deepEqual(lib.skillTags?.["kubernetes"], ["status: done"]);
+  assert.equal(isHeld(lib.roles[0].achievements[1].tags), false);
+  const after = generate(posting, lib);
+  assert.ok(after.draft.skills.includes("Kubernetes"));
+  assert.ok(usableLibrary(lib).roles[0].achievements.some((a) => a.id === unsure));
 });

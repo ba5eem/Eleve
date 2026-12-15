@@ -1,6 +1,7 @@
 import {
   allAchievements,
   findSimilarAchievements,
+  isStatusTag,
   newAchievement,
   newVariant,
   sortRoles,
@@ -116,16 +117,53 @@ export type Tagged =
 
 /** Remove one informational tag, e.g. once the user has checked a "status: review" item. */
 export function removeTag(lib: CareerLibrary, target: Tagged, tag: string): CareerLibrary {
+  return replaceTag(lib, target, tag, null);
+}
+
+/** Change an item's status, e.g. from "review" to "ready" once the work is done. */
+export function setStatus(lib: CareerLibrary, target: Tagged, status: string): CareerLibrary {
+  const current = target.kind === "skill" ? lib.skillTags?.[target.skill.toLowerCase()] : findTagged(lib, target)?.tags;
+  const old = current?.find(isStatusTag);
+  const tag = `status: ${status.trim().toLowerCase()}`;
+  if (!old) {
+    if (target.kind === "skill") {
+      const key = target.skill.toLowerCase();
+      return touch({ ...lib, skillTags: { ...lib.skillTags, [key]: [tag, ...(lib.skillTags?.[key] ?? [])] } });
+    }
+    return replaceTag(lib, target, null, tag);
+  }
+  return replaceTag(lib, target, old, tag);
+}
+
+function findTagged(lib: CareerLibrary, target: Exclude<Tagged, { kind: "skill" }>): { tags?: string[] } | undefined {
+  const lists: Record<typeof target.kind, { id: string; tags?: string[] }[]> = {
+    achievement: [...lib.roles.flatMap((r) => r.achievements), ...lib.projects.flatMap((p) => p.achievements), ...lib.loose],
+    role: lib.roles,
+    project: lib.projects,
+    credential: lib.credentials,
+    headline: lib.headlines,
+    summary: lib.summaries,
+    letter: lib.letterParagraphs ?? [],
+  };
+  return lists[target.kind].find((x) => x.id === target.id);
+}
+
+/** Replace `from` with `to` in an item's tags; a null `from` adds `to` first, a null `to` removes `from`. */
+function replaceTag(lib: CareerLibrary, target: Tagged, from: string | null, to: string | null): CareerLibrary {
+  const swap = (list: string[] = []): string[] => {
+    const out = from == null ? (to ? [to, ...list] : list) : list.flatMap((t) => (t === from ? (to ? [to] : []) : [t]));
+    return [...new Set(out)];
+  };
   const drop = <T extends { id: string; tags?: string[] }>(x: T, id: string): T => {
-    if (x.id !== id || !x.tags?.includes(tag)) return x;
-    const tags = x.tags.filter((t) => t !== tag);
+    if (x.id !== id) return x;
+    const tags = swap(x.tags);
     const { tags: _old, ...rest } = x;
     return (tags.length ? { ...rest, tags } : rest) as T;
   };
   switch (target.kind) {
     case "skill": {
       const key = target.skill.toLowerCase();
-      const tags = (lib.skillTags?.[key] ?? []).filter((t) => t !== tag);
+      const tags = swap(lib.skillTags?.[key]);
       const { [key]: _old, ...rest } = lib.skillTags ?? {};
       return touch({ ...lib, skillTags: tags.length ? { ...rest, [key]: tags } : rest });
     }

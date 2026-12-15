@@ -355,6 +355,7 @@ export interface MergeReport {
   skillsAdded: number;
   projectsAdded: number;
   credentialsAdded: number;
+  letterParagraphsAdded: number;
 }
 
 /**
@@ -364,7 +365,7 @@ export interface MergeReport {
  */
 export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { library: CareerLibrary; report: MergeReport } {
   const lib: CareerLibrary = structuredClone(base);
-  const report: MergeReport = { rolesAdded: 0, achievementsAdded: 0, duplicatesSkipped: 0, skillsAdded: 0, projectsAdded: 0, credentialsAdded: 0 };
+  const report: MergeReport = { rolesAdded: 0, achievementsAdded: 0, duplicatesSkipped: 0, skillsAdded: 0, projectsAdded: 0, credentialsAdded: 0, letterParagraphsAdded: 0 };
   // Duplicate checks against everything already in the library, indexed once
   // (normalized text and token sets) instead of re-tokenizing the whole
   // library for every incoming achievement. Same rule as `similarity`.
@@ -419,6 +420,12 @@ export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { 
   }
   for (const v of incoming.summaries) if (!lib.summaries.some((x) => similarity(x.text, v.text) >= 0.9)) lib.summaries.push(v);
   for (const v of incoming.headlines) if (!lib.headlines.some((x) => normalizeText(x.text) === normalizeText(v.text))) lib.headlines.push(v);
+  lib.letterParagraphs ??= [];
+  for (const p of incoming.letterParagraphs ?? []) {
+    if (lib.letterParagraphs.some((x) => similarity(x.text, p.text) >= 0.9)) continue;
+    lib.letterParagraphs.push(p);
+    report.letterParagraphsAdded++;
+  }
   lib.roles = sortRoles(lib.roles);
   lib.updatedAt = Date.now();
   return { library: lib, report };

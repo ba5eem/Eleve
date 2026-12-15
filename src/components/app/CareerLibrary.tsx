@@ -10,6 +10,7 @@ import {
 import { LINES_FOR_CHOICE } from "@/lib/engine/setup";
 import { takeSnapshot } from "@/lib/snapshots";
 import { backupProblem, readBackup, restoreMessage } from "@/lib/engine/backup";
+import { isContentLibrary } from "@/lib/engine/content-library";
 import { downloadBackup, useLastBackup } from "@/lib/backup-file";
 import { ImportResume } from "./ImportResume";
 import { SnapshotList, StorageProtection } from "./DataSafety";
@@ -51,6 +52,7 @@ export function CareerLibraryPage() {
   const restore = async (file: File) => {
     try {
       const data: unknown = JSON.parse(await file.text());
+      if (isContentLibrary(data)) return toast("That's a career content library, not a backup. Use Import a resume to add it.");
       const problem = backupProblem(data);
       if (problem) return toast(problem);
       const contents = readBackup(data);

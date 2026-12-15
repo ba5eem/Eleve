@@ -11,7 +11,7 @@ export default function LegacyEdit() {
   const router = useRouter();
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("id");
-    router.replace(id ? `/apply/?id=${id}` : "/app/");
+    router.replace(id ? `/packet/?id=${encodeURIComponent(id)}` : "/app/");
   }, [router]);
   return <p className="py-20 text-center text-sm text-muted">Opening…</p>;
 }

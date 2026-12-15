@@ -1,5 +1,5 @@
-import { Home } from "@/components/app/Home";
+import { PasteHome } from "@/components/packet/PasteHome";
 
 export default function AppHome() {
-  return <Home />;
+  return <PasteHome />;
 }

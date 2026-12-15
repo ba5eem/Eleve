@@ -95,8 +95,8 @@ async function newPage({ width = 1280, height = 900 } = {}) {
   return page;
 }
 
-/** Score shown in the alignment meter (sidebar on desktop). */
-async function alignment(page) {
+/** The fit number in the packet's side column. */
+async function fit(page) {
   const text = await page.locator("aside").getByText(/^\d+$/).first().textContent();
   return Number(text);
 }
@@ -109,56 +109,53 @@ async function loadSample(page) {
   await page.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
   await page.getByText(/Restored your career library/).waitFor();
   await page.goto(`${BASE}/app/`);
-  await page.getByText(/Your career library: 3 roles/).waitFor();
+  await page.getByText(/3 roles ·/).waitFor();
 }
 
-async function startApplication(page, posting) {
+/** Paste a posting on the home screen and generate its packet. */
+async function generate(page, posting) {
   await page.goto(`${BASE}/app/`);
   await page.getByLabel("Job description").fill(posting);
-  await page.getByRole("button", { name: /^(Find my matches|Read this job) →$/ }).click();
-  await page.waitForURL(/\/apply\/\?id=/);
-  await page.getByRole("heading", { name: "The opportunity" }).waitFor();
+  await page.getByRole("button", { name: "Generate" }).click();
+  await page.waitForURL(/\/packet\//);
+  await page.getByRole("tab", { name: /Resume/ }).waitFor();
 }
 
-async function toMatches(page) {
-  await page.getByRole("button", { name: "Looks right: show my matches →" }).click();
-  await page.getByRole("heading", { name: "Your matches" }).waitFor();
+async function stage(page, name) {
+  await page.getByRole("tab", { name: new RegExp(name) }).click();
+  await page.getByRole("tabpanel").waitFor();
 }
 
-async function toStory(page) {
-  await page.getByRole("button", { name: /Continue: build your story/ }).click();
-  await page.getByRole("heading", { name: "Build your story" }).waitFor();
+/** Download both PDFs from the side column; returns [resume, letter]. */
+async function downloadPdfs(page) {
+  const downloads = [];
+  const both = new Promise((resolve) => {
+    page.on("download", function on(d) {
+      downloads.push(d);
+      if (downloads.length === 2) {
+        page.off("download", on);
+        resolve();
+      }
+    });
+  });
+  await page.locator("aside").getByRole("button", { name: "Download PDFs" }).click();
+  await both;
+  return downloads;
 }
 
-async function toResume(page) {
-  await page.getByRole("button", { name: "Build my resume →" }).click();
-  await page.getByRole("heading", { name: "Refine your resume" }).waitFor();
-}
-
-async function toReview(page) {
-  const review = page.getByRole("button", { name: "Review my resume →" });
-  for (let i = 0; i < 8 && !(await review.isVisible()); i++) {
-    await page.getByRole("button", { name: /^Continue: / }).click();
-    await page.waitForTimeout(150);
-  }
-  await review.click();
-  await page.getByRole("heading", { name: "Review and export" }).waitFor();
-}
-
-async function addExample(page, text) {
-  const write = page.getByRole("button", { name: "+ Write a new example" });
-  if (await write.count()) await write.click();
-  await page.getByLabel("Your example").fill(text);
-  const different = page.getByRole("button", { name: "Mine is different" });
-  if (await different.count()) await different.click();
-  await page.getByRole("button", { name: "Add this example" }).click();
-}
-
-test("first-time user with no career information can enter experience mid-flow", async () => {
+test("first-time user with an empty library is asked for experience first, then gets a packet from it", async () => {
   const page = await newPage();
-  await startApplication(page, PLATFORM);
-  await toMatches(page);
-  await page.getByRole("heading", { name: "First, a little about you" }).waitFor();
+  await page.goto(`${BASE}/app/`);
+  await page.getByRole("heading", { name: "Your library is empty" }).waitFor();
+  assert.equal(await page.getByText(/sample/i).count(), 0, "no sample data or sample buttons");
+  await page.getByLabel("Job description").fill(PLATFORM);
+  await page.getByRole("button", { name: "Generate" }).click();
+  await page.getByRole("dialog", { name: "Import your resume" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByText(/Add your experience first/).waitFor();
+  assert.match(page.url(), /\/app\/$/, "no packet without a library");
+  assert.equal(await page.getByLabel("Job description").inputValue(), PLATFORM, "the posting stays");
+
   await page.getByRole("button", { name: "Add a role by hand" }).click();
   await page.getByLabel("Job title").fill("Systems Administrator");
   await page.getByLabel("Company").fill("Harbor Logistics");
@@ -166,8 +163,10 @@ test("first-time user with no career information can enter experience mid-flow",
   await page.getByLabel("End", { exact: true }).fill("Present");
   await page.getByLabel(/One achievement per line/).fill("Automated server patching with Bash scripts across 120 Linux hosts\nCut deployment time by 70% by automating deployments with Jenkins");
   await page.getByRole("button", { name: "Add role" }).click();
-  await page.getByText(/We found \d+ matching skill/).waitFor();
-  assert.ok(await page.getByText("✓ Bash").isVisible());
+  await page.getByText(/1 role ·/).waitFor();
+  await page.getByRole("button", { name: "Generate" }).click();
+  await page.waitForURL(/\/packet\//);
+  await page.getByText("Automated server patching with Bash scripts across 120 Linux hosts").waitFor();
   assert.deepEqual(page.errors, []);
 });
 
@@ -180,121 +179,88 @@ test("first-time user imports an existing resume", async () => {
   await page.getByRole("button", { name: "Read my resume" }).click();
   await page.getByText("Here's what we found.").waitFor();
   await page.getByRole("button", { name: "Add to my career library" }).click();
-  await page.getByText(/Your career library: 2 roles, 4 achievements/).waitFor();
+  await page.getByText(/2 roles ·/).waitFor();
+  assert.ok(await page.getByText("4 lines").isVisible());
   await page.goto(`${BASE}/library/`);
   assert.equal(await page.getByLabel("Full name").inputValue(), "Jordan Lee");
   assert.ok(await page.getByText("Operations Analyst, Summit Freight").isVisible());
 });
 
-test("returning user: detailed posting is analyzed and matched against the library", async () => {
+test("returning user: one paste gives a tailored packet that reads the posting and explains the fit", async () => {
   const page = await newPage();
   await loadSample(page);
-  await startApplication(page, PLATFORM);
-  assert.equal(await page.getByLabel("Job title").inputValue(), "Platform Engineer");
-  assert.equal(await page.getByLabel("Company").inputValue(), "Brightwave");
-  assert.ok(await page.getByText(/^Kubernetes/).first().isVisible());
-  assert.ok(await page.getByText("4+ years").isVisible());
-  await toMatches(page);
-  await page.getByText(/We found \d+ matching skills? and \d+ experiences?/).waitFor();
-  assert.ok(await page.getByText("Docker → Kubernetes").isVisible(), "transferable skill is explained");
-  for (let b = page.getByRole("button", { name: /See the evidence/ }); await b.count(); ) await b.first().click();
-  assert.ok(await page.getByText(/Mentions CI\/CD/).first().isVisible(), "evidence says why it matched");
-  assert.ok((await alignment(page)) > 0);
+  await generate(page, PLATFORM);
+  await page.getByRole("heading", { level: 1, name: /Platform Engineer at Brightwave/ }).waitFor();
+  // Resume stage first: the library's own lines, relevant ones included.
+  await page.getByText("Introduced Docker-based CI pipelines, reducing release time from 2 days to 30 minutes.").waitFor();
+  assert.ok((await fit(page)) > 0);
+
+  await stage(page, "Posting");
+  assert.ok(await page.getByText("Hands-on experience with Kubernetes and Terraform").first().isVisible());
+  assert.ok(await page.getByText("4+", { exact: true }).isVisible(), "years asked");
+
+  await stage(page, "Match");
+  await page.getByText(/coverage \d+ \+ 0\.35 × keywords \d+/).first().waitFor();
+  assert.ok(await page.getByText("Kubernetes (via Docker)").isVisible(), "related skills say what bridges them");
+  assert.ok(await page.getByText(/^Shown · [1-9]/).first().isVisible());
+  assert.ok(await page.getByText(/Never invented/).isVisible());
+
+  await stage(page, "Letter");
+  const letter = await page.getByRole("tabpanel").innerText();
+  assert.match(letter, /Platform Engineer/);
+  assert.match(letter, /Alex Rivera/);
+  assert.deepEqual(page.errors, []);
 });
 
 test("role with very few matches stays honest and never blocks the user", async () => {
   const page = await newPage();
   await loadSample(page);
-  await startApplication(page, NURSE);
-  assert.equal(await page.getByLabel("Company").inputValue(), "Riverside General Hospital");
-  await toMatches(page);
-  await page.getByText(/quite different from what's in your library/).waitFor();
-  await toStory(page);
-  await page.getByRole("button", { name: /Skip for now/ }).click();
-  await toResume(page);
-  await toReview(page);
-  assert.ok(await page.getByRole("button", { name: "Download PDF" }).isEnabled(), "export is available at any score");
+  await generate(page, NURSE);
+  await stage(page, "Match");
+  assert.ok(await page.getByText(/^Missing · [1-9]/).first().isVisible(), "gaps are listed, not papered over");
+  assert.ok(await page.locator("aside").getByRole("button", { name: "Download PDFs" }).isEnabled(), "sending is available at any score");
+  await stage(page, "Resume");
+  assert.equal(await page.getByText(/ICU|intensive care/i).count(), 0, "nothing is invented to fit");
 });
 
-test("discovering a new achievement raises alignment, explains why, and saves it to the library", async () => {
+test("sending offers to save; saving freezes exactly what was sent", async () => {
   const page = await newPage();
   await loadSample(page);
-  await startApplication(page, PLATFORM);
-  await toMatches(page);
-  await toStory(page);
-  const before = await alignment(page);
-  await page.getByText(/Kubernetes or Terraform/).first().waitFor();
-  await addExample(page, "Moved 12 services onto Kubernetes using Terraform modules, cutting provisioning time by 60%.");
-  await page.waitForFunction((b) => Number(document.querySelector("aside .text-4xl")?.textContent) > b, before);
-  await page.getByText(/Now supports “Hands-on experience with Kubernetes and Terraform”/).waitFor();
+  await generate(page, PLATFORM);
+  const [resumePdf, letterPdf] = await downloadPdfs(page);
+  assert.match(resumePdf.suggestedFilename(), /\.pdf$/);
+  assert.match(letterPdf.suggestedFilename(), /cover-letter\.pdf$/);
+  for (const d of [resumePdf, letterPdf]) assert.equal(readFileSync(await d.path()).subarray(0, 5).toString(), "%PDF-");
+
+  const offer = page.getByRole("region", { name: "Save this application" });
+  await offer.waitFor();
+  await offer.getByRole("button", { name: "Save as applied" }).click();
+  await page.waitForURL(/\/packet\/\?id=/);
+  await page.getByText(/Sent just now · frozen as it left/).waitFor();
+  assert.equal(await page.getByLabel("Application status").inputValue(), "applied");
+  const sentFit = await fit(page);
+
+  // Changing the library later doesn't change what was sent.
   await page.goto(`${BASE}/library/`);
-  await page.locator("textarea").filter({ hasText: "Moved 12 services onto Kubernetes" }).waitFor();
-});
-
-test("reusing achievements from a previous application, without re-entering anything", async () => {
-  const page = await newPage();
-  await loadSample(page);
-  await startApplication(page, PLATFORM);
-  await toMatches(page);
-  await toStory(page);
-  await addExample(page, "Moved 12 services onto Kubernetes using Terraform modules, cutting provisioning time by 60%.");
-  // A second, different job that also wants Kubernetes.
-  await startApplication(page, `Site Reliability Engineer\nAcme Cloud\n\nRequirements\n- Experience running Kubernetes in production\n- Terraform for infrastructure`);
-  await toMatches(page);
-  const card = page.locator("li.card", { hasText: "Experience running Kubernetes in production" });
-  const more = card.getByRole("button", { name: /Show \d+ more|See the evidence/ });
-  if (await more.count()) await more.click();
-  await card.getByText(/Moved 12 services onto Kubernetes/).waitFor();
-  assert.ok(await card.getByText("Mentions Kubernetes").isVisible());
-});
-
-test("leaving midway and resuming later, then revisiting an earlier step keeps edits", async () => {
-  const page = await newPage();
-  await loadSample(page);
-  await startApplication(page, PLATFORM);
-  await toMatches(page);
-  await toStory(page);
-  await toResume(page);
-  const summary = page.getByLabel("Professional summary");
-  await summary.fill("Engineer who automates the boring parts. Custom summary for this job.");
-  await page.reload();
-  await page.goto(`${BASE}/app/`);
-  await page.getByText("Pick up where you left off").waitFor();
-  await page.getByRole("link", { name: /Platform Engineer.*Brightwave.*Continue/ }).click();
-  await page.getByRole("heading", { name: "Refine your resume" }).waitFor();
-  assert.equal(await page.getByLabel("Professional summary").inputValue(), "Engineer who automates the boring parts. Custom summary for this job.");
-  // Go back to the story step via the stepper and add an example.
-  await page.getByRole("button", { name: /Story/ }).first().click();
-  await page.getByRole("heading", { name: "Build your story" }).waitFor();
-  await addExample(page, "Ran the on-call rotation and added Grafana dashboards with Prometheus alerts for 30 services.");
-  await page.getByRole("navigation", { name: "Application steps" }).getByRole("button", { name: /Refine/ }).click();
-  await page.getByRole("heading", { name: "Refine your resume" }).waitFor();
-  assert.equal(await page.getByLabel("Professional summary").inputValue(), "Engineer who automates the boring parts. Custom summary for this job.", "earlier edits survive");
-  await page.getByRole("button", { name: "2. Experience" }).click();
-  assert.ok(await page.locator("textarea").filter({ hasText: "Grafana dashboards with Prometheus alerts" }).count(), "new example is in the draft");
-});
-
-test("completing and exporting a resume saves a version and marks it ready", async () => {
-  const page = await newPage();
-  await loadSample(page);
-  await startApplication(page, PLATFORM);
-  await toMatches(page);
-  await toStory(page);
-  await toResume(page);
-  await toReview(page);
-  const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
-  assert.match(pdf.suggestedFilename(), /\.pdf$/);
-  const head = readFileSync(await pdf.path()).subarray(0, 5).toString();
-  assert.equal(head, "%PDF-");
-  const [docx] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word (.docx)" }).click()]);
-  assert.match(docx.suggestedFilename(), /\.docx$/);
-  await page.getByText("Saved versions").waitFor();
-  assert.equal(await page.getByLabel("Application status").inputValue(), "saved");
+  const lines = page.getByLabel("Achievement", { exact: true });
+  await lines.first().waitFor();
+  const i = (await lines.evaluateAll((els) => els.map((e) => e.value))).findIndex((v) => v.startsWith("Introduced Docker-based CI pipelines"));
+  assert.ok(i >= 0, "the sent line is in the library");
+  const line = lines.nth(i);
+  await line.fill("Rewrote the deploy scripts.");
+  await line.blur();
   await page.goto(`${BASE}/applications/`);
-  await page.getByText(/2 saved versions/).waitFor();
-  // Read both exported formats through the scanner, including the worker path.
+  await page.getByRole("link", { name: /Platform Engineer/ }).first().click();
+  await page.waitForURL(/\/packet\/\?id=/);
+  await page.getByText("Introduced Docker-based CI pipelines, reducing release time from 2 days to 30 minutes.").waitFor();
+  assert.equal(await fit(page), sentFit);
+  assert.equal(await page.getByRole("region", { name: "Save this application" }).count(), 0);
+
+  // Word too, and the scanner reads both formats.
+  const [docx] = await Promise.all([page.waitForEvent("download"), page.locator("aside").getByRole("button", { name: "Word", exact: true }).click()]);
+  assert.match(docx.suggestedFilename(), /\.docx$/);
   for (const [download, mimeType] of [
-    [pdf, "application/pdf"],
+    [resumePdf, "application/pdf"],
     [docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
   ]) {
     await page.goto(`${BASE}/scan/`);
@@ -308,14 +274,36 @@ test("completing and exporting a resume saves a version and marks it ready", asy
   assert.deepEqual(page.errors, []);
 });
 
+test("Not now saves nothing; Save, not sent yet keeps it as saved", async () => {
+  const page = await newPage();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await loadSample(page);
+  await generate(page, PLATFORM);
+  await page.locator("aside").getByRole("button", { name: "Copy letter" }).click();
+  const offer = page.getByRole("region", { name: "Save this application" });
+  await offer.waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Platform Engineer/);
+  await offer.getByRole("button", { name: "Not now" }).click();
+  await offer.waitFor({ state: "detached" });
+  await page.goto(`${BASE}/applications/`);
+  await page.getByText(/No applications yet/i).waitFor();
+
+  await page.goBack();
+  await page.getByRole("tab", { name: /Resume/ }).waitFor();
+  await page.locator("aside").getByRole("button", { name: "Copy resume" }).click();
+  await offer.getByRole("button", { name: "Save, not sent yet" }).click();
+  await page.waitForURL(/\?id=/);
+  assert.equal(await page.getByLabel("Application status").inputValue(), "saved");
+  await page.getByText(/Saved just now · frozen/).waitFor();
+});
+
 test("a new visitor starts empty, and Start fresh erases everything after asking", async () => {
   const page = await newPage();
-  await page.goto(`${BASE}/app/`);
-  await page.getByRole("heading", { name: "Tell Elevé about your experience" }).waitFor();
-  assert.equal(await page.getByText(/sample/i).count(), 0, "no sample data or sample buttons");
-
   await loadSample(page);
-  await startApplication(page, PLATFORM);
+  await generate(page, PLATFORM);
+  await downloadPdfs(page);
+  await page.getByRole("button", { name: "Save as applied" }).click();
+  await page.waitForURL(/\?id=/);
   await page.goto(`${BASE}/library/`);
 
   // Saying no keeps everything.
@@ -361,10 +349,14 @@ test("data from the first version of Elevé migrates and old links still work", 
   });
   await page.goto(`${BASE}/app/`);
   await page.getByText(/We moved your saved resumes into your new career library and 1 tailored version/).waitFor();
-  assert.ok(await page.getByText(/Your career library: 1 role, 3 achievements/).isVisible());
-  await page.goto(`${BASE}/edit/?id=tailored1`);
-  await page.waitForURL(/\/apply\/\?id=tailored1/);
-  await page.getByRole("heading", { name: "Review and export" }).waitFor();
+  assert.ok(await page.getByText(/1 role ·/).isVisible());
+  assert.ok(await page.getByText("3 lines").isVisible());
+  for (const old of ["edit", "apply"]) {
+    await page.goto(`${BASE}/${old}/?id=tailored1`);
+    await page.waitForURL(/\/packet\/\?id=tailored1/);
+    await page.getByRole("heading", { level: 1, name: /Platform Engineer at Brightwave/ }).waitFor();
+  }
+  await page.getByText("Built the billing service in Node.js").waitFor();
 });
 
 test("phone layout: no horizontal scrolling or clipped content on the main screens", async () => {
@@ -393,24 +385,19 @@ test("phone layout: no horizontal scrolling or clipped content on the main scree
     await check(path);
   }
   await loadSample(page);
-  await startApplication(page, PLATFORM);
-  await check("job");
-  await toMatches(page);
-  await check("matches");
-  await toStory(page);
-  await check("story");
-  await toResume(page);
-  await check("resume");
-  await toReview(page);
-  await check("review");
+  await check("home");
+  await generate(page, PLATFORM);
+  for (const s of ["Posting", "Match", "Resume", "Letter", "Send"]) {
+    await stage(page, s);
+    await check(s);
+  }
   await page.goto(`${BASE}/library/`);
   await check("library");
 });
 
-test("accessibility basics: every control has a name on every step", async () => {
+test("accessibility basics: every control has a name on every stage", async () => {
   const page = await newPage();
   await loadSample(page);
-  await startApplication(page, PLATFORM);
   const audit = async (label) => {
     const problems = await page.evaluate(() => {
       const out = [];
@@ -425,36 +412,14 @@ test("accessibility basics: every control has a name on every step", async () =>
     });
     assert.deepEqual(problems, [], label);
   };
-  await audit("job");
-  await toMatches(page);
-  await audit("matches");
-  await toStory(page);
-  await audit("story");
-  await toResume(page);
-  await audit("resume");
-  await toReview(page);
-  await audit("review");
-});
-
-test("review points to the biggest remaining gains, and contact details say they stay on the device", async () => {
-  const page = await newPage();
-  await loadSample(page);
-  await startApplication(page, PLATFORM);
-  await toMatches(page);
-  await toStory(page);
-  await toResume(page);
-  await toReview(page);
-  const panel = page.locator("section", { has: page.getByRole("heading", { name: "Where your score could still grow" }) });
-  await panel.waitFor();
-  assert.ok((await panel.locator("li").count()) >= 1);
-  const action = panel.getByRole("button", { name: /Add an example|Edit experience/ }).first();
-  const label = await action.innerText();
-  await action.click();
-  await page.getByRole("heading", { name: label.includes("example") ? "Build your story" : "Refine your resume" }).waitFor();
-
-  await page.goto(`${BASE}/library/`);
-  await page.getByText("Stored only in this browser.").waitFor();
-  assert.ok(await page.getByText(/never sent to us/).isVisible());
+  await audit("home");
+  await generate(page, PLATFORM);
+  for (const s of ["Posting", "Match", "Resume", "Letter", "Send"]) {
+    await stage(page, s);
+    await audit(s);
+  }
+  // The stage tabs are a real tablist.
+  assert.equal(await page.getByRole("tab", { selected: true }).count(), 1);
 });
 
 test("dialogs keep keyboard focus inside and give it back when closed (ELV-10)", async () => {
@@ -514,7 +479,7 @@ test("the scanner shows the latest file even if an earlier one finishes later (E
 });
 
 
-test("CJK print without a saved file leaves the application in draft (RE-06)", async () => {
+test("CJK print without a saved file offers no save (RE-06)", async () => {
   const page = await newPage();
   await page.addInitScript(() => {
     const append = Node.prototype.appendChild;
@@ -530,58 +495,55 @@ test("CJK print without a saved file leaves the application in draft (RE-06)", a
   await loadSample(page);
   await page.goto(`${BASE}/library/`);
   await page.getByLabel("Full name").fill("李小龍");
-  await startApplication(page, PLATFORM);
-  await toMatches(page);
-  await toStory(page);
-  await toResume(page);
-  await toReview(page);
-  await page.getByRole("button", { name: "Download PDF" }).click();
+  await page.getByLabel("Full name").blur();
+  await generate(page, PLATFORM);
+  await page.locator("aside").getByRole("button", { name: "Download PDFs" }).click();
   await page.getByText(/In the print dialog/).waitFor();
   assert.match(await page.evaluate(() => window.printedResume), /李小龍/);
-  assert.equal(await page.getByLabel("Application status").inputValue(), "saved");
-  assert.equal(await page.getByText("Saved versions").count(), 0);
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByRole("region", { name: "Save this application" }).count(), 0);
 });
 
-test("home: explains short postings, keeps unsent text, catches duplicates and deletes drafts (UX-04, UX-05, UX-06, UX-12)", async () => {
+test("home: explains short postings, keeps unsent text, catches duplicates (UX-04, UX-05, UX-06)", async () => {
   const page = await newPage();
-  await page.goto(`${BASE}/app/`);
+  await loadSample(page);
   const field = page.getByLabel("Job description");
   await field.fill("Senior engineer wanted");
-  await page.getByRole("button", { name: "Read this job →" }).click();
+  await page.getByRole("button", { name: "Generate" }).click();
   await page.getByText("That's 3 words. Paste the whole description, at least 15 words").waitFor();
-  assert.match(page.url(), /\/app\/$/, "too little text doesn't start an application");
+  assert.match(page.url(), /\/app\/$/, "too little text doesn't start a packet");
 
   // Unsent text survives a reload.
   await field.fill(PLATFORM);
   await page.reload();
   assert.equal(await field.inputValue(), PLATFORM);
 
-  // Cmd/Ctrl+Enter submits.
+  // Cmd/Ctrl+Enter submits; the link is kept for reference.
+  await page.getByLabel(/Link, for reference/).fill("example.com/jobs/42");
   await field.press("Control+Enter");
-  await page.waitForURL(/\/apply\/\?id=/);
+  await page.waitForURL(/\/packet\//);
+  await stage(page, "Posting");
+  assert.ok(await page.getByRole("link", { name: "example.com/jobs/42" }).isVisible());
+  await downloadPdfs(page);
+  await page.getByRole("button", { name: "Save as applied" }).click();
+  await page.waitForURL(/\?id=/);
+  const id = new URL(page.url()).searchParams.get("id");
+
   await page.goto(`${BASE}/app/`);
-  assert.equal(await field.inputValue(), "", "the sent posting is cleared");
+  assert.equal(await field.inputValue(), "", "a saved packet's posting is cleared");
 
   // Pasting the same posting again offers the existing application.
   await field.fill(PLATFORM);
-  await page.getByRole("button", { name: "Read this job →" }).click();
-  await page.getByText("You already started an application for this posting").waitFor();
-  await page.getByRole("button", { name: "Start a new copy" }).click();
-  await page.waitForURL(/\/apply\/\?id=/);
-
-  // The newest is the one to continue; the other is listed once and can be deleted.
-  await page.goto(`${BASE}/app/`);
-  await page.getByText("Other applications").waitFor();
-  page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Delete Platform Engineer" }).click();
-  await page.getByText("Other applications").waitFor({ state: "detached" });
-  await page.getByText("Pick up where you left off").waitFor();
+  await page.getByRole("button", { name: "Generate" }).click();
+  await page.getByText(/You already have this posting/).waitFor();
+  await page.getByRole("link", { name: "Open it" }).click();
+  await page.waitForURL(new RegExp(`/packet/\\?id=${id}`));
   assert.deepEqual(page.errors, []);
 });
 
 test("the app header fits a 320px screen (UX-09)", async () => {
   const page = await newPage({ width: 320, height: 640 });
-  for (const path of ["/app/", "/applications/", "/library/"]) {
+  for (const path of ["/app/", "/applications/", "/library/", "/apply/?id=missing"]) {
     await page.goto(`${BASE}${path}`);
     await page.getByRole("navigation").first().waitFor();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

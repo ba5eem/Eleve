@@ -1,0 +1,606 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useApplications, useCareer, useReady } from "@/lib/store";
+import { useSession } from "@/lib/state/session";
+import { createApplication, freezePacket, setStatus, type AppStatus, type Application } from "@/lib/engine/application";
+import { letterText, type Generated, type LetterBlock } from "@/lib/engine/generate";
+import { parseJob, type JobProfile } from "@/lib/engine/job";
+import { scoreResume, WEIGHTS, type RequirementScore, type ScoreBreakdown } from "@/lib/engine/score";
+import { generatePacket } from "@/lib/generate-client";
+import { downloadResume, exportBlob, fileName, PdfNeedsPrintError, saveBlob } from "@/lib/export";
+import { letterDocxBlob, letterFileName, letterParagraphs, letterPdfBlob } from "@/lib/export/letter";
+import { toPlainText } from "@/lib/export/text";
+import type { Resume } from "@/lib/types";
+import { ResumePreview } from "@/components/ResumePreview";
+import { StatusSelect, timeAgo } from "@/components/app/bits";
+import { toast } from "@/components/ui";
+import { STAGES, StageSwatch, type StageId } from "./stages";
+
+/** Everything the packet screen shows, whether freshly generated or frozen when sent. */
+interface View {
+  job: JobProfile;
+  resume: Resume;
+  letter: string;
+  score: ScoreBreakdown;
+  matched: Generated["matched"] | null;
+  seniority: Generated["seniority"] | null;
+  generated: Generated | null;
+}
+
+type Via = "copy" | "pdf" | "docx" | "email" | "share";
+
+const LANES: { id: string; label: string; hint: string; test: (r: RequirementScore) => boolean; tone: string }[] = [
+  { id: "shown", label: "Shown", hint: "Backed by a line on the resume", test: (r) => r.status === "shown", tone: "bg-good" },
+  { id: "partly", label: "Partly", hint: "Listed or related, not yet shown in a line", test: (r) => r.status === "listed" || r.status === "related", tone: "bg-tangerine" },
+  { id: "missing", label: "Missing", hint: "Nothing in your library backs it", test: (r) => r.status === "missing", tone: "bg-bad" },
+];
+
+const SOURCE_LABEL: Record<LetterBlock["source"], string> = {
+  library: "Your paragraph",
+  resume: "From a resume line",
+  template: "Fixed wording, your facts",
+};
+
+export function Packet() {
+  const ready = useReady();
+  const router = useRouter();
+  const params = useSearchParams();
+  const id = params.get("id");
+  const apps = useApplications((s) => s.apps);
+  const add = useApplications((s) => s.add);
+  const update = useApplications((s) => s.update);
+  const library = useCareer((s) => s.library);
+  const session = useSession();
+  const app = id ? apps.find((a) => a.id === id) : undefined;
+
+  const [generated, setGenerated] = useState<Generated | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [stage, setStage] = useState<StageId>("resume");
+  const [offer, setOffer] = useState<Via | null>(null);
+  const [busy, setBusy] = useState<Via | null>(null);
+
+  const posting = app ? app.job.posting : session.posting;
+  const frozen = app?.sent ?? null;
+
+  // A fresh packet (no id, or a saved application that was never sent) is generated; a sent one is shown as sent.
+  const options = useMemo(
+    () =>
+      app
+        ? { id: app.id, title: app.job.title || undefined, company: app.job.company || undefined, url: app.job.url || undefined, ignored: app.ignored }
+        : { url: session.url || undefined, title: session.title || undefined, company: session.company || undefined },
+    [app, session.url, session.title, session.company],
+  );
+  useEffect(() => {
+    if (!ready) return;
+    if (id && !app) return;
+    if (!id && !posting.trim()) {
+      router.replace("/app/");
+      return;
+    }
+    if (frozen) return;
+    let live = true;
+    generatePacket(posting, library, options)
+      .then((o) => live && o && setGenerated(o.result))
+      .catch((e) => {
+        console.error(e);
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [ready, id, app, frozen, posting, library, options, router]);
+
+  const view: View | null = useMemo(() => {
+    if (frozen && app) {
+      const job = parseJob(app.job.posting, app.ignored);
+      return { job, resume: frozen.resume, letter: frozen.letter, score: scoreResume(frozen.resume, job), matched: null, seniority: null, generated: null };
+    }
+    if (!generated) return null;
+    return { job: generated.job, resume: generated.resume, letter: letterText(generated.letter), score: generated.score, matched: generated.matched, seniority: generated.seniority, generated };
+  }, [frozen, app, generated]);
+
+  if (!ready || (!view && !failed && !(id && !app))) {
+    return <p className="py-20 text-center text-sm text-muted">Building your packet…</p>;
+  }
+  if (id && !app) {
+    return (
+      <div className="tile mx-auto max-w-lg bg-sand p-8 text-center">
+        <h1 className="display text-3xl">That application isn&apos;t here</h1>
+        <p className="mt-2 text-sm text-muted">It may have been deleted, or saved in another browser. Everything lives only on the device it was made on.</p>
+        <Link href="/app/" className="btn btn-primary mt-5">
+          Paste a job
+        </Link>
+      </div>
+    );
+  }
+  if (failed || !view) {
+    return (
+      <div className="tile mx-auto max-w-lg bg-sand p-8 text-center" role="alert">
+        <h1 className="display text-3xl">Couldn&apos;t build this packet</h1>
+        <p className="mt-2 text-sm text-muted">Something went wrong reading the posting. Go back and paste it again.</p>
+        <Link href="/app/" className="btn btn-primary mt-5">
+          Back to paste
+        </Link>
+      </div>
+    );
+  }
+
+  const title = view.job.title || "Untitled role";
+  const company = view.job.company;
+  const url = app ? app.job.url : session.url;
+
+  /** Save as a new application, or freeze the sent packet onto the existing unsent one. */
+  const save = (status: AppStatus, via: Via) => {
+    const packet = { via, resume: view.resume, letter: view.letter, alignment: view.score.alignment, readiness: view.score.readiness };
+    if (app) {
+      update(app.id, (a) => setStatus(freezePacket({ ...a, draft: view.generated?.draft ?? a.draft }, packet), status));
+      toast(status === "applied" ? "Saved as applied." : "Saved. It's in Applications.");
+      setOffer(null);
+      return;
+    }
+    let next: Application = createApplication(posting);
+    next = {
+      ...next,
+      job: { ...next.job, title: view.job.title, company: view.job.company, url },
+      draft: view.generated?.draft ?? null,
+      step: "review",
+      furthest: "review",
+      baseline: { alignment: view.score.alignment, readiness: view.score.readiness },
+      statusLog: [{ status: "saved", at: next.createdAt }],
+    };
+    next = setStatus(freezePacket(next, packet), status);
+    add(next);
+    session.markSaved(next.id);
+    setOffer(null);
+    toast(status === "applied" ? "Saved as applied." : "Saved. It's in Applications.");
+    router.replace(`/packet/?id=${next.id}`);
+  };
+
+  const done = (via: Via) => {
+    if (!frozen) setOffer(via);
+  };
+
+  const run = async (via: Via, fn: () => Promise<boolean | void>) => {
+    if (busy) return;
+    setBusy(via);
+    try {
+      const ok = await fn();
+      if (ok !== false) done(via);
+    } catch (e) {
+      console.error(e);
+      toast("That didn't work. Try again, or use another option.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const copy = (what: "resume" | "letter") =>
+    run("copy", async () => {
+      try {
+        await navigator.clipboard.writeText(what === "resume" ? toPlainText(view.resume) : view.letter);
+        toast(what === "resume" ? "Resume copied as plain text." : "Letter copied.");
+      } catch {
+        toast("Your browser blocked clipboard access.");
+        return false;
+      }
+    });
+
+  const pdf = () =>
+    run("pdf", async () => {
+      const { printed } = await downloadResume(view.resume, "pdf");
+      saveBlob(await letterPdfBlob(view.letter, view.resume), letterFileName(view.resume, "pdf"));
+      if (printed) {
+        toast(printed);
+        return false;
+      }
+    });
+
+  const word = () =>
+    run("docx", async () => {
+      await downloadResume(view.resume, "docx");
+      saveBlob(await letterDocxBlob(view.letter, view.resume), letterFileName(view.resume, "docx"));
+    });
+
+  const email = () =>
+    run("email", async () => {
+      const subject = `Application: ${title}`;
+      window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(view.letter)}`;
+    });
+
+  const share = () =>
+    run("share", async () => {
+      if (!navigator.share) {
+        toast("This browser can't share. Use PDF or Email instead.");
+        return false;
+      }
+      try {
+        let files: File[] = [];
+        try {
+          files = [
+            new File([await exportBlob(view.resume, "pdf")], fileName(view.resume, "pdf"), { type: "application/pdf" }),
+            new File([await letterPdfBlob(view.letter, view.resume)], letterFileName(view.resume, "pdf"), { type: "application/pdf" }),
+          ];
+        } catch (e) {
+          if (!(e instanceof PdfNeedsPrintError)) throw e;
+        }
+        if (files.length && navigator.canShare?.({ files })) await navigator.share({ files, title: `${title} application` });
+        else await navigator.share({ title: `${title} application`, text: `${view.letter}\n\n---\n\n${toPlainText(view.resume)}` });
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return false;
+        throw e;
+      }
+    });
+
+  const actions = { copy, pdf, word, email, share, busy };
+  const idx = STAGES.findIndex((s) => s.id === stage);
+
+  return (
+    <div className="tint-rise">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="label-quiet">{frozen ? `${app?.status === "saved" ? "Saved" : "Sent"} ${timeAgo(frozen.at)} · frozen as it left` : "Your packet"}</p>
+          <h1 className="display mt-1 text-[34px] leading-none break-words sm:text-[48px]">
+            {title}
+            {company && <span className="text-muted"> at {company}</span>}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {app && <StatusSelect value={app.status} onChange={(s) => update(app.id, (a) => setStatus(a, s))} />}
+          <Link href="/app/" className="btn btn-sm" onClick={() => session.clear()}>
+            New job
+          </Link>
+        </div>
+      </header>
+
+      {offer && (
+        <SaveOffer
+          via={offer}
+          existing={!!app}
+          onSave={(s) => save(s, offer)}
+          onDismiss={() => setOffer(null)}
+        />
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_340px]">
+        <nav aria-label="Packet stages" className="min-w-0">
+          <div role="tablist" aria-orientation="vertical" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:relative lg:flex-col lg:gap-3 lg:overflow-visible lg:pl-8">
+            <span aria-hidden className="absolute top-6 bottom-6 left-[11px] hidden w-[3px] rounded bg-fg lg:block" />
+            {STAGES.map((s) => {
+              const on = s.id === stage;
+              return (
+                <button
+                  key={s.id}
+                  role="tab"
+                  id={`tab-${s.id}`}
+                  aria-selected={on}
+                  aria-controls="stage-panel"
+                  onClick={() => setStage(s.id)}
+                  className={`relative flex min-h-11 shrink-0 items-center gap-2.5 rounded-[14px] px-3.5 py-2 text-left text-sm font-semibold transition lg:min-h-14 lg:rounded-[16px] lg:px-4 ${on ? `${s.tone} text-fg` : "bg-wash text-muted hover:text-fg"}`}
+                >
+                  <StageSwatch stage={s} className="absolute top-1/2 -left-[28px] hidden h-[16px] w-[16px] -translate-y-1/2 lg:block" />
+                  <span className="display text-[17px] lg:text-[22px]">{s.n}</span>
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <section id="stage-panel" role="tabpanel" aria-labelledby={`tab-${stage}`} className={`tile min-w-0 p-4 sm:p-6 lg:p-8 ${STAGES[idx].tone}`}>
+          {stage === "posting" && <PostingStage view={view} posting={posting} url={url} />}
+          {stage === "match" && <MatchStage view={view} />}
+          {stage === "resume" && (
+            <div className="-mx-2 overflow-x-auto sm:mx-0">
+              <ResumePreview resume={view.resume} embedded />
+            </div>
+          )}
+          {stage === "letter" && <LetterStage view={view} />}
+          {stage === "send" && <SendStage {...actions} frozen={!!frozen} />}
+          <div className="mt-6 flex justify-between gap-2">
+            {idx > 0 ? (
+              <button className="btn btn-sm" onClick={() => setStage(STAGES[idx - 1].id)}>
+                Back: {STAGES[idx - 1].label}
+              </button>
+            ) : (
+              <span />
+            )}
+            {idx < STAGES.length - 1 && (
+              <button className="btn btn-primary btn-sm" onClick={() => setStage(STAGES[idx + 1].id)}>
+                Next: {STAGES[idx + 1].label}
+              </button>
+            )}
+          </div>
+        </section>
+
+        <aside className="flex min-w-0 flex-col gap-4" aria-label="Fit and send">
+          <button onClick={() => setStage("match")} className="tile bg-st-match p-5 text-left transition hover:brightness-[0.98]">
+            <span className="label-quiet">Fit for this job</span>
+            <span className="display mt-1 block text-[64px] leading-none tabular-nums">{view.score.alignment}</span>
+            <span className="mt-1 block text-[13px] text-muted">
+              {Math.round(WEIGHTS.coverage * 100) / 100} × coverage {view.score.coverage} + {Math.round(WEIGHTS.keywords * 100) / 100} × keywords {view.score.keywords}
+            </span>
+            <span className="mt-3 flex gap-1" aria-hidden>
+              {LANES.map((l) => {
+                const n = view.score.requirements.filter(l.test).length;
+                return n ? <span key={l.id} className={`h-2 rounded ${l.tone}`} style={{ flex: n }} /> : null;
+              })}
+            </span>
+            <span className="mt-2 block text-[13px]">
+              {LANES.map((l) => `${view.score.requirements.filter(l.test).length} ${l.label.toLowerCase()}`).join(" · ")}
+            </span>
+          </button>
+          <div className="tile bg-st-resume p-5">
+            <span className="label-quiet">Resume shape</span>
+            <span className="display mt-1 block text-[40px] leading-none tabular-nums">{view.score.readiness}</span>
+            <span className="mt-1 block text-[13px] text-muted">
+              Format {view.score.format} · writing {view.score.quality}
+            </span>
+          </div>
+          <div className="tile bg-st-send p-5">
+            <span className="label-quiet">Send</span>
+            <QuickSend {...actions} />
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function SaveOffer({ via, existing, onSave, onDismiss }: { via: Via; existing: boolean; onSave: (s: AppStatus) => void; onDismiss: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  const what = { copy: "copied", pdf: "downloaded", docx: "downloaded", email: "opened in email", share: "shared" }[via];
+  return (
+    <div ref={ref} tabIndex={-1} role="region" aria-label="Save this application" className="tile tint-pop mb-4 flex flex-col gap-3 bg-fg p-5 text-bg outline-none sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="font-semibold">{existing ? "Update this application?" : "Save this application?"}</p>
+        <p className="text-sm opacity-80">You {what} this packet. Saving freezes this exact version, so you&apos;ll always know what they received.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-go btn-sm" onClick={() => onSave("applied")}>
+          Save as applied
+        </button>
+        <button className="btn btn-sm" onClick={() => onSave("saved")}>
+          Save, not sent yet
+        </button>
+        <button className="btn btn-sm bg-transparent text-bg" onClick={onDismiss}>
+          Not now
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface Actions {
+  copy: (what: "resume" | "letter") => void;
+  pdf: () => void;
+  word: () => void;
+  email: () => void;
+  share: () => void;
+  busy: Via | null;
+}
+
+function QuickSend({ copy, pdf, word, email, busy }: Actions) {
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <button className="btn btn-go col-span-2" onClick={pdf} disabled={!!busy}>
+        {busy === "pdf" ? "Making PDFs…" : "Download PDFs"}
+      </button>
+      <button className="btn btn-sm" onClick={word} disabled={!!busy}>
+        Word
+      </button>
+      <button className="btn btn-sm" onClick={email} disabled={!!busy}>
+        Email
+      </button>
+      <button className="btn btn-sm" onClick={() => copy("resume")} disabled={!!busy}>
+        Copy resume
+      </button>
+      <button className="btn btn-sm" onClick={() => copy("letter")} disabled={!!busy}>
+        Copy letter
+      </button>
+    </div>
+  );
+}
+
+function SendStage({ copy, pdf, word, email, share, busy, frozen }: Actions & { frozen: boolean }) {
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => setCanShare(typeof navigator !== "undefined" && !!navigator.share), []);
+  const rows: { label: string; hint: string; go: () => void; via: Via; primary?: boolean }[] = [
+    { label: "Download PDFs", hint: "Resume and letter, ready to attach", go: pdf, via: "pdf", primary: true },
+    { label: "Download Word", hint: "Both as .docx, if you want to edit first", go: word, via: "docx" },
+    { label: "Email", hint: "Opens your mail app with the letter as the message", go: email, via: "email" },
+    ...(canShare ? [{ label: "Share", hint: "Send both files to another app", go: share, via: "share" as Via }] : []),
+  ];
+  return (
+    <div>
+      <h2 className="display text-[30px]">Send it</h2>
+      <p className="mt-1 text-sm text-muted">{frozen ? "This is the packet as it was sent. Sending again uses the same files." : "Once it's out, you can save it with the exact files you sent."}</p>
+      <div className="mt-5 grid gap-2.5">
+        {rows.map((r) => (
+          <button key={r.label} onClick={r.go} disabled={!!busy} className={`flex min-h-16 items-center justify-between gap-3 rounded-[16px] px-5 py-3 text-left transition ${r.primary ? "bg-tangerine text-[var(--on-tangerine)]" : "bg-bg hover:brightness-[0.98]"}`}>
+            <span>
+              <span className="block font-semibold">{busy === r.via ? "Working…" : r.label}</span>
+              <span className="block text-[13px] opacity-75">{r.hint}</span>
+            </span>
+            <span aria-hidden>→</span>
+          </button>
+        ))}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button className="btn" onClick={() => copy("resume")} disabled={!!busy}>
+            Copy resume
+          </button>
+          <button className="btn" onClick={() => copy("letter")} disabled={!!busy}>
+            Copy letter
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PostingStage({ view, posting, url }: { view: View; posting: string; url: string }) {
+  const kinds: { id: RequirementScore["kind"]; label: string }[] = [
+    { id: "required", label: "Required" },
+    { id: "preferred", label: "Nice to have" },
+    { id: "responsibility", label: "What you'd do" },
+  ];
+  const facts = [
+    ["Role", view.job.title || "Not found"],
+    ["Company", view.job.company || "Not found"],
+    ...(view.seniority ? [["Level", view.seniority.level]] : []),
+    ...(view.job.yearsRequired ? [["Years asked", `${view.job.yearsRequired}+`]] : []),
+  ];
+  return (
+    <div>
+      <h2 className="display text-[30px]">What they asked for</h2>
+      <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {facts.map(([k, v]) => (
+          <div key={k} className="rounded-[14px] bg-wash px-3.5 py-2.5">
+            <dt className="label-quiet">{k}</dt>
+            <dd className="mt-0.5 truncate font-semibold capitalize">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {url && (
+        <p className="mt-3 truncate text-sm">
+          <span className="label-quiet mr-2">Link</span>
+          <a className="link" href={/^https?:\/\//i.test(url) ? url : `https://${url}`} target="_blank" rel="noreferrer noopener">
+            {url}
+          </a>
+        </p>
+      )}
+      {kinds.map((k) => {
+        const reqs = view.job.requirements.filter((r) => r.kind === k.id);
+        if (!reqs.length) return null;
+        return (
+          <section key={k.id} className="mt-5">
+            <h3 className="label-quiet mb-2">
+              {k.label} · {reqs.length}
+            </h3>
+            <ul className="space-y-1.5">
+              {reqs.map((r) => (
+                <li key={r.id} className="rounded-[12px] bg-wash px-3.5 py-2 text-[15px]">
+                  {r.text}
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {view.job.keywords.length > 0 && (
+        <section className="mt-5">
+          <h3 className="label-quiet mb-2">Keywords</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {view.job.keywords.slice(0, 30).map((k) => (
+              <span key={k.term} className="chip">
+                {k.term}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
+      <details className="mt-5">
+        <summary className="cursor-pointer text-sm font-semibold">The posting as pasted</summary>
+        <p className="mt-2 max-h-80 overflow-auto rounded-[12px] bg-wash p-3.5 text-sm whitespace-pre-wrap">{posting}</p>
+      </details>
+    </div>
+  );
+}
+
+function MatchStage({ view }: { view: View }) {
+  const s = view.score;
+  return (
+    <div>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+        <span className="display text-[96px] leading-[0.8] tabular-nums">{s.alignment}</span>
+        <p className="pb-1 text-sm">
+          <span className="font-semibold">Fit</span> = {WEIGHTS.coverage} × coverage <span className="tabular-nums">{s.coverage}</span> + {WEIGHTS.keywords} × keywords <span className="tabular-nums">{s.keywords}</span>
+          <br />
+          <span className="text-muted">Fixed rules, shown in full. Not a prediction of how any employer ranks you.</span>
+        </p>
+      </div>
+      <div className="mt-6 grid gap-3 md:grid-cols-3">
+        {LANES.map((l) => {
+          const reqs = s.requirements.filter(l.test);
+          return (
+            <section key={l.id} className="rounded-[16px] bg-bg/70 p-4">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${l.tone}`} />
+                {l.label} · {reqs.length}
+              </h3>
+              <p className="text-[13px] text-muted">{l.hint}</p>
+              <ul className="mt-3 space-y-2">
+                {reqs.map((r) => (
+                  <li key={r.id} className="text-sm">
+                    <span className="block">{r.text}</span>
+                    <span className="block text-[12px] text-muted">{r.why}</span>
+                  </li>
+                ))}
+                {!reqs.length && <li className="text-sm text-muted">None</li>}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+      {view.matched && (
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <SkillList title="Skills you show" items={view.matched.skills} />
+          <SkillList title="Related" items={view.matched.related.map((r) => `${r.skill} (via ${r.via})`)} />
+          <SkillList title="Missing" items={view.matched.missing} />
+        </div>
+      )}
+      <p className="mt-5 rounded-[14px] bg-bg/70 p-4 text-sm">
+        <span className="font-semibold">Never invented.</span> Every line comes from your library. To close a gap, add real experience in the{" "}
+        <Link href="/library/" className="link">
+          library
+        </Link>{" "}
+        and generate again.
+      </p>
+    </div>
+  );
+}
+
+function SkillList({ title, items }: { title: string; items: string[] }) {
+  return (
+    <section>
+      <h3 className="label-quiet mb-1.5">
+        {title} · {items.length}
+      </h3>
+      <div className="flex flex-wrap gap-1.5">
+        {items.length ? items.map((i) => <span key={i} className="chip">{i}</span>) : <span className="text-sm text-muted">None</span>}
+      </div>
+    </section>
+  );
+}
+
+function LetterStage({ view }: { view: View }) {
+  return (
+    <div>
+      <h2 className="display text-[30px]">Cover letter</h2>
+      <p className="mt-1 text-sm text-muted">Built from your letter paragraphs and resume lines. Labels show where each paragraph came from; they aren&apos;t in the files.</p>
+      <article className="mt-5 rounded-[16px] bg-white p-5 text-[15px] leading-relaxed text-neutral-900 sm:p-8">
+        {view.generated ? (
+          <>
+            {view.generated.letter.greeting && <p>{view.generated.letter.greeting}</p>}
+            {view.generated.letter.blocks.map((b) => (
+              <div key={b.id} className="mt-4">
+                <span className="mb-1 inline-block rounded-full bg-st-letter px-2 py-0.5 text-[11px] font-semibold text-fg">{SOURCE_LABEL[b.source]}</span>
+                <p>{b.text}</p>
+              </div>
+            ))}
+            <p className="mt-4 whitespace-pre-line">{[view.generated.letter.signoff, view.generated.letter.name].filter(Boolean).join("\n")}</p>
+          </>
+        ) : (
+          letterParagraphs(view.letter).map((p, i) => (
+            <p key={i} className="mt-4 whitespace-pre-line first:mt-0">
+              {p}
+            </p>
+          ))
+        )}
+      </article>
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import * as application from "../../src/lib/engine/application.ts";
 import * as backup from "../../src/lib/engine/backup.ts";
 import * as career from "../../src/lib/engine/career.ts";
 import * as flow from "../../src/lib/engine/flow.ts";
+import * as generator from "../../src/lib/engine/generate.ts";
 import * as imports from "../../src/lib/engine/import.ts";
 import * as job from "../../src/lib/engine/job.ts";
 import * as libraryOps from "../../src/lib/engine/library-ops.ts";
@@ -26,7 +27,7 @@ import "./polyfills.ts";
 
 type Fn = (...args: unknown[]) => unknown;
 const api: Record<string, Fn> = {};
-const modules = { application, career, flow, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml };
+const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml };
 for (const [moduleName, mod] of Object.entries(modules)) {
   for (const [name, value] of Object.entries(mod)) {
     if (typeof value !== "function") continue;

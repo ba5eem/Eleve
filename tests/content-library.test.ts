@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { excludedMessage, formatContentDate, isContentLibrary, libraryFromContentLibrary } from "../src/lib/engine/content-library.ts";
-import { allAchievements, emptyLibrary, mergeLibraries } from "../src/lib/engine/career.ts";
+import { contentImportNote, formatContentDate, isContentLibrary, libraryFromContentLibrary } from "../src/lib/engine/content-library.ts";
+import { allAchievements, emptyLibrary, mergeLibraries, normalizeLibrary } from "../src/lib/engine/career.ts";
+import { removeTag } from "../src/lib/engine/library-ops.ts";
 
 /** A small, fictional career content library in the exported format. */
 function fixture() {
@@ -82,41 +83,80 @@ test("dates read as resume dates", () => {
   assert.equal(formatContentDate(null), "");
 });
 
-test("imports only ready records, with roles, wordings and letter paragraphs", () => {
-  const { library: lib, excluded } = libraryFromContentLibrary(fixture());
+test("imports every record whatever its status, keeping the status as a tag", () => {
+  const { library: lib, statuses, notImported, empty } = libraryFromContentLibrary(fixture());
   assert.equal(lib.profile.name, "Sam Example");
   assert.equal(lib.profile.email, "sam@example.com");
   assert.equal(lib.profile.location, "Ontario, Canada");
   assert.deepEqual(lib.profile.links, ["https://linkedin.com/in/sam-example", "https://github.com/sam-example"]);
 
-  assert.deepEqual(lib.roles.map((r) => [r.company, r.start, r.end]), [["Northwind", "Mar 2021", "Present"], ["Acme", "Jun 2017", "Feb 2021"]]);
+  assert.deepEqual(lib.roles.map((r) => [r.company, r.start, r.end, r.tags]), [
+    ["Northwind", "Mar 2021", "Present", ["status: ready"]],
+    ["Acme", "Jun 2017", "Feb 2021", ["status: ready"]],
+    ["Globex", "2016", "2017", ["status: review"]],
+  ]);
   const now = lib.roles[0];
-  assert.equal(now.achievements.length, 1, "the review accomplishment is left out");
-  assert.match(now.achievements[0].text, /Cut API latency/);
+  assert.deepEqual(now.achievements.map((a) => [a.text, a.tags]), [
+    ["Cut API latency by 40% by rewriting PostgreSQL queries in the Node.js service.", ["status: ready"]],
+    ["Something unconfirmed.", ["status: review"]],
+  ]);
   assert.deepEqual(now.achievements[0].variants.map((v) => v.text), ["Led a performance effort that cut API latency by 40%."], "other bullets are wordings, not new lines");
   assert.ok(now.achievements[0].skills.includes("PostgreSQL"));
 
-  assert.deepEqual(lib.loose.map((a) => a.text), ["Built a volunteer scheduling site used by 30 people."], "no employer means unattached");
-  assert.deepEqual(lib.projects.map((p) => [p.name, p.link, p.achievements.length]), [["Tidy", "https://tidy.example.com", 1]]);
-  assert.deepEqual(lib.skills, ["Node.js"]);
-  assert.deepEqual(lib.credentials.map((c) => [c.kind, c.title, c.year]), [["education", "BSc Computer Science", "2016"]]);
+  assert.deepEqual(lib.loose.map((a) => [a.text, a.tags]), [["Built a volunteer scheduling site used by 30 people.", ["status: ready", "no employer"]]], "no employer means unattached");
+  assert.deepEqual(lib.projects.map((p) => [p.name, p.tags]), [["Tidy", ["status: ready"]], ["Someday", ["status: planned"]]]);
+  assert.deepEqual(lib.skills, ["Node.js", "Kubernetes", "Rust"]);
+  assert.deepEqual(lib.skillTags?.["kubernetes"], ["status: planned"]);
+  assert.deepEqual(lib.skillTags?.["rust"], ["status: ready", "not keyword-eligible"]);
+  assert.deepEqual(lib.credentials.map((c) => [c.title, c.year, c.tags]), [
+    ["BSc Computer Science", "2016", ["status: ready", "2012–2016"]],
+    ["Cloud Architect", "", ["status: ready", "type: certification study"]],
+    ["Old cert", "", ["status: review"]],
+  ]);
   assert.equal(lib.headlines.length, 1);
   assert.equal(lib.summaries.length, 1);
 
-  const byPart = (part: string) => lib.letterParagraphs.filter((p) => p.part === part).map((p) => p.text);
-  assert.deepEqual(byPart("opening"), ["I am applying for the {role} position at {company}."], "placeholders converted; unfillable ones skipped");
-  assert.deepEqual(byPart("body"), ["At Northwind I cut API latency by 40% by rewriting slow queries."]);
-  assert.deepEqual(byPart("closing"), ["Thank you for considering my application."]);
+  const byPart = (part: string) => lib.letterParagraphs.filter((p) => p.part === part).map((p) => [p.text, p.tags]);
+  assert.deepEqual(byPart("opening"), [
+    ["I am applying for the {role} position at {company}.", ["status: ready"]],
+    ["Dear {hiring_manager}, I am applying.", ["status: ready", "fill in: hiring_manager"]],
+  ]);
+  assert.deepEqual(byPart("body"), [
+    ["At Northwind I cut API latency by 40% by rewriting slow queries.", ["status: ready"]],
+    ["x", ["status: ready", "interview story"]],
+  ]);
+  assert.deepEqual(byPart("closing"), [["Thank you for considering my application.", ["status: ready"]]]);
 
-  assert.deepEqual(excluded, { review: 3, planned: 2 });
-  assert.match(excludedMessage(excluded), /Left out 5 records/);
+  assert.equal(statuses.review, 3);
+  assert.equal(statuses.planned, 2);
+  assert.deepEqual(notImported, []);
+  assert.equal(empty, 0);
+  assert.match(contentImportNote({ statuses, notImported, empty })[0], /3 marked review and 2 marked planned/);
+});
+
+test("sections with no place in the library are named, never dropped quietly", () => {
+  const r = libraryFromContentLibrary({ ...fixture(), supporting_evidence: [{ id: "e", url: "https://x.example" }], review_queue: [], statistics: { sources: 3 } });
+  assert.deepEqual(r.notImported, [{ section: "supporting_evidence", count: 1 }]);
+  assert.ok(contentImportNote(r).some((n) => /supporting evidence \(1\)/.test(n)));
+});
+
+test("tags survive a backup round trip and can be removed", () => {
+  const { library } = libraryFromContentLibrary(fixture());
+  const restored = normalizeLibrary(JSON.parse(JSON.stringify(library)));
+  assert.deepEqual(restored.roles[2].tags, ["status: review"]);
+  assert.deepEqual(restored.skillTags?.["kubernetes"], ["status: planned"]);
+  const id = restored.roles[0].achievements[1].id;
+  const cleared = removeTag(restored, { kind: "achievement", id }, "status: review");
+  assert.equal(cleared.roles[0].achievements[1].tags, undefined);
+  const noSkillTag = removeTag(restored, { kind: "skill", skill: "Kubernetes" }, "status: planned");
+  assert.equal(noSkillTag.skillTags?.["kubernetes"], undefined);
 });
 
 test("merging an import keeps letter paragraphs and skips repeats", () => {
   const { library } = libraryFromContentLibrary(fixture());
   const first = mergeLibraries(emptyLibrary(), library);
-  assert.equal(first.report.letterParagraphsAdded, 3);
-  assert.equal(first.library.letterParagraphs.length, 3);
+  assert.equal(first.report.letterParagraphsAdded, 5);
+  assert.equal(first.library.letterParagraphs.length, 5);
   const again = mergeLibraries(first.library, libraryFromContentLibrary(fixture()).library);
   assert.equal(again.report.letterParagraphsAdded, 0);
   assert.equal(again.report.achievementsAdded, 0);

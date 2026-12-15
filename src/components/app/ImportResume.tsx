@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { EXTRACT_LIMITS, extractText } from "@/lib/extract-text";
 import { parseResumeText, type ParseResult } from "@/lib/engine/import";
-import { excludedMessage, isContentLibrary, libraryFromContentLibrary } from "@/lib/engine/content-library";
+import { contentImportNote, isContentLibrary, libraryFromContentLibrary } from "@/lib/engine/content-library";
 import { takeSnapshot } from "@/lib/snapshots";
 import { allAchievements, mergeLibraries, roleLabel } from "@/lib/engine/career";
 import { useCareer } from "@/lib/store";
@@ -19,8 +19,8 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // `note` explains what a career content file left out.
-  const [result, setResult] = useState<(ParseResult & { note?: string; content?: boolean }) | null>(null);
+  // `notes` explain what a career content file holds and what it couldn't use.
+  const [result, setResult] = useState<(ParseResult & { notes?: string[]; content?: boolean }) | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const setLibrary = useCareer((s) => s.setLibrary);
   // Only the latest file counts (see Scanner): earlier reads are cancelled.
@@ -51,9 +51,8 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
         }
         if (current.current !== job) return;
         if (!isContentLibrary(data)) throw new Error("That JSON file isn't a career content library. To restore an Elevé backup, use Restore in Backup and data.");
-        const { library, excluded, skipped } = libraryFromContentLibrary(data);
-        const note = [excludedMessage(excluded), skipped ? `${skipped} record${skipped === 1 ? "" : "s"} couldn't be used.` : ""].filter(Boolean).join(" ");
-        setResult({ library, unplaced: [], note, content: true });
+        const imported = libraryFromContentLibrary(data);
+        setResult({ library: imported.library, unplaced: [], notes: contentImportNote(imported), content: true });
         return;
       }
       const raw = await extractText(file, { signal: job.signal });
@@ -164,7 +163,13 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
               </li>
             ))}
           </ul>
-          {result.note && <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">{result.note} Achievements without an employer are kept under Other achievements.</p>}
+          {result.notes && result.notes.length > 0 && (
+            <div className="space-y-1 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
+              {result.notes.map((n) => (
+                <p key={n}>{n}</p>
+              ))}
+            </div>
+          )}
           {lib!.profile.name && (
             <p className="text-sm text-muted">
               Contact: {[lib!.profile.name, lib!.profile.email, lib!.profile.location].filter(Boolean).join(" · ")}

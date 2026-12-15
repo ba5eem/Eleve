@@ -100,7 +100,50 @@ export function addSkills(lib: CareerLibrary, skills: string[]): CareerLibrary {
 }
 
 export function removeSkill(lib: CareerLibrary, skill: string): CareerLibrary {
-  return touch({ ...lib, skills: lib.skills.filter((s) => s.toLowerCase() !== skill.toLowerCase()) });
+  const key = skill.toLowerCase();
+  const next: CareerLibrary = { ...lib, skills: lib.skills.filter((s) => s.toLowerCase() !== key) };
+  if (lib.skillTags?.[key]) {
+    const { [key]: _gone, ...rest } = lib.skillTags;
+    next.skillTags = rest;
+  }
+  return touch(next);
+}
+
+/** Something in the library that can carry informational tags. */
+export type Tagged =
+  | { kind: "achievement" | "role" | "project" | "credential" | "headline" | "summary" | "letter"; id: string }
+  | { kind: "skill"; skill: string };
+
+/** Remove one informational tag, e.g. once the user has checked a "status: review" item. */
+export function removeTag(lib: CareerLibrary, target: Tagged, tag: string): CareerLibrary {
+  const drop = <T extends { id: string; tags?: string[] }>(x: T, id: string): T => {
+    if (x.id !== id || !x.tags?.includes(tag)) return x;
+    const tags = x.tags.filter((t) => t !== tag);
+    const { tags: _old, ...rest } = x;
+    return (tags.length ? { ...rest, tags } : rest) as T;
+  };
+  switch (target.kind) {
+    case "skill": {
+      const key = target.skill.toLowerCase();
+      const tags = (lib.skillTags?.[key] ?? []).filter((t) => t !== tag);
+      const { [key]: _old, ...rest } = lib.skillTags ?? {};
+      return touch({ ...lib, skillTags: tags.length ? { ...rest, [key]: tags } : rest });
+    }
+    case "achievement":
+      return mapAchievements(lib, (list) => list.map((a) => drop(a, target.id)));
+    case "role":
+      return touch({ ...lib, roles: lib.roles.map((r) => drop(r, target.id)) });
+    case "project":
+      return touch({ ...lib, projects: lib.projects.map((p) => drop(p, target.id)) });
+    case "credential":
+      return touch({ ...lib, credentials: lib.credentials.map((c) => drop(c, target.id)) });
+    case "headline":
+      return touch({ ...lib, headlines: lib.headlines.map((h) => drop(h, target.id)) });
+    case "summary":
+      return touch({ ...lib, summaries: lib.summaries.map((h) => drop(h, target.id)) });
+    case "letter":
+      return touch({ ...lib, letterParagraphs: lib.letterParagraphs.map((h) => drop(h, target.id)) });
+  }
 }
 
 export function addSummary(lib: CareerLibrary, text: string, label: string): CareerLibrary {

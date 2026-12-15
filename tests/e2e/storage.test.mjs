@@ -282,7 +282,7 @@ test("version 2 applications load with their new statuses, and restoring keeps a
     await idbPut(page, CAREER, JSON.stringify({ state: { library: { profile: { name: "Before restore" }, skills: ["Go"] }, migrated: true }, version: 2, rev: 1 }));
     await page.goto(`${BASE}/applications/`);
     await page.getByText("Platform Engineer").waitFor();
-    assert.equal(await page.getByLabel("Application status").inputValue(), "rejected");
+    assert.equal(await page.getByLabel(/^Status of Platform Engineer/).inputValue(), "rejected");
 
     await page.goto(`${BASE}/library/`);
     await page.getByLabel("Full name").waitFor();

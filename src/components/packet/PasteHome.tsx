@@ -11,7 +11,7 @@ import { downloadBackup, useLastBackup } from "@/lib/backup-file";
 import { generatePacket } from "@/lib/generate-client";
 import { ImportResume } from "@/components/app/ImportResume";
 import { RoleForm } from "@/components/app/RoleForm";
-import { timeAgo } from "@/components/app/bits";
+import { STATUS_DOT, timeAgo } from "@/components/app/bits";
 import { toast } from "@/components/ui";
 import { STAGES, StageSwatch } from "./stages";
 import { SetupChecklist } from "./SetupChecklist";
@@ -26,14 +26,6 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
-const STATUS_DOT: Record<Application["status"], string> = {
-  saved: "bg-muted",
-  applied: "bg-accent",
-  interviewing: "bg-tangerine",
-  offer: "bg-good",
-  rejected: "bg-bad",
-  withdrawn: "bg-line",
-};
 
 /**
  * The paste screen: one field for the posting, one optional link, and one

@@ -95,6 +95,8 @@ export interface Generated {
   alternatives: {
     /** Role or project id → the unused lines from that role or project, best first. */
     bullets: Record<string, Alternative[]>;
+    /** Role or project id → every line from that role or project, best first, used or not. */
+    pool: Record<string, Alternative[]>;
     headlines: Alternative[];
     summaries: Alternative[];
     /** Letter paragraphs from the library, best first, by part. */
@@ -435,6 +437,7 @@ export function generate(posting: string, lib: CareerLibrary, opts: GenerateOpti
   const covered = new Set<string>();
   const picked = new Set<string>();
   const bulletAlts: Record<string, Alternative[]> = {};
+  const pool: Record<string, Alternative[]> = {};
   let budget = LINE_BUDGET;
 
   const roles: DraftRole[] = sortRoles(lib.roles).map((role, i) => {
@@ -444,6 +447,7 @@ export function generate(posting: string, lib: CareerLibrary, opts: GenerateOpti
     budget -= chosen.length;
     chosen.forEach((c) => picked.add(c.a.id));
     bulletAlts[role.id] = items.filter((x) => !picked.has(x.a.id)).sort((a, b) => b.rel - a.rel).map(toAlt);
+    pool[role.id] = items.map(toAlt);
     return { roleId: role.id, title: role.title, company: role.company, location: role.location, start: role.start, end: role.end, include: true, bullets: chosen.map((c) => toBullet(c.a)) };
   });
 
@@ -453,6 +457,7 @@ export function generate(posting: string, lib: CareerLibrary, opts: GenerateOpti
     const chosen = pickMMR(items.sort((a, b) => b.rel - a.rel), 2, covered);
     chosen.forEach((c) => picked.add(c.a.id));
     bulletAlts[p.id] = items.filter((x) => !picked.has(x.a.id)).sort((a, b) => b.rel - a.rel).map(toAlt);
+    pool[p.id] = items.map(toAlt);
     return { projectId: p.id, name: p.name, link: p.link, description: p.description, include: relevantProjects.has(p.id), bullets: chosen.map((c) => toBullet(c.a)) };
   });
 
@@ -481,6 +486,6 @@ export function generate(posting: string, lib: CareerLibrary, opts: GenerateOpti
     letter,
     score,
     matched: { skills: report.matchingSkills, related: report.relatedSkills.map((r) => ({ skill: r.skill, via: r.via })), missing: report.missingSkills },
-    alternatives: { bullets: bulletAlts, headlines, summaries, letter: letterAlts },
+    alternatives: { bullets: bulletAlts, pool, headlines, summaries, letter: letterAlts },
   };
 }

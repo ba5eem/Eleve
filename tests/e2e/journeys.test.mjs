@@ -297,6 +297,76 @@ test("Not now saves nothing; Save, not sent yet keeps it as saved", async () => 
   await page.getByText(/Saved just now · frozen/).waitFor();
 });
 
+test("the resume is the editor: tap a line to remove, add back, reword, hide a role, undo, and the score follows (M4)", async () => {
+  const page = await newPage();
+  await loadSample(page);
+  await generate(page, PLATFORM);
+  const panel = page.getByRole("group", { name: "Options for this line" });
+  const doc = page.getByRole("tabpanel");
+  const MENTOR = "Mentored 4 junior engineers through code reviews and pairing sessions.";
+  const SCHEMA = "Designed a PostgreSQL reporting schema that replaced nightly CSV exports for 300+ customers.";
+
+  // Remove a line, then add it back from the same role's unused lines.
+  await doc.getByRole("button", { name: MENTOR }).click();
+  await panel.waitFor();
+  await panel.getByRole("button", { name: "Remove" }).click();
+  await page.getByText(/^Removed “Mentored 4 junior/).waitFor();
+  assert.equal(await doc.getByRole("button", { name: MENTOR }).count(), 0);
+  await doc.getByRole("button", { name: /^\+ Add a line \(1 more/ }).click();
+  await page.getByRole("group", { name: "Add a line" }).getByRole("button", { name: new RegExp(MENTOR.slice(0, 30)) }).click();
+  await doc.getByRole("button", { name: MENTOR }).waitFor();
+
+  // Reword a line for this job only.
+  await doc.getByRole("button", { name: SCHEMA }).click();
+  await panel.getByRole("button", { name: "Edit wording" }).click();
+  await page.getByLabel("Your wording").fill("Designed a PostgreSQL schema that 300+ customers report from.");
+  await page.getByRole("button", { name: "Save wording" }).click();
+  await doc.getByRole("button", { name: "Designed a PostgreSQL schema that 300+ customers report from." }).waitFor();
+
+  // Undo, with the button and with the keyboard.
+  await page.getByRole("button", { name: "Undo: Reworded a line" }).click();
+  await doc.getByRole("button", { name: SCHEMA }).waitFor();
+  await page.keyboard.press("Control+z");
+  await page.getByText(/^Undid: Added/).waitFor();
+  assert.equal(await doc.getByRole("button", { name: MENTOR }).count(), 0);
+
+  // Hiding the most relevant role lowers the fit; showing it again restores it.
+  const before = await fit(page);
+  await doc.getByRole("button", { name: "Hide Senior Software Engineer at Northwind Analytics" }).click();
+  await page.getByText("Not on this resume:").waitFor();
+  const hidden = await fit(page);
+  assert.ok(hidden < before, `fit drops when the role is hidden (${before} → ${hidden})`);
+  assert.ok(await page.locator("aside").getByText(new RegExp(`^${hidden - before}$`)).isVisible(), "the change is shown next to the fit");
+  await doc.getByRole("button", { name: "Show Senior Software Engineer, Northwind Analytics" }).click();
+  assert.equal(await fit(page), before);
+
+  // Edits survive a reload of the tab.
+  await doc.getByRole("button", { name: SCHEMA }).click();
+  await panel.getByRole("button", { name: "Move up" }).click();
+  await page.reload();
+  await page.getByRole("tab", { name: /Resume/ }).waitFor();
+  const lines = await doc.locator("li > button").allInnerTexts();
+  assert.equal(lines[0], SCHEMA, "the moved line is first after a reload");
+  assert.ok(!lines.includes(MENTOR), "the removed line stays removed");
+
+  // The letter edits the same way.
+  await stage(page, "Letter");
+  await doc.getByRole("button", { name: /^I'm applying for the Platform Engineer/ }).click();
+  await page.getByRole("group", { name: "Options for this paragraph" }).getByRole("button", { name: "Edit wording" }).click();
+  await page.getByLabel("Your wording").fill("I'd like to join Brightwave as its Platform Engineer.");
+  await page.getByRole("button", { name: "Save wording" }).click();
+
+  // What's sent is the edited packet.
+  await downloadPdfs(page);
+  await page.getByRole("button", { name: "Save as applied" }).click();
+  await page.waitForURL(/\?id=/);
+  await stage(page, "Resume");
+  assert.equal(await doc.getByText(MENTOR).count(), 0);
+  await stage(page, "Letter");
+  await doc.getByText("I'd like to join Brightwave as its Platform Engineer.").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
 test("a new visitor starts empty, and Start fresh erases everything after asking", async () => {
   const page = await newPage();
   await loadSample(page);
@@ -418,6 +488,10 @@ test("accessibility basics: every control has a name on every stage", async () =
     await stage(page, s);
     await audit(s);
   }
+  await stage(page, "Resume");
+  await page.getByRole("tabpanel").locator("li > button").first().click();
+  await page.getByRole("group", { name: "Options for this line" }).waitFor();
+  await audit("line options");
   // The stage tabs are a real tablist.
   assert.equal(await page.getByRole("tab", { selected: true }).count(), 1);
 });

@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApplications, useCareer, useReady } from "@/lib/store";
 import { useSession } from "@/lib/state/session";
-import { createApplication, freezePacket, setStatus, type AppStatus, type Application } from "@/lib/engine/application";
+import { createApplication, draftToResume, freezePacket, setStatus, type AppStatus, type Application } from "@/lib/engine/application";
+import { pushUndo, type PacketEdits, type Undoable } from "@/lib/engine/edit";
 import { letterText, type Generated, type LetterBlock } from "@/lib/engine/generate";
 import { parseJob, type JobProfile } from "@/lib/engine/job";
-import { scoreResume, WEIGHTS, type RequirementScore, type ScoreBreakdown } from "@/lib/engine/score";
+import { explainChange, scoreResume, WEIGHTS, type RequirementScore, type ScoreBreakdown, type ScoreChange } from "@/lib/engine/score";
 import { generatePacket } from "@/lib/generate-client";
 import { downloadResume, exportBlob, fileName, PdfNeedsPrintError, saveBlob } from "@/lib/export";
 import { letterDocxBlob, letterFileName, letterParagraphs, letterPdfBlob } from "@/lib/export/letter";
@@ -18,6 +19,8 @@ import { ResumePreview } from "@/components/ResumePreview";
 import { StatusSelect, timeAgo } from "@/components/app/bits";
 import { toast } from "@/components/ui";
 import { STAGES, StageSwatch, type StageId } from "./stages";
+import { ResumeEditor } from "./ResumeEditor";
+import { LetterEditor } from "./LetterEditor";
 
 /** Everything the packet screen shows, whether freshly generated or frozen when sent. */
 interface View {
@@ -28,6 +31,8 @@ interface View {
   matched: Generated["matched"] | null;
   seniority: Generated["seniority"] | null;
   generated: Generated | null;
+  /** The editable draft and letter; null for a frozen packet. */
+  edits: PacketEdits | null;
 }
 
 type Via = "copy" | "pdf" | "docx" | "email" | "share";
@@ -61,6 +66,10 @@ export function Packet() {
   const [stage, setStage] = useState<StageId>("resume");
   const [offer, setOffer] = useState<Via | null>(null);
   const [busy, setBusy] = useState<Via | null>(null);
+  const [appEdits, setAppEdits] = useState<PacketEdits | null>(null);
+  const [undo, setUndo] = useState<Undoable<PacketEdits>[]>([]);
+  const [change, setChange] = useState<(ScoreChange & { label: string; n: number }) | null>(null);
+  const [mode, setMode] = useState<"edit" | "preview">("edit");
 
   const posting = app ? app.job.posting : session.posting;
   const frozen = app?.sent ?? null;
@@ -93,14 +102,74 @@ export function Packet() {
     };
   }, [ready, id, app, frozen, posting, library, options, router]);
 
+  // Edits live with the tab for a new packet, and on the application for a saved, unsent one.
+  const edits: PacketEdits | null = useMemo(() => {
+    if (frozen || !generated) return null;
+    if (app) return appEdits ?? { draft: app.draft ?? generated.draft, letter: generated.letter };
+    return session.edits ?? { draft: generated.draft, letter: generated.letter };
+  }, [frozen, generated, app, appEdits, session.edits]);
+
+  const build = useMemo(() => {
+    if (!generated) return null;
+    const meta = { id: generated.resume.id, job: { title: generated.job.title, company: generated.job.company, url: generated.resume.job?.url ?? "", posting }, createdAt: generated.resume.createdAt, updatedAt: generated.resume.updatedAt };
+    return (e: PacketEdits) => {
+      const resume = draftToResume(e.draft, library, meta);
+      return { resume, score: scoreResume(resume, generated.job), letter: letterText(e.letter) };
+    };
+  }, [generated, library, posting]);
+
   const view: View | null = useMemo(() => {
     if (frozen && app) {
       const job = parseJob(app.job.posting, app.ignored);
-      return { job, resume: frozen.resume, letter: frozen.letter, score: scoreResume(frozen.resume, job), matched: null, seniority: null, generated: null };
+      return { job, resume: frozen.resume, letter: frozen.letter, score: scoreResume(frozen.resume, job), matched: null, seniority: null, generated: null, edits: null };
     }
-    if (!generated) return null;
-    return { job: generated.job, resume: generated.resume, letter: letterText(generated.letter), score: generated.score, matched: generated.matched, seniority: generated.seniority, generated };
-  }, [frozen, app, generated]);
+    if (!generated || !edits || !build) return null;
+    return { job: generated.job, ...build(edits), matched: generated.matched, seniority: generated.seniority, generated, edits };
+  }, [frozen, app, generated, edits, build]);
+
+  const store = (next: PacketEdits) => {
+    if (app) {
+      setAppEdits(next);
+      update(app.id, (a) => ({ ...a, draft: next.draft }));
+    } else session.setEdits(next);
+  };
+
+  /** Apply an edit: remember the old state for undo and say how the score moved. */
+  const commit = (next: PacketEdits, label: string) => {
+    if (!view?.edits || !build) return;
+    const after = build(next).score;
+    setUndo((u) => pushUndo(u, view.edits!, label));
+    setChange((c) => ({ ...explainChange(view.score, after), label, n: (c?.n ?? 0) + 1 }));
+    store(next);
+  };
+
+  const undoLast = () => {
+    const last = undo[undo.length - 1];
+    if (!last || !view?.edits || !build) return;
+    setUndo(undo.slice(0, -1));
+    setChange((c) => ({ ...explainChange(view.score, build(last.value).score), label: `Undid: ${last.label}`, n: (c?.n ?? 0) + 1 }));
+    store(last.value);
+  };
+
+  const reset = () => {
+    if (!generated || !view?.edits) return;
+    commit({ draft: generated.draft, letter: generated.letter }, "Started over from your library");
+  };
+
+  // Ctrl/Cmd+Z undoes, except while typing in a field.
+  const undoRef = useRef(undoLast);
+  undoRef.current = undoLast;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.key === "z" || e.key === "Z") || !(e.metaKey || e.ctrlKey) || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      undoRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (!ready || (!view && !failed && !(id && !app))) {
     return <p className="py-20 text-center text-sm text-muted">Building your packet…</p>;
@@ -136,7 +205,7 @@ export function Packet() {
   const save = (status: AppStatus, via: Via) => {
     const packet = { via, resume: view.resume, letter: view.letter, alignment: view.score.alignment, readiness: view.score.readiness };
     if (app) {
-      update(app.id, (a) => setStatus(freezePacket({ ...a, draft: view.generated?.draft ?? a.draft }, packet), status));
+      update(app.id, (a) => setStatus(freezePacket({ ...a, draft: view.edits?.draft ?? a.draft }, packet), status));
       toast(status === "applied" ? "Saved as applied." : "Saved. It's in Applications.");
       setOffer(null);
       return;
@@ -145,7 +214,7 @@ export function Packet() {
     next = {
       ...next,
       job: { ...next.job, title: view.job.title, company: view.job.company, url },
-      draft: view.generated?.draft ?? null,
+      draft: view.edits?.draft ?? null,
       step: "review",
       furthest: "review",
       baseline: { alignment: view.score.alignment, readiness: view.score.readiness },
@@ -292,12 +361,34 @@ export function Packet() {
         <section id="stage-panel" role="tabpanel" aria-labelledby={`tab-${stage}`} className={`tile min-w-0 p-4 sm:p-6 lg:p-8 ${STAGES[idx].tone}`}>
           {stage === "posting" && <PostingStage view={view} posting={posting} url={url} />}
           {stage === "match" && <MatchStage view={view} />}
-          {stage === "resume" && (
-            <div className="-mx-2 overflow-x-auto sm:mx-0">
-              <ResumePreview resume={view.resume} embedded />
-            </div>
+          {(stage === "resume" || stage === "letter") && view.edits && (
+            <EditBar canUndo={undo.length > 0} undoLabel={undo[undo.length - 1]?.label} onUndo={undoLast} onReset={reset} mode={stage === "resume" ? mode : null} onMode={setMode} />
           )}
-          {stage === "letter" && <LetterStage view={view} />}
+          {stage === "resume" &&
+            (view.edits && view.generated && mode === "edit" ? (
+              <ResumeEditor
+                draft={view.edits.draft}
+                resume={view.resume}
+                pool={view.generated.alternatives.pool}
+                headlines={view.generated.alternatives.headlines}
+                summaries={view.generated.alternatives.summaries}
+                onChange={(draft, label) => commit({ ...view.edits!, draft }, label)}
+              />
+            ) : (
+              <div className="-mx-2 overflow-x-auto sm:mx-0">
+                <ResumePreview resume={view.resume} embedded />
+              </div>
+            ))}
+          {stage === "letter" &&
+            (view.edits && view.generated ? (
+              <div>
+                <h2 className="display text-[30px]">Cover letter</h2>
+                <p className="mt-1 mb-5 text-sm text-muted">Tap a paragraph to swap in another of yours, reword, move or remove it. Labels show where each came from; they aren&apos;t in the files.</p>
+                <LetterEditor letter={view.edits.letter} alternatives={view.generated.alternatives.letter} job={view.job} onChange={(letter, label) => commit({ ...view.edits!, letter }, label)} />
+              </div>
+            ) : (
+              <LetterStage view={view} />
+            ))}
           {stage === "send" && <SendStage {...actions} frozen={!!frozen} />}
           <div className="mt-6 flex justify-between gap-2">
             {idx > 0 ? (
@@ -318,7 +409,14 @@ export function Packet() {
         <aside className="flex min-w-0 flex-col gap-4" aria-label="Fit and send">
           <button onClick={() => setStage("match")} className="tile bg-st-match p-5 text-left transition hover:brightness-[0.98]">
             <span className="label-quiet">Fit for this job</span>
-            <span className="display mt-1 block text-[64px] leading-none tabular-nums">{view.score.alignment}</span>
+            <span className="mt-1 flex items-baseline gap-3">
+              <span className="display text-[64px] leading-none tabular-nums">{view.score.alignment}</span>
+              {change && change.alignment !== 0 && (
+                <span key={change.n} className={`tint-pop rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums ${change.alignment > 0 ? "bg-good text-white" : "bg-bad text-white"}`}>
+                  {change.alignment > 0 ? `+${change.alignment}` : change.alignment}
+                </span>
+              )}
+            </span>
             <span className="mt-1 block text-[13px] text-muted">
               {Math.round(WEIGHTS.coverage * 100) / 100} × coverage {view.score.coverage} + {Math.round(WEIGHTS.keywords * 100) / 100} × keywords {view.score.keywords}
             </span>
@@ -332,6 +430,19 @@ export function Packet() {
               {LANES.map((l) => `${view.score.requirements.filter(l.test).length} ${l.label.toLowerCase()}`).join(" · ")}
             </span>
           </button>
+          <p aria-live="polite" className={change ? "tile bg-wash px-5 py-3 text-[13px]" : "sr-only"}>
+            {change && (
+              <>
+                <span className="font-semibold">{change.label}.</span>{" "}
+                {change.alignment === 0 && change.readiness === 0 ? "Fit unchanged." : `Fit ${change.alignment >= 0 ? "+" : ""}${change.alignment}, shape ${change.readiness >= 0 ? "+" : ""}${change.readiness}.`}
+                {change.reasons.slice(0, 2).map((r) => (
+                  <span key={r.text} className={`block ${r.direction === "up" ? "text-good" : "text-bad"}`}>
+                    {r.direction === "up" ? "↑" : "↓"} {r.text}
+                  </span>
+                ))}
+              </>
+            )}
+          </p>
           <div className="tile bg-st-resume p-5">
             <span className="label-quiet">Resume shape</span>
             <span className="display mt-1 block text-[40px] leading-none tabular-nums">{view.score.readiness}</span>
@@ -601,6 +712,45 @@ function LetterStage({ view }: { view: View }) {
           ))
         )}
       </article>
+    </div>
+  );
+}
+
+function EditBar({
+  canUndo,
+  undoLabel,
+  onUndo,
+  onReset,
+  mode,
+  onMode,
+}: {
+  canUndo: boolean;
+  undoLabel?: string;
+  onUndo: () => void;
+  onReset: () => void;
+  mode: "edit" | "preview" | null;
+  onMode: (m: "edit" | "preview") => void;
+}) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      {mode && (
+        <div role="group" aria-label="View" className="flex rounded-full bg-wash p-1">
+          {(["edit", "preview"] as const).map((m) => (
+            <button key={m} aria-pressed={mode === m} onClick={() => onMode(m)} className={`rounded-full px-3 py-1 text-[13px] font-semibold ${mode === m ? "bg-fg text-bg" : "text-muted hover:text-fg"}`}>
+              {m === "edit" ? "Edit" : "Preview"}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="hidden text-[13px] text-muted sm:block">{mode === "edit" ? "Tap any line for other lines from the same role." : ""}</p>
+      <div className="ml-auto flex gap-2">
+        <button className="btn btn-sm" onClick={onUndo} disabled={!canUndo} title={undoLabel ? `Undo: ${undoLabel}` : undefined} aria-label={undoLabel ? `Undo: ${undoLabel}` : "Undo"}>
+          Undo
+        </button>
+        <button className="btn btn-sm" onClick={onReset}>
+          Start over
+        </button>
+      </div>
     </div>
   );
 }

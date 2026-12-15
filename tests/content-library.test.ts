@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contentImportNote, formatContentDate, isContentLibrary, libraryFromContentLibrary } from "../src/lib/engine/content-library.ts";
 import { allAchievements, emptyLibrary, mergeLibraries, normalizeLibrary } from "../src/lib/engine/career.ts";
-import { removeTag, setStatus } from "../src/lib/engine/library-ops.ts";
+import { removeTag, setTagStatus } from "../src/lib/engine/library-ops.ts";
 import { isHeld, usableLibrary } from "../src/lib/engine/career.ts";
 import { generate } from "../src/lib/engine/generate.ts";
 
@@ -183,9 +183,9 @@ test("items marked review or planned stay out of packets until their status chan
   assert.ok(!JSON.stringify(before.draft).includes("Something unconfirmed"));
 
   // Once the work is done, marking it ready (or done) lets packets use it.
-  let lib = setStatus(library, { kind: "skill", skill: "Kubernetes" }, "done");
+  let lib = setTagStatus(library, { kind: "skill", skill: "Kubernetes" }, "done");
   const unsure = lib.roles[0].achievements[1].id;
-  lib = setStatus(lib, { kind: "achievement", id: unsure }, "ready");
+  lib = setTagStatus(lib, { kind: "achievement", id: unsure }, "ready");
   assert.deepEqual(lib.skillTags?.["kubernetes"], ["status: done"]);
   assert.equal(isHeld(lib.roles[0].achievements[1].tags), false);
   const after = generate(posting, lib);

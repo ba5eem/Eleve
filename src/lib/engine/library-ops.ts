@@ -121,7 +121,7 @@ export function removeTag(lib: CareerLibrary, target: Tagged, tag: string): Care
 }
 
 /** Change an item's status, e.g. from "review" to "ready" once the work is done. */
-export function setStatus(lib: CareerLibrary, target: Tagged, status: string): CareerLibrary {
+export function setTagStatus(lib: CareerLibrary, target: Tagged, status: string): CareerLibrary {
   const current = target.kind === "skill" ? lib.skillTags?.[target.skill.toLowerCase()] : findTagged(lib, target)?.tags;
   const old = current?.find(isStatusTag);
   const tag = `status: ${status.trim().toLowerCase()}`;

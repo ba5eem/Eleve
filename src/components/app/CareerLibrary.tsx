@@ -5,7 +5,7 @@ import { eraseEverything, useApplications, useCareer, useReady } from "@/lib/sto
 import { isHeld, isStatusTag, LETTER_PARTS, librarySize, STATUS_CHOICES, statusOf, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type LetterPart, type Role } from "@/lib/engine/career";
 import {
   addAchievement, addHeadline, addLetterParagraph, addSkills, addSummary, addWording, removeAchievement, removeLetterParagraph, removeSkill,
-  removeTag, removeVariant, removeWording, setStatus, setWordingText, updateAchievement, updateLetterParagraph, updateVariant, updateWording, type Tagged,
+  removeTag, removeVariant, removeWording, setTagStatus, setWordingText, updateAchievement, updateLetterParagraph, updateVariant, updateWording, type Tagged,
 } from "@/lib/engine/library-ops";
 import { LINES_FOR_CHOICE } from "@/lib/engine/setup";
 import { takeSnapshot } from "@/lib/snapshots";
@@ -417,7 +417,7 @@ function TagList({ tags, target, inline = false, held: heldBy }: { tags?: string
               className="rounded bg-transparent font-semibold focus:outline-none"
               value={status ?? ""}
               aria-label="Status"
-              onChange={(e) => setLibrary((l) => setStatus(l, target, e.target.value))}
+              onChange={(e) => setLibrary((l) => setTagStatus(l, target, e.target.value))}
             >
               {choices.map((c) => (
                 <option key={c} value={c}>

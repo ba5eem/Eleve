@@ -349,7 +349,18 @@ export function Packet() {
                   id={`tab-${s.id}`}
                   aria-selected={on}
                   aria-controls="stage-panel"
+                  tabIndex={on ? 0 : -1}
                   onClick={() => setStage(s.id)}
+                  onKeyDown={(e) => {
+                    // Tabs pattern: arrows move between stages, Home and End jump to the ends.
+                    const i = STAGES.findIndex((x) => x.id === s.id);
+                    const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: STAGES.length - 1 }[e.key];
+                    if (to == null) return;
+                    e.preventDefault();
+                    const next = STAGES[(to + STAGES.length) % STAGES.length];
+                    setStage(next.id);
+                    document.getElementById(`tab-${next.id}`)?.focus();
+                  }}
                   className={`relative flex min-h-11 shrink-0 items-center gap-2.5 rounded-[14px] px-3.5 py-2 text-left text-sm font-semibold transition lg:min-h-14 lg:rounded-[16px] lg:px-4 ${on ? `${s.tone} text-fg` : "bg-wash text-muted hover:text-fg"}`}
                 >
                   <StageSwatch stage={s} className="absolute top-1/2 -left-[28px] hidden h-[16px] w-[16px] -translate-y-1/2 lg:block" />
@@ -361,7 +372,7 @@ export function Packet() {
           </div>
         </nav>
 
-        <section id="stage-panel" role="tabpanel" aria-labelledby={`tab-${stage}`} className={`tile min-w-0 p-4 sm:p-6 lg:p-8 ${STAGES[idx].tone}`}>
+        <section key={stage} id="stage-panel" role="tabpanel" aria-labelledby={`tab-${stage}`} className={`tile tint-fade min-w-0 p-4 sm:p-6 lg:p-8 ${STAGES[idx].tone}`}>
           {stage === "posting" && <PostingStage view={view} posting={posting} url={url} />}
           {stage === "match" && <MatchStage view={view} />}
           {(stage === "resume" || stage === "letter") && view.edits && (
@@ -542,7 +553,7 @@ function SendStage({ copy, pdf, word, email, share, busy, frozen }: Actions & { 
           <button key={r.label} onClick={r.go} disabled={!!busy} className={`flex min-h-16 items-center justify-between gap-3 rounded-[16px] px-5 py-3 text-left transition ${r.primary ? "bg-tangerine text-[var(--on-tangerine)]" : "bg-bg hover:brightness-[0.98]"}`}>
             <span>
               <span className="block font-semibold">{busy === r.via ? "Working…" : r.label}</span>
-              <span className="block text-[13px] opacity-75">{r.hint}</span>
+              <span className="block text-[13px]">{r.hint}</span>
             </span>
             <span aria-hidden>→</span>
           </button>
@@ -633,6 +644,7 @@ function MatchStage({ view }: { view: View }) {
   const s = view.score;
   return (
     <div>
+      <h2 className="sr-only">Fit for this job</h2>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
         <span className="display text-[96px] leading-[0.8] tabular-nums">{s.alignment}</span>
         <p className="pb-1 text-sm">

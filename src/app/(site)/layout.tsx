@@ -9,8 +9,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
     <div className="min-h-screen bg-bg">
       <header className="fixed inset-x-0 top-0 z-40 pt-[env(safe-area-inset-top)]">
         <div className="px-3"><div className="mx-auto mt-3 flex h-14 max-w-6xl items-center justify-between rounded-2xl border border-white/10 bg-[#0b0d17]/70 px-4 backdrop-blur-xl">
-          <Link href="/" aria-label="Elevé home">
+          <Link href="/">
             <Logo light />
+            <span className="sr-only"> home</span>
           </Link>
           <nav className="flex items-center gap-1 text-sm">
             <a href="/#features" className="hidden rounded-lg px-3 py-1.5 text-white/70 hover:text-white md:inline">

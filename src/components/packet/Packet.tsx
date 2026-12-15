@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useApplications, useCareer, useReady } from "@/lib/store";
 import { useSession } from "@/lib/state/session";
 import { createApplication, draftToResume, freezePacket, setStatus, type AppStatus, type Application } from "@/lib/engine/application";
+import { addHeadline, addSummary, addWording } from "@/lib/engine/library-ops";
 import { pushUndo, type PacketEdits, type Undoable } from "@/lib/engine/edit";
 import { letterText, type Generated, type LetterBlock } from "@/lib/engine/generate";
 import { parseJob, type JobProfile } from "@/lib/engine/job";
@@ -58,6 +59,7 @@ export function Packet() {
   const add = useApplications((s) => s.add);
   const update = useApplications((s) => s.update);
   const library = useCareer((s) => s.library);
+  const setLibrary = useCareer((s) => s.setLibrary);
   const session = useSession();
   const app = id ? apps.find((a) => a.id === id) : undefined;
 
@@ -373,6 +375,10 @@ export function Packet() {
                 headlines={view.generated.alternatives.headlines}
                 summaries={view.generated.alternatives.summaries}
                 onChange={(draft, label) => commit({ ...view.edits!, draft }, label)}
+                onKeep={(what, text) => {
+                  setLibrary((l) => (what.kind === "line" ? addWording(l, what.sourceId, text, app?.id ?? "") : what.kind === "headline" ? addHeadline(l, text, view.job.title) : addSummary(l, text, view.job.title)));
+                  toast(what.kind === "line" ? "Kept in your library as another wording of that line." : `Added to your ${what.kind === "headline" ? "headlines" : "summaries"}.`);
+                }}
               />
             ) : (
               <div className="-mx-2 overflow-x-auto sm:mx-0">

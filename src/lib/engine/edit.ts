@@ -36,20 +36,26 @@ export function usedSources(d: Draft): Set<string> {
   return new Set([...d.roles, ...d.projects].flatMap((o) => o.bullets.map((b) => b.sourceId).filter((x): x is string => !!x)));
 }
 
-/** Lines from this role or project that aren't on the resume, best first. */
+/** Lines from this role or project that aren't on the resume, best first. A line already shown in one wording isn't offered in another. */
 export function bulletChoices(pool: Alternative[] | undefined, d: Draft): Alternative[] {
   const used = usedSources(d);
-  return (pool ?? []).filter((a) => !used.has(a.id));
+  return (pool ?? []).filter((a) => !used.has(a.of ?? a.id));
+}
+
+/** What a line on the resume can become: its own other wordings first, then the role's unused lines. */
+export function choicesFor(pool: Alternative[] | undefined, d: Draft, bullet: DraftBullet): Alternative[] {
+  const same = bullet.sourceId ? (pool ?? []).filter((a) => (a.of ?? a.id) === bullet.sourceId && a.text !== bullet.text) : [];
+  return [...same, ...bulletChoices(pool, d)];
 }
 
 /** Put a library line in place of another. */
-export function replaceBullet(d: Draft, ownerId: string, bulletId: string, alt: Pick<Alternative, "id" | "text">): Draft {
-  return mapBullets(d, ownerId, (bs) => bs.map((b) => (b.id === bulletId ? { id: b.id, text: alt.text, sourceId: alt.id } : b)));
+export function replaceBullet(d: Draft, ownerId: string, bulletId: string, alt: Pick<Alternative, "id" | "text" | "of">): Draft {
+  return mapBullets(d, ownerId, (bs) => bs.map((b) => (b.id === bulletId ? { id: b.id, text: alt.text, sourceId: alt.of ?? alt.id } : b)));
 }
 
 /** Add a library line at the end of a role or project. */
-export function addBullet(d: Draft, ownerId: string, alt: Pick<Alternative, "id" | "text">): Draft {
-  return mapBullets(d, ownerId, (bs) => [...bs, { id: uid(), text: alt.text, sourceId: alt.id }]);
+export function addBullet(d: Draft, ownerId: string, alt: Pick<Alternative, "id" | "text" | "of">): Draft {
+  return mapBullets(d, ownerId, (bs) => [...bs, { id: uid(), text: alt.text, sourceId: alt.of ?? alt.id }]);
 }
 
 export function removeBullet(d: Draft, ownerId: string, bulletId: string): Draft {

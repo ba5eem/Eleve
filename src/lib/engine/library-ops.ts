@@ -68,6 +68,33 @@ export function addWording(lib: CareerLibrary, id: string, text: string, appId: 
   );
 }
 
+/** Change one of a line's other wordings; an empty text removes it. */
+export function updateWording(lib: CareerLibrary, id: string, index: number, text: string): CareerLibrary {
+  if (!text.trim()) return removeWording(lib, id, index);
+  return mapAchievements(lib, (list) => list.map((a) => (a.id === id ? { ...a, variants: a.variants.map((v, i) => (i === index ? { ...v, text: text.trim() } : v)) } : a)));
+}
+
+/** Set a wording's text as typed, without tidying; tidy with updateWording when editing ends. */
+export function setWordingText(lib: CareerLibrary, id: string, index: number, text: string): CareerLibrary {
+  return mapAchievements(lib, (list) => list.map((a) => (a.id === id ? { ...a, variants: a.variants.map((v, i) => (i === index ? { ...v, text } : v)) } : a)));
+}
+
+export function removeWording(lib: CareerLibrary, id: string, index: number): CareerLibrary {
+  return mapAchievements(lib, (list) => list.map((a) => (a.id === id ? { ...a, variants: a.variants.filter((_, i) => i !== index) } : a)));
+}
+
+export type VariantList = "headlines" | "summaries";
+
+/** Change a headline or summary; an empty text removes it. */
+export function updateVariant(lib: CareerLibrary, list: VariantList, id: string, text: string): CareerLibrary {
+  if (!text.trim()) return removeVariant(lib, list, id);
+  return touch({ ...lib, [list]: lib[list].map((v) => (v.id === id ? { ...v, text: list === "headlines" ? text.replace(/\s+/g, " ").trim() : text.trim() } : v)) });
+}
+
+export function removeVariant(lib: CareerLibrary, list: VariantList, id: string): CareerLibrary {
+  return touch({ ...lib, [list]: lib[list].filter((v) => v.id !== id) });
+}
+
 export function addSkills(lib: CareerLibrary, skills: string[]): CareerLibrary {
   return touch({ ...lib, skills: uniqueSkills([...lib.skills, ...skills.map(canonicalSkill)]) });
 }

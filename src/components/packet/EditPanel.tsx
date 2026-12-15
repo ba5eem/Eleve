@@ -16,6 +16,7 @@ export function EditPanel({
   pickVerb = "Use this",
   onPick,
   onSave,
+  keep,
   onUp,
   onDown,
   onRemove,
@@ -31,6 +32,8 @@ export function EditPanel({
   pickVerb?: string;
   onPick: (alt: Alternative) => void;
   onSave?: (text: string) => void;
+  /** Offered with the wording form: also keep the new wording in the library. */
+  keep?: { label: string; onKeep: (text: string) => void };
   onUp?: () => void;
   onDown?: () => void;
   onRemove?: () => void;
@@ -41,6 +44,7 @@ export function EditPanel({
   const [editing, setEditing] = useState(startEditing);
   const [draft, setDraft] = useState(text ?? "");
   const [all, setAll] = useState(false);
+  const [keepIt, setKeepIt] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -67,6 +71,7 @@ export function EditPanel({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (keepIt && keep && draft.trim() && draft.trim() !== (text ?? "").trim()) keep.onKeep(draft.trim());
             onSave(draft);
           }}
         >
@@ -87,7 +92,14 @@ export function EditPanel({
               }
             }}
           />
-          <p className="mt-1 text-[12px] text-muted">Your own words, for this job only. The library keeps its version.</p>
+          {keep ? (
+            <label className="mt-2 flex items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={keepIt} onChange={(e) => setKeepIt(e.target.checked)} className="h-4 w-4 accent-[var(--fg)]" />
+              {keep.label}
+            </label>
+          ) : (
+            <p className="mt-1 text-[12px] text-muted">Your own words, for this job only. The library keeps its version.</p>
+          )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="submit" className="btn btn-primary btn-sm">
               Save wording

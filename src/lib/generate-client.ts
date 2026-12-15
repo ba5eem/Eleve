@@ -64,3 +64,23 @@ export async function generateInBackground(posting: string, library: CareerLibra
   const result = generate(posting, library, options);
   return id === seq ? { result, ms: performance.now() - started, where: "main" } : null;
 }
+
+/** The last result, so moving from the paste screen to the packet doesn't generate twice. */
+let last: { key: string; outcome: GenerateOutcome } | null = null;
+
+const keyOf = (posting: string, library: CareerLibrary, options?: GenerateOptions) =>
+  JSON.stringify([posting, library.updatedAt, library.roles.length, library.skills.length, options?.title ?? "", options?.company ?? "", options?.url ?? ""]);
+
+/** The cached result for these inputs, if the last run had them. */
+export function cachedPacket(posting: string, library: CareerLibrary, options?: GenerateOptions): GenerateOutcome | null {
+  return last && last.key === keyOf(posting, library, options) ? last.outcome : null;
+}
+
+/** Generate (or reuse the last result for the same inputs). Null when a newer request replaced this one. */
+export async function generatePacket(posting: string, library: CareerLibrary, options?: GenerateOptions): Promise<GenerateOutcome | null> {
+  const hit = cachedPacket(posting, library, options);
+  if (hit) return hit;
+  const outcome = await generateInBackground(posting, library, options);
+  if (outcome) last = { key: keyOf(posting, library, options), outcome };
+  return outcome;
+}

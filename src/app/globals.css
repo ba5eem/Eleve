@@ -220,3 +220,148 @@ h1, h2, h3 {
   .rt-reveal { opacity: 1; transform: none; transition: none; }
   .rt-fade-up, .rt-float, .rt-glow, .rt-gradient-text { animation: none; }
 }
+
+/* ---------- App: Tint ----------
+   Each stage of an application owns a color: the posting is butter, the
+   match lilac, the resume white paper, the letter sky, sending tangerine.
+   Tiles are filled with their stage color; no borders, no shadows. Ink-green
+   is the steady action color; tangerine marks the one action that starts
+   something (generate) and the live parts of the pipeline. Text on tangerine
+   is always ink (4.8:1); white on it would be 3.4:1. */
+.tint {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #ece8df;
+  --border: #e0dbd0;
+  --text: #1c1b19;
+  --muted: #56534d;
+  --accent: #1f3a2e;
+  --on-accent: #f6f4ef;
+  --accent-soft: #dde8e1;
+  --good: #1f6b45;
+  --good-soft: #d8eedf;
+  --warn: #8a5300;
+  --warn-soft: #f8e9cf;
+  --bad: #9b2c1f;
+  --bad-soft: #f6ddd8;
+  --sand: #ebe7de;
+  --st-posting: #f6e7a8;
+  --st-match: #dcd8ee;
+  --st-resume: #ffffff;
+  --st-letter: #cfe5f2;
+  --st-send: #fbd8c3;
+  --tangerine: #e8622c;
+  --tangerine-ink: #a83f14;
+  --on-tangerine: #1c1b19;
+  --wash: rgba(255, 255, 255, 0.6);
+  --rule: rgba(28, 27, 25, 0.12);
+  color-scheme: light;
+  font-family: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-color-scheme: dark) {
+  .tint {
+    --bg: #15140f;
+    --surface: #1f1e19;
+    --surface-2: #2a2822;
+    --border: #36332b;
+    --text: #f2efe7;
+    --muted: #b6b1a5;
+    --accent: #a6d9bb;
+    --on-accent: #10160f;
+    --accent-soft: #23362b;
+    --good: #7fd3a2;
+    --good-soft: #1c3426;
+    --warn: #f0b765;
+    --warn-soft: #3a2c12;
+    --bad: #ff9a8a;
+    --bad-soft: #3d1c17;
+    --sand: #24221c;
+    --st-posting: #3d3718;
+    --st-match: #2d2a40;
+    --st-resume: #1f1e19;
+    --st-letter: #1b3341;
+    --st-send: #44261a;
+    --tangerine: #f07a47;
+    --tangerine-ink: #ffa47b;
+    --on-tangerine: #15140f;
+    --wash: rgba(255, 255, 255, 0.07);
+    --rule: rgba(242, 239, 231, 0.14);
+    color-scheme: dark;
+  }
+}
+@theme inline {
+  --color-sand: var(--sand);
+  --color-st-posting: var(--st-posting);
+  --color-st-match: var(--st-match);
+  --color-st-resume: var(--st-resume);
+  --color-st-letter: var(--st-letter);
+  --color-st-send: var(--st-send);
+  --color-tangerine: var(--tangerine);
+  --color-tangerine-ink: var(--tangerine-ink);
+  --color-on-tangerine: var(--on-tangerine);
+  --color-wash: var(--wash);
+  --color-rule: var(--rule);
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+}
+@layer components {
+  .tint .display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .tint .tile {
+    @apply rounded-[20px];
+  }
+  .tint .card {
+    @apply rounded-[20px] border-0 bg-sand;
+  }
+  .tint .btn {
+    @apply min-h-11 rounded-[14px] border-0 bg-[rgba(28,27,25,0.08)] px-4 font-semibold hover:bg-[rgba(28,27,25,0.14)] dark:bg-white/10 dark:hover:bg-white/15;
+  }
+  .tint .btn-primary {
+    @apply bg-accent text-on-accent hover:bg-accent hover:brightness-110;
+  }
+  .tint .btn-go {
+    @apply bg-tangerine text-on-tangerine hover:bg-tangerine hover:brightness-105;
+  }
+  .tint .btn-sm {
+    @apply min-h-9 rounded-[10px] px-3 text-sm;
+  }
+  .tint .input {
+    @apply rounded-[14px] border-0 bg-wash px-3.5 py-2.5 focus:ring-2 focus:ring-accent/40;
+  }
+  .tint .chip {
+    @apply rounded-lg border-0 px-2 py-1 font-medium;
+  }
+  .tint .label-quiet {
+    @apply text-xs font-semibold tracking-[0.01em] text-muted;
+  }
+  .tint .swatch {
+    @apply inline-block shrink-0 rounded-full border-[2.5px] border-fg;
+  }
+}
+@keyframes tint-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tint-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}
+@keyframes tint-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.15); }
+  100% { transform: none; opacity: 1; }
+}
+.tint-rise { animation: tint-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.tint-grow-x { transform-origin: left; animation: tint-grow-x 0.35s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.tint-pop { animation: tint-pop 0.4s both; }
+@media (prefers-reduced-motion: reduce) {
+  .tint-rise, .tint-grow-x, .tint-pop { animation: none; }
+}
+body:has(.tint) { background: #f6f4ef; }
+@media (prefers-color-scheme: dark) {
+  body:has(.tint) { background: #15140f; }
+}

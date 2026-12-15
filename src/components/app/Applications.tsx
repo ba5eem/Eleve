@@ -51,7 +51,7 @@ export function ApplicationsPage() {
         <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
           {list.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <Link href={`/apply/?id=${a.id}`} className="min-w-0 flex-1">
+              <Link href={`/packet/?id=${a.id}`} className="min-w-0 flex-1">
                 <span className="block truncate font-medium hover:underline">{a.job.title || "Untitled role"}</span>
                 <span className="block truncate text-sm text-muted">
                   {[a.job.company, stepIndex(a.step) < 4 ? `step ${stepIndex(a.step) + 1} of ${STEPS.length}` : a.versions.length ? `${a.versions.length} saved version${a.versions.length > 1 ? "s" : ""}` : "", `updated ${timeAgo(a.updatedAt)}`]

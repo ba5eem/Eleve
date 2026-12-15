@@ -12,6 +12,7 @@ import { takeSnapshot } from "@/lib/snapshots";
 import { backupProblem, readBackup, restoreMessage } from "@/lib/engine/backup";
 import { downloadBackup, useLastBackup } from "@/lib/backup-file";
 import { ImportResume } from "./ImportResume";
+import { SnapshotList, StorageProtection } from "./DataSafety";
 import { RoleForm } from "./RoleForm";
 import { Chip, timeAgo } from "./bits";
 import { AutoTextarea, Field, toast } from "@/components/ui";
@@ -348,6 +349,7 @@ export function CareerLibraryPage() {
         </Section>
 
         <Section id="data" title="Backup and data" tone="bg-st-send" hint="Everything lives on this device. Save a backup file to move it to another browser or keep it safe.">
+          <StorageProtection />
           <p className="mb-3 text-sm">{lastBackup ? `Last backup ${timeAgo(lastBackup)}.` : "No backup yet."}</p>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary" onClick={backup}>
@@ -358,6 +360,7 @@ export function CareerLibraryPage() {
             </button>
             <input ref={restoreRef} type="file" accept="application/json,.json" className="sr-only" aria-label="Backup file" onChange={(e) => e.target.files?.[0] && restore(e.target.files[0])} />
           </div>
+          <SnapshotList />
           <h3 className="mt-6 font-semibold">Start fresh</h3>
           <p className="mb-2 text-sm text-muted">Erase your career library and every application from this browser, as if you had never used Elevé.</p>
           <button className="btn text-bad" onClick={startFresh}>

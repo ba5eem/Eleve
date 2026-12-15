@@ -26,7 +26,7 @@ const REASONS: SnapshotReason[] = ["restore", "import", "bulk-delete"];
 export const SNAPSHOT_LABEL: Record<SnapshotReason, string> = {
   restore: "Before restoring a backup",
   import: "Before importing a resume",
-  "bulk-delete": "Before deleting applications",
+  "bulk-delete": "Before deleting an application",
 };
 
 /** Add a snapshot, newest first, keeping at most `limit`. Copies its inputs so later edits can't change it. */

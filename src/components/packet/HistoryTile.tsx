@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { takeSnapshot } from "@/lib/snapshots";
 import { useApplications } from "@/lib/store";
 import { appLabel, followUpHint, setNotes, type Application } from "@/lib/engine/application";
 import { timeline } from "@/lib/engine/history";
@@ -33,8 +34,18 @@ export function HistoryTile({ app }: { app: Application }) {
     if (!editing) setText(app.notes ?? "");
   }, [app.notes, editing]);
 
-  // Write the last keystrokes when leaving the page.
-  useEffect(() => flush, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Write the last keystrokes when leaving this screen, or when the page is hidden or closed.
+  useEffect(() => {
+    const hide = () => flush();
+    const vis = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", hide);
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      window.removeEventListener("pagehide", hide);
+      document.removeEventListener("visibilitychange", vis);
+      flush();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onChange = (v: string) => {
     setText(v);
@@ -79,9 +90,10 @@ export function HistoryTile({ app }: { app: Application }) {
 
       <button
         className="mt-4 text-[13px] font-semibold text-bad hover:underline"
-        onClick={() => {
+        onClick={async () => {
           if (!window.confirm(`Delete ${appLabel(app)}? The packet you sent and your notes are removed from this browser. Your library is not affected.`)) return;
-          pending.current = null;
+          flush();
+          await takeSnapshot("bulk-delete");
           remove(app.id);
           router.push("/applications/");
         }}

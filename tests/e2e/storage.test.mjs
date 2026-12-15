@@ -305,3 +305,26 @@ test("version 2 applications load with their new statuses, and restoring keeps a
     await context.close();
   }
 });
+
+test("a save still in flight when the page unloads is kept (M7)", async () => {
+  const context = await newContext();
+  try {
+    const page = await openLibrary(context);
+    for (let i = 1; i <= 6; i++) {
+      // Two changes in a row, then leave at once: the second is queued behind the first's write.
+      await page.getByLabel("Full name").evaluate((el, n) => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        for (const v of [`First ${n}`, `Second ${n}`]) {
+          set.call(el, v);
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        location.reload();
+      }, i).catch(() => {});
+      await page.waitForLoadState("load");
+      await page.getByLabel("Full name").waitFor();
+      assert.equal(await page.getByLabel("Full name").inputValue(), `Second ${i}`, `round ${i}`);
+    }
+  } finally {
+    await context.close();
+  }
+});

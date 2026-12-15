@@ -485,6 +485,50 @@ test("history: notes, a status board, search, a timeline and delete (M6)", async
   assert.deepEqual(page.errors, []);
 });
 
+test("device: a shared posting fills the home screen, and the manifest offers sharing and files (M7)", async () => {
+  const page = await newPage();
+  await loadSample(page);
+  const q = new URLSearchParams({ title: "Platform Engineer at Brightwave", text: `${PLATFORM}\nhttps://jobs.example.com/brightwave/42`, url: "" });
+  await page.goto(`${BASE}/app/?${q}`);
+  await page.getByRole("status").getByText(/Shared from another app/).waitFor();
+  const posting = await page.getByLabel("Job description").inputValue();
+  assert.match(posting, /Platform Engineer/);
+  assert.ok(!posting.includes("https://"), "the link isn't part of the posting");
+  assert.equal(await page.getByLabel("Link, for reference").inputValue(), "https://jobs.example.com/brightwave/42");
+  assert.equal(new URL(page.url()).search, "", "the shared text is taken out of the address");
+
+  await page.goto(`${BASE}/app/?url=${encodeURIComponent("https://jobs.example.com/7")}`);
+  await page.getByText(/Only a link came through/).waitFor();
+
+  const manifest = await (await page.request.get(`${BASE}/manifest.webmanifest`)).json();
+  assert.equal(manifest.share_target.action, "./app/");
+  assert.deepEqual(Object.keys(manifest.file_handlers[0].accept).sort(), ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"]);
+  assert.deepEqual(page.errors, []);
+});
+
+test("data: storage protection is explained, and a copy taken before a restore can be put back (M7)", async () => {
+  const page = await newPage();
+  await loadSample(page);
+  await page.locator("header").getByRole("link", { name: "Library", exact: true }).click();
+  await page.getByText(/^(Protected|Not protected yet|Protection unknown)\.$/).waitFor();
+  await page.getByText("No copies yet.").waitFor();
+
+  page.once("dialog", (d) => d.accept());
+  const backup = JSON.stringify({ app: "eleve", version: 3, library: { version: 2, profile: { name: "" }, roles: [], skills: ["Zig"] }, applications: [] });
+  await page.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+  await page.getByText(/Restored your career library/).waitFor();
+  await page.getByRole("button", { name: "Remove Zig" }).waitFor();
+  await page.getByText("Before restoring a backup").waitFor();
+
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: /^Restore the copy from/ }).click();
+  await page.getByText(/Restored\. Your previous data is kept as a copy/).waitFor();
+  await page.getByRole("button", { name: "Remove Zig" }).waitFor({ state: "detached" });
+  await page.getByText("Before restoring a backup").nth(1).waitFor(); // what was there before the undo is kept too
+  assert.equal(await page.getByLabel("Full name").inputValue(), "Alex Rivera");
+  assert.deepEqual(page.errors, []);
+});
+
 test("a new visitor starts empty, and Start fresh erases everything after asking", async () => {
   const page = await newPage();
   await loadSample(page);

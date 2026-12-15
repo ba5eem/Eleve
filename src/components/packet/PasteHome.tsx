@@ -12,6 +12,9 @@ import { generatePacket } from "@/lib/generate-client";
 import { ImportResume } from "@/components/app/ImportResume";
 import { RoleForm } from "@/components/app/RoleForm";
 import { STATUS_DOT, timeAgo } from "@/components/app/bits";
+import { atRisk, usePersistence } from "@/lib/persistence";
+import { fromFile, fromShare } from "@/lib/engine/incoming";
+import { extractText } from "@/lib/extract-text";
 import { toast } from "@/components/ui";
 import { STAGES, StageSwatch } from "./stages";
 import { SetupChecklist } from "./SetupChecklist";
@@ -47,6 +50,8 @@ export function PasteHome() {
   const savedId = useSession((s) => s.savedId);
   const clearSession = useSession((s) => s.clear);
   const lastBackup = useLastBackup();
+  const { persisted } = usePersistence();
+  const risky = atRisk(persisted, lastBackup);
   const field = useRef<HTMLTextAreaElement>(null);
 
   const [canPaste, setCanPaste] = useState(false);
@@ -60,6 +65,33 @@ export function PasteHome() {
   useEffect(() => {
     if (savedId) clearSession();
   }, [savedId, clearSession]);
+  // A posting shared from another app (?title=&text=&url=) or opened as a file.
+  const [incoming, setIncoming] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.has("text") || q.has("url") || q.has("title")) {
+      const shared = fromShare({ title: q.get("title"), text: q.get("text"), url: q.get("url") });
+      window.history.replaceState(null, "", window.location.pathname);
+      if (shared) {
+        if (shared.posting) edit(shared.posting);
+        if (shared.url) setUrl(shared.url);
+        setIncoming(shared.note);
+      }
+    }
+    const launch = (window as Window & { launchQueue?: { setConsumer: (fn: (p: { files?: FileSystemFileHandle[] }) => void) => void } }).launchQueue;
+    launch?.setConsumer(async ({ files }) => {
+      const handle = files?.[0];
+      if (!handle) return;
+      try {
+        const file = await handle.getFile();
+        const read = fromFile(file.name, await extractText(file));
+        if (read.posting) edit(read.posting);
+        setIncoming(read.note);
+      } catch (e) {
+        setIncoming(e instanceof Error && e.message ? e.message : "That file couldn't be read. Copy the posting's text and paste it here instead.");
+      }
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [needLibrary, setNeedLibrary] = useState(false);
   const [setupHidden, setSetupHidden] = useState(true);
   useEffect(() => {
@@ -165,6 +197,14 @@ export function PasteHome() {
         <label htmlFor="posting" className="sr-only">
           Job description
         </label>
+        {incoming && (
+          <p role="status" className="mb-3 flex items-start justify-between gap-3 rounded-[12px] bg-st-send px-3.5 py-2 text-sm">
+            <span>{incoming}</span>
+            <button type="button" className="link shrink-0" onClick={() => setIncoming(null)}>
+              Dismiss
+            </button>
+          </p>
+        )}
         <textarea
           id="posting"
           ref={field}
@@ -321,7 +361,10 @@ export function PasteHome() {
         {ready && (!empty || apps.length > 0) && (
           <p className="text-sm text-muted">
             Everything lives only in this browser.{" "}
-            <span className={lastBackup ? "" : "font-medium text-warn"}>{lastBackup ? `Last backup ${timeAgo(lastBackup)}.` : "No backup yet."}</span>{" "}
+            <span className={risky ? "font-medium text-warn" : ""}>
+              {lastBackup ? `Last backup ${timeAgo(lastBackup)}.` : "No backup yet."}
+              {risky && persisted !== true && " This browser may clear its data when space runs low."}
+            </span>{" "}
             <button type="button" className="link" onClick={() => downloadBackup(library, apps)}>
               Download backup
             </button>

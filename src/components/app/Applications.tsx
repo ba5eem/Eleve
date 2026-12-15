@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { takeSnapshot } from "@/lib/snapshots";
 import { useApplications, useReady } from "@/lib/store";
 import { appLabel, followUpHint, setStatus, STATUSES, type AppStatus, type Application } from "@/lib/engine/application";
 import { ACTIVE, CLOSED, groupByStatus, needsFollowUp, summary, viaLabel } from "@/lib/engine/history";
@@ -173,7 +174,11 @@ function Card({ app }: { app: Application }) {
         <button
           className="btn-icon"
           aria-label={`Delete ${label}`}
-          onClick={() => window.confirm(`Delete ${label}? The packet you sent is removed from this browser. Your library is not affected.`) && remove(app.id)}
+          onClick={async () => {
+            if (!window.confirm(`Delete ${label}? The packet you sent is removed from this browser. Your library is not affected.`)) return;
+            await takeSnapshot("bulk-delete");
+            remove(app.id);
+          }}
         >
           ✕
         </button>

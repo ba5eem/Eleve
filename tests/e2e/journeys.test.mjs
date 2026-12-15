@@ -437,6 +437,54 @@ test("setup checklist, letter paragraphs and other wordings flow from the librar
   assert.deepEqual(page.errors, []);
 });
 
+test("history: notes, a status board, search, a timeline and delete (M6)", async () => {
+  const page = await newPage();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await loadSample(page);
+  await generate(page, PLATFORM);
+  await page.locator("aside").getByRole("button", { name: "Copy letter" }).click();
+  await page.getByRole("region", { name: "Save this application" }).getByRole("button", { name: "Save as applied" }).click();
+  await page.waitForURL(/\/packet\/\?id=/);
+
+  const history = page.getByRole("region", { name: "Notes and history" });
+  await history.getByLabel("Notes").fill("Recruiter is Dana. Call back Tuesday.");
+  assert.ok(await history.getByText("Packet copied").isVisible());
+  assert.ok(await history.getByText("Marked Applied").isVisible());
+
+  await page.locator("header").getByRole("link", { name: "Applications", exact: true }).click();
+  await page.waitForURL(/\/applications\/$/);
+  const applied = page.getByRole("region", { name: /^Applied/ });
+  await applied.getByRole("link", { name: /Platform Engineer/ }).waitFor();
+  assert.ok(await applied.getByText("Recruiter is Dana. Call back Tuesday.").isVisible(), "notes show on the card");
+  assert.ok(await page.getByText("1 active").isVisible());
+
+  await page.getByLabel("Status of Platform Engineer at Brightwave").selectOption("interviewing");
+  await page.getByRole("region", { name: /^Interviewing/ }).getByRole("link", { name: /Platform Engineer/ }).waitFor();
+  assert.equal(await applied.getByRole("link").count(), 0);
+
+  const search = page.getByLabel("Search applications");
+  await search.fill("nothing like this");
+  await page.getByText(/Nothing matches/).waitFor();
+  await search.fill("dana");
+  await page.getByRole("link", { name: /Platform Engineer/ }).waitFor();
+  await page.getByRole("group", { name: "Filter by status" }).getByRole("button", { name: /^Offer/ }).click();
+  await page.getByText(/Nothing with this status matches your search/).waitFor();
+  await page.getByRole("group", { name: "Filter by status" }).getByRole("button", { name: /^Interviewing/ }).click();
+  await page.getByRole("link", { name: /Platform Engineer/ }).click();
+
+  await page.waitForURL(/\/packet\/\?id=/);
+  await history.getByText("Marked Interviewing").waitFor();
+  assert.equal(await history.getByLabel("Notes").inputValue(), "Recruiter is Dana. Call back Tuesday.");
+  const labels = await history.locator("ol li").allInnerTexts();
+  assert.deepEqual(labels.map((l) => l.split(" · ")[0]), ["Started", "Packet copied", "Marked Applied", "Marked Interviewing"]);
+
+  page.once("dialog", (d) => d.accept());
+  await history.getByRole("button", { name: "Delete this application" }).click();
+  await page.waitForURL(/\/applications\/$/);
+  await page.getByText(/No applications yet/i).waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
 test("a new visitor starts empty, and Start fresh erases everything after asking", async () => {
   const page = await newPage();
   await loadSample(page);

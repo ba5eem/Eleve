@@ -154,6 +154,16 @@ export function ScoreExplainer() {
   );
 }
 
+/** One color per status, for the small dots beside names. */
+export const STATUS_DOT: Record<AppStatus, string> = {
+  saved: "bg-muted",
+  applied: "bg-accent",
+  interviewing: "bg-tangerine",
+  offer: "bg-good",
+  rejected: "bg-bad",
+  withdrawn: "bg-line",
+};
+
 export function StatusPill({ status }: { status: AppStatus }) {
   const cls: Record<AppStatus, string> = {
     saved: "bg-surface-2 text-muted",
@@ -166,9 +176,9 @@ export function StatusPill({ status }: { status: AppStatus }) {
   return <span className={`pill ${cls[status]}`}>{STATUSES.find((s) => s.id === status)?.label}</span>;
 }
 
-export function StatusSelect({ value, onChange }: { value: AppStatus; onChange: (s: AppStatus) => void }) {
+export function StatusSelect({ value, onChange, label = "Application status", className = "" }: { value: AppStatus; onChange: (s: AppStatus) => void; label?: string; className?: string }) {
   return (
-    <select className="input w-auto" value={value} onChange={(e) => onChange(e.target.value as AppStatus)} aria-label="Application status">
+    <select className={`input w-auto ${className}`} value={value} onChange={(e) => onChange(e.target.value as AppStatus)} aria-label={label}>
       {STATUSES.map((s) => (
         <option key={s.id} value={s.id}>
           {s.label}
@@ -225,6 +235,13 @@ export function timeAgo(ts: number) {
   if (m < 1440) return `${Math.round(m / 60)} h ago`;
   if (m < 10080) return `${Math.round(m / 1440)} d ago`;
   return new Date(ts).toLocaleDateString();
+}
+
+/** A short date, with how long ago while it's recent: "Dec 5, 2 d ago". */
+export function shortDate(at: number, now = Date.now()): string {
+  const d = new Date(at);
+  const date = d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" });
+  return now - at < 7 * 86_400_000 ? `${date}, ${timeAgo(at)}` : date;
 }
 
 export function StepFooter({ onBack, backLabel = "Back", children }: { onBack?: () => void; backLabel?: string; children: React.ReactNode }) {

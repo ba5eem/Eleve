@@ -22,6 +22,7 @@ import { toast } from "@/components/ui";
 import { STAGES, StageSwatch, type StageId } from "./stages";
 import { ResumeEditor } from "./ResumeEditor";
 import { LetterEditor } from "./LetterEditor";
+import { HistoryTile } from "./HistoryTile";
 
 /** Everything the packet screen shows, whether freshly generated or frozen when sent. */
 interface View {
@@ -460,6 +461,7 @@ export function Packet() {
             <span className="label-quiet">Send</span>
             <QuickSend {...actions} />
           </div>
+          {app && <HistoryTile app={app} />}
         </aside>
       </div>
     </div>

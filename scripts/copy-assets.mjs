@@ -71,3 +71,13 @@ await build({
   minify: true,
   outfile: "public/docx-reader.js",
 });
+
+// The one-shot generator runs in its own worker for the same reason.
+await build({
+  entryPoints: ["src/lib/generate.worker.ts"],
+  bundle: true,
+  platform: "browser",
+  target: "es2022",
+  minify: true,
+  outfile: "public/generate-worker.js",
+});

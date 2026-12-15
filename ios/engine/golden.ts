@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { setDeterministic } from "./determinism.ts";
 import { analyze, createApplication, draftToResume, match, scoreDraft, sectionAdvice, storyQuestions, suggestImprovement, type Application } from "../../src/lib/engine/application.ts";
 import { startResume } from "../../src/lib/engine/flow.ts";
+import { generate } from "../../src/lib/engine/generate.ts";
 import { parseJob } from "../../src/lib/engine/job.ts";
 import { parseResumeText } from "../../src/lib/engine/import.ts";
 import { sampleLibrary, SAMPLE_POSTING, PLATFORM_POSTING, LOW_MATCH_POSTING } from "../../src/lib/engine/samples.ts";
@@ -36,7 +37,7 @@ interface Case {
   expected: string;
 }
 const cases: Case[] = [];
-const fns = { parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText } as unknown as Record<string, (...a: unknown[]) => unknown>;
+const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText } as unknown as Record<string, (...a: unknown[]) => unknown>;
 
 /** Run one engine call the way Swift will (JSON in, JSON out) and record it. */
 function run<T>(name: string, fn: keyof typeof fns & string, ...args: unknown[]): T {
@@ -61,6 +62,7 @@ const lib = JSON.parse(readFileSync(FIXTURE, "utf8")) as CareerLibrary;
 const postings = { sample: SAMPLE_POSTING, platform: PLATFORM_POSTING, lowMatch: LOW_MATCH_POSTING };
 for (const [key, posting] of Object.entries(postings)) {
   run(`${key}: parse job`, "parseJob", posting);
+  run(`${key}: generate`, "generate", posting, lib, { id: `gen-${key}`, now: NOW });
   const app = run<Application>(`${key}: create application`, "createApplication", posting, `app-${key}`);
   const job = run(`${key}: analyze`, "analyze", app);
   const report = run(`${key}: match`, "match", app, lib, job);

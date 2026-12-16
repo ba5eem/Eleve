@@ -1,4 +1,4 @@
-import { followUpHint, STATUSES, type AppStatus, type Application } from "./application.ts";
+import { followUpHint, STATUSES, waitingSince, type AppStatus, type Application } from "./application.ts";
 
 /**
  * The applications history: which column each application sits in, what
@@ -52,7 +52,7 @@ export function needsFollowUp(apps: Application[], now = Date.now()): { app: App
   return apps
     .map((app) => ({ app, hint: followUpHint(app, now) }))
     .filter((x): x is { app: Application; hint: string } => x.hint != null)
-    .sort((a, b) => (a.app.statusLog?.at(-1)?.at ?? 0) - (b.app.statusLog?.at(-1)?.at ?? 0));
+    .sort((a, b) => (waitingSince(a.app) ?? 0) - (waitingSince(b.app) ?? 0));
 }
 
 export interface TimelineEvent {

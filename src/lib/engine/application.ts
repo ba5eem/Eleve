@@ -156,8 +156,13 @@ const DAY = 86_400_000;
  * A gentle, optional nudge for applications that have been waiting a while.
  * Suggestions only; nothing here predicts an outcome.
  */
+/** When the application's current wait started: its status change, or for a saved packet with no log, when it was frozen. */
+export function waitingSince(app: Application): number | null {
+  return statusSince(app) ?? (app.status === "saved" ? app.sent?.at ?? null : null);
+}
+
 export function followUpHint(app: Application, now = Date.now()): string | null {
-  const since = statusSince(app);
+  const since = waitingSince(app);
   if (since == null) return null;
   const days = Math.floor((now - since) / DAY);
   if (app.status === "applied" && days >= 7) return `Applied ${days} days ago. A short, polite follow-up is often welcome.`;

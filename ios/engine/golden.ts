@@ -19,6 +19,7 @@ import { sampleLibrary, SAMPLE_POSTING, PLATFORM_POSTING, LOW_MATCH_POSTING } fr
 import { toHtml } from "../../src/lib/export/html.ts";
 import { toPlainText } from "../../src/lib/export/text.ts";
 import type { CareerLibrary } from "../../src/lib/engine/career.ts";
+import { packetEdit, packetEdits, packetGenerate, packetSave, packetView } from "./packet.ts";
 
 export const NOW = Date.UTC(2026, 11, 1, 12);
 export const SEED = 20261201;
@@ -37,7 +38,7 @@ interface Case {
   expected: string;
 }
 const cases: Case[] = [];
-const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText } as unknown as Record<string, (...a: unknown[]) => unknown>;
+const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave } as unknown as Record<string, (...a: unknown[]) => unknown>;
 
 /** Run one engine call the way Swift will (JSON in, JSON out) and record it. */
 function run<T>(name: string, fn: keyof typeof fns & string, ...args: unknown[]): T {
@@ -77,6 +78,18 @@ for (const [key, posting] of Object.entries(postings)) {
   run(`${key}: HTML export`, "toHtml", resume);
   const text = run<string>(`${key}: text export`, "toPlainText", resume);
   run(`${key}: import resume text`, "parseResumeText", text);
+
+  // The one-step packet the iPhone app shows: generate, edit, view, save.
+  const generated = run<{ draft: { roles: { roleId: string; bullets: { id: string }[] }[] } }>(`${key}: packet`, "packetGenerate", posting, lib, null, "example.com/jobs/1");
+  const edits = run(`${key}: packet edits`, "packetEdits", generated, null);
+  run(`${key}: packet view`, "packetView", generated, edits, lib, posting, null, null, null);
+  const role = generated.draft.roles.find((r) => r.bullets.length);
+  if (role) {
+    const edited = run(`${key}: packet edit`, "packetEdit", edits, "removeBullet", [role.roleId, role.bullets[0].id]);
+    run(`${key}: packet view after an edit`, "packetView", generated, edited, lib, posting, null, edits, "Removed a line");
+    const saved = run(`${key}: packet save`, "packetSave", generated, edited, lib, posting, "example.com/jobs/1", null, "applied", "pdf");
+    run(`${key}: sent packet view`, "packetView", null, null, lib, posting, saved, null, null);
+  }
 }
 
 mkdirSync("ios/EleveKit/Tests/EleveEngineTests/Golden", { recursive: true });

@@ -24,11 +24,10 @@ struct RootView: View {
                 HomeView()
                     .navigationDestination(for: Route.self) { route in
                         switch route {
-                        case .step(let id, let step): StepScreen(id: id, step: step)
+                        case .packet(let request): PacketScreen(request: request).id(request)
                         case .library: LibraryScreen()
                         case .importResume: LibraryScreen(startImport: true)
                         case .applications: ApplicationsScreen()
-                        case .done(let id, let file): DoneView(id: id, file: file)
                         }
                     }
             }
@@ -48,24 +47,16 @@ struct LaunchView: View {
     }
 }
 
+/// The app icon's "é" on tangerine.
 struct LogoMark: View {
     var size: CGFloat = 32
     var body: some View {
         Text("é")
-            .scaledFont(size: size * 0.56, weight: .bold)
-            .foregroundStyle(.white)
+            .displayFont(size: size * 0.62)
+            .foregroundStyle(Theme.onTangerine)
             .frame(width: size, height: size)
-            .background(Color(red: 0.184, green: 0.357, blue: 0.918), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            .background(Theme.tangerine, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
             .accessibilityHidden(true)
     }
 }
 
-struct ComingSoon: View {
-    let title: String
-    let milestone: String
-    var body: some View {
-        ContentUnavailableView(title, systemImage: "hammer", description: Text("This screen comes in \(milestone)."))
-            .navigationTitle(title)
-            .background(Theme.bg)
-    }
-}

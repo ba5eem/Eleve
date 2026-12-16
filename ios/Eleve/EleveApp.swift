@@ -1,6 +1,7 @@
 import SwiftUI
 import EleveCore
 import EleveEngine
+import EleveUI
 
 @main
 struct EleveApp: App {
@@ -11,13 +12,14 @@ struct EleveApp: App {
         #if DEBUG
         DemoLaunch.resetIfAsked()
         #endif
+        TintFont.register()
         _store = State(initialValue: AppStore.live())
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                // Beyond this the step screens can't fit a whole question on screen.
+                // Beyond this the packet's tiles can't fit a line on screen.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .environment(store)
                 .environment(router)
@@ -32,17 +34,22 @@ struct EleveApp: App {
 }
 
 #if DEBUG
-/// Screenshots and manual checks: launch with `-demo` to start an application
-/// from the sample posting, `-demoStep matches` to open it at that step, and
-/// `-demoSection experience` to open Refine at a section, and
-/// `-demoSample` to fill an empty library with the fictional sample profile.
-/// `-demoExport pdf` (or docx, txt) exports from Review, opens the Done
-/// screen, and copies the file to Documents for checking.
-/// `-demoRoute library` (or applications, import) opens that screen instead.
-/// UI tests use `-resetData` (start from nothing), `-demoSample` on its own,
-/// and `-demoPrefill` (the sample posting already pasted on Home).
+/// Screenshots and manual checks: launch with `-demo` to open the packet for
+/// the sample posting, `-demoStage letter` (or posting, match, resume, send)
+/// to open it at that stage, and `-demoSample` to fill an empty library with
+/// the fictional sample profile. `-demoRoute library` (or applications,
+/// import) opens that screen instead. UI tests use `-resetData` (start from
+/// nothing), `-demoSample` on its own, and `-demoPrefill` (the sample posting
+/// already pasted on Home).
 enum DemoLaunch {
     static var prefill: Bool { ProcessInfo.processInfo.arguments.contains("-demoPrefill") }
+
+    /// The stage `-demoStage` asks the packet to open at.
+    static var stage: PacketStage? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-demoStage"), i + 1 < args.count else { return nil }
+        return PacketStage(rawValue: args[i + 1])
+    }
 
     /// Delete everything saved, before the store loads.
     static func resetIfAsked() {
@@ -74,28 +81,8 @@ enum DemoLaunch {
             }
             return
         }
-        guard let postings = try? await store.engine.call("samplePostings", as: [String: String].self),
-              let id = try? await store.createApplication(posting: postings["sample"] ?? "") else { return }
-        if let i = args.firstIndex(of: "-demoStep"), i + 1 < args.count, let step = Step(rawValue: args[i + 1]) {
-            try? await store.goStep(id, step)
-            if let j = args.firstIndex(of: "-demoSection"), j + 1 < args.count, let section = ResumeSection(rawValue: args[j + 1]) {
-                try? await store.goSection(id, section, markDone: false)
-            }
-        }
-        if let app = store.application(id)?.summary { router.open(app) }
-        if let k = args.firstIndex(of: "-demoExport"), k + 1 < args.count, let format = ExportFormat(rawValue: args[k + 1]),
-           let (review, resume) = try? await store.reviewView(id) {
-            do {
-                let url = try await ResumeFiles.make(format, resume: resume, baseName: review.fileBase, store: store)
-                let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appending(path: url.lastPathComponent)
-                try? FileManager.default.removeItem(at: docs)
-                try FileManager.default.copyItem(at: url, to: docs)
-                try await store.finishExport(id, label: "\(format.label) export")
-                router.push(.done(id: id, file: url))
-            } catch {
-                print("Demo export failed: \(error)")
-            }
-        }
+        guard let postings = try? await store.engine.call("samplePostings", as: [String: String].self) else { return }
+        router.generate(posting: postings["sample"] ?? "", url: "")
     }
 }
 #endif

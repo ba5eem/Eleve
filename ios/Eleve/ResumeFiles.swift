@@ -71,23 +71,6 @@ final class PDFRenderer: NSObject, WKNavigationDelegate {
     }
 }
 
-/// The resume as it will print, in a scrollable page.
-struct ResumePreview: UIViewRepresentable {
-    let html: String
-
-    func makeUIView(context: Context) -> WKWebView {
-        let web = WKWebView()
-        web.isOpaque = false
-        web.backgroundColor = .white
-        return web
-    }
-
-    func updateUIView(_ web: WKWebView, context: Context) {
-        let page = html.replacingOccurrences(of: "<head>", with: "<head><style>body{padding:20px}</style>")
-        web.loadHTMLString(page, baseURL: nil)
-    }
-}
-
 /// The system share sheet for a file.
 struct ShareSheet: UIViewControllerRepresentable {
     let url: URL

@@ -107,6 +107,18 @@ public final class AppStore {
         }
     }
 
+    /// Run an engine function that returns an application, new or already
+    /// saved, and save it. Returns its id. For the packet screen, which makes
+    /// an application only once the packet is sent.
+    @discardableResult
+    public func storeApplication(_ function: String, args: @escaping @Sendable (_ library: RawJSON) -> [EngineArg]) async throws -> String {
+        try await serializedThrowing { [self] in
+            let raw = try await engine.call(function, args(library))
+            try await saveApplication(raw)
+            return try AppRecord(raw: raw).id
+        }
+    }
+
     /// Run a flow function that changes the application and the library
     /// together, such as `finishExport({ app, lib })`. `extra` follows the state.
     public func transition(_ id: String, _ function: String, _ extra: [EngineArg] = []) async throws {

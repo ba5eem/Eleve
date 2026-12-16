@@ -19,18 +19,31 @@ public final class DocxExporter: @unchecked Sendable {
     public func docx(resume: RawJSON) throws -> Data {
         lock.lock()
         defer { lock.unlock() }
-        let toDocx = try loaded()
+        return try settle("toDocx", try loaded(), [resume.text])
+    }
+
+    /// The .docx bytes for a cover letter (its plain text), with the name and contact line from the resume it goes with.
+    public func letterDocx(text: String, resume: RawJSON) throws -> Data {
+        lock.lock()
+        defer { lock.unlock() }
+        _ = try loaded()
+        guard let fn = namespace?.objectForKeyedSubscript("toLetterDocx"), fn.isObject else { throw EngineError.load("EleveDocx.toLetterDocx was not found") }
+        return try settle("toLetterDocx", fn, [text, resume.text])
+    }
+
+    /// Call an exporter that returns a Promise of base64 and wait for it to settle.
+    private func settle(_ name: String, _ fn: JSValue, _ args: [Any]) throws -> Data {
         final class Box { var base64: String?; var error: String? }
         let box = Box()
         let resolve: @convention(block) (JSValue) -> Void = { box.base64 = $0.toString() }
         let reject: @convention(block) (JSValue) -> Void = { box.error = $0.toString() }
-        guard let promise = toDocx.call(withArguments: [resume.text]), promise.isObject else {
-            throw EngineError.call(function: "toDocx", message: "no Promise returned")
+        guard let promise = fn.call(withArguments: args), promise.isObject else {
+            throw EngineError.call(function: name, message: "no Promise returned")
         }
         promise.invokeMethod("then", withArguments: [unsafeBitCast(resolve, to: AnyObject.self), unsafeBitCast(reject, to: AnyObject.self)])
-        if let error = box.error { throw EngineError.call(function: "toDocx", message: error) }
+        if let error = box.error { throw EngineError.call(function: name, message: error) }
         guard let base64 = box.base64, let data = Data(base64Encoded: base64) else {
-            throw EngineError.call(function: "toDocx", message: "the export did not finish")
+            throw EngineError.call(function: name, message: "the export did not finish")
         }
         return data
     }

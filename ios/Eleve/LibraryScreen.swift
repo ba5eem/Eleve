@@ -374,7 +374,8 @@ struct LibraryScreen: View {
     }
 }
 
-private func plural(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+/// Runs a change and shows an alert if it fails.
+typealias Act = (@escaping @MainActor () async throws -> Void) -> Void
 
 /// A role's or project's achievements: edit in place, delete, add.
 struct AchievementList: View {

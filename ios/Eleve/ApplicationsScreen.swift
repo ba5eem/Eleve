@@ -33,7 +33,7 @@ struct ApplicationsScreen: View {
                 .listRowBackground(Color.clear)
             } else {
                 Section {
-                    ForEach(list) { app in row(app) }
+                    ForEach(list) { app in row(app).listRowBackground(Theme.sand) }
                 }
             }
         }
@@ -81,7 +81,7 @@ struct ApplicationsScreen: View {
                 .foregroundStyle(on ? Theme.bg : Theme.muted)
                 .padding(.horizontal, 12)
                 .frame(height: 34)
-                .background(on ? Theme.text : Theme.surface2, in: Capsule())
+                .background(on ? Theme.text : Theme.text.opacity(0.07), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -95,7 +95,7 @@ struct ApplicationsScreen: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         return layout {
-            Button { router.open(s) } label: {
+            Button { router.open(s.id) } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(s.job.title.isEmpty ? "Untitled role" : s.job.title).scaledFont(size: 16, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     Text([info?.detail ?? "", "updated \(s.updated.formatted(.relative(presentation: .named)))"].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -122,7 +122,7 @@ struct ApplicationsScreen: View {
                     .fixedSize()
                     .padding(.horizontal, 10)
                     .frame(minHeight: 30)
-                    .background(Theme.surface2, in: Capsule())
+                    .background(Theme.text.opacity(0.08), in: Capsule())
             }
             .accessibilityLabel("Status: \(s.status.label)")
             .sensoryFeedback(.selection, trigger: s.status)

@@ -3,8 +3,7 @@ import XCTest
 /// Release check: opens every screen with realistic data and keeps a
 /// screenshot of each (scrolling to show long screens in full), so a person
 /// can review layout on each device, appearance and text size the
-/// `ios-release-tour` workflow runs. It also exports PDF, Word and text
-/// files, which `-demoExport` copies to the app's Documents for checking.
+/// `ios-release-tour` workflow runs.
 ///
 /// TOUR_LANDSCAPE=1 in the test environment turns the device to landscape.
 @MainActor
@@ -47,17 +46,17 @@ final class ReleaseTour: XCTestCase {
 
     func testTourEveryScreen() {
         let screens: [(name: String, args: [String], marker: String)] = [
-            ("01-home-empty", ["-resetData"], "Career library"),
+            ("01-home-empty", ["-resetData"], "Paste a job."),
             ("02-library-empty", ["-resetData", "-demo", "-demoRoute", "library"], "Start with a resume you already have"),
             ("03-import", ["-resetData", "-demo", "-demoRoute", "import"], "Paste text"),
-            ("04-home-with-library", ["-resetData", "-demoSample", "-demoPrefill"], "Find my matches"),
+            ("04-home-with-library", ["-resetData", "-demoSample", "-demoPrefill"], "Generate"),
             ("05-library-filled", ["-resetData", "-demo", "-demoSample", "-demoRoute", "library"], "3 roles"),
-            ("06-job", ["-resetData", "-demo", "-demoSample"], "Check the job"),
-            ("07-matches", ["-resetData", "-demo", "-demoSample", "-demoStep", "matches"], "Your matches"),
-            ("08-story", ["-resetData", "-demo", "-demoSample", "-demoStep", "story"], "Build your story"),
-            ("09-refine", ["-resetData", "-demo", "-demoSample", "-demoStep", "resume"], "Refine your resume"),
-            ("10-review", ["-resetData", "-demo", "-demoSample", "-demoStep", "review"], "Review and export"),
-            ("11-applications", ["-resetData", "-demo", "-demoSample", "-demoRoute", "applications"], "Saved"),
+            ("06-posting", ["-resetData", "-demo", "-demoSample", "-demoStage", "posting"], "What they asked for"),
+            ("07-match", ["-resetData", "-demo", "-demoSample", "-demoStage", "match"], "Never invented"),
+            ("08-resume", ["-resetData", "-demo", "-demoSample", "-demoStage", "resume"], "Tap any line to change it."),
+            ("09-letter", ["-resetData", "-demo", "-demoSample", "-demoStage", "letter"], "Tap a paragraph"),
+            ("10-send", ["-resetData", "-demo", "-demoSample", "-demoStage", "send"], "Send it"),
+            ("12-applications", ["-resetData", "-demo", "-demoSample", "-demoRoute", "applications"], "Saved"),
         ]
         for screen in screens where open(screen.args, showing: screen.marker) {
             capture(screen.name)
@@ -72,7 +71,7 @@ final class ReleaseTour: XCTestCase {
                 field.typeText("José Müller\njose@example.com\n\nEXPERIENCE\nOperations Analyst, Summit Freight\nMar 2021 - Present\n- Cut month-end reporting from 3 days to 4 hours with SQL\nData Coordinator, Summit Freight\nJan 2017 - Feb 2019\n- Cleaned scheduling data across 5 depots\n\nSKILLS\nSQL, Excel, Tableau\n\nEDUCATION\nBS Business Analytics, State University, 2016")
                 app.buttons["Read my resume"].firstMatch.tap()
                 if app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Here's what we found")).firstMatch.waitForExistence(timeout: 15) {
-                    capture("12-import-preview")
+                    capture("13-import-preview")
                 }
             }
         }
@@ -81,19 +80,16 @@ final class ReleaseTour: XCTestCase {
         if open(["-resetData", "-demo", "-demoRoute", "library"], showing: "Add a role myself") {
             app.buttons["Add a role myself"].firstMatch.tap()
             if app.textFields["Job title, e.g. Operations Analyst"].waitForExistence(timeout: 10) {
-                capture("13-role-form", pages: 2)
+                capture("14-role-form", pages: 2)
             }
         }
 
-        // Each export format: the Done screen, with the file copied out for checking.
-        for format in ["pdf", "docx", "txt"] {
-            if open(["-resetData", "-demo", "-demoSample", "-demoStep", "review", "-demoExport", format], showing: "Ready to apply", timeout: 60) {
-                let close = app.buttons["Close"].firstMatch
-                if close.waitForExistence(timeout: 5) {
-                    capture("14-share-\(format)", pages: 1)
-                    close.tap()
-                }
-                capture("15-done-\(format)", pages: 2)
+        // Editing a line on the resume: the sheet with the other lines from that role.
+        if open(["-resetData", "-demo", "-demoSample", "-demoStage", "resume"], showing: "Tap any line to change it.") {
+            let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '+ Add a line'")).firstMatch
+            if add.waitForExistence(timeout: 10) {
+                add.tap()
+                if app.navigationBars["Add a line"].waitForExistence(timeout: 10) { capture("11-add-line", pages: 1) }
             }
         }
     }

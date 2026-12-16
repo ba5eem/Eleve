@@ -1,16 +1,23 @@
 import SwiftUI
 
-/// The design's point sizes (from the M1 mockups), scaled with the reader's
-/// text size setting the way iOS scales body text. Titles grow less than body
+/// The design's point sizes, in Tint's fonts, scaled with the reader's text
+/// size setting the way iOS scales body text. Titles grow less than body
 /// text so large settings stay readable without pushing content off screen.
 public struct ScaledFont: ViewModifier {
     let size: CGFloat
     let weight: Font.Weight
     let design: Font.Design
+    let display: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     public func body(content: Content) -> some View {
-        content.font(.system(size: Self.scaled(size, typeSize), weight: weight, design: design))
+        let scaled = Self.scaled(size, typeSize)
+        content.font(Self.font(size: scaled, weight: weight, design: design, display: display))
+    }
+
+    static func font(size: CGFloat, weight: Font.Weight, design: Font.Design, display: Bool) -> Font {
+        if design == .default, let font = TintFont.font(display ? TintFont.display : TintFont.text, size: size, weight: weight) { return font }
+        return .system(size: size, weight: weight, design: design)
     }
 
     /// `size` at `typeSize`. Large (the default) leaves it unchanged.
@@ -36,9 +43,29 @@ public struct ScaledFont: ViewModifier {
     }
 }
 
+/// Display type: Bricolage Grotesque, bold, tracked in, as the web app's `.display`.
+public struct DisplayFont: ViewModifier {
+    let size: CGFloat
+    let weight: Font.Weight
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    public func body(content: Content) -> some View {
+        let scaled = ScaledFont.scaled(size, typeSize)
+        content
+            .font(ScaledFont.font(size: scaled, weight: weight, design: .default, display: true))
+            .tracking(-scaled * (size >= 40 ? 0.03 : 0.02))
+    }
+}
+
 public extension View {
-    /// A system font at the design's `size`, scaled with Dynamic Type.
+    /// Instrument Sans at the design's `size`, scaled with Dynamic Type. A
+    /// `design` other than default uses the system font (such as monospaced).
     func scaledFont(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
-        modifier(ScaledFont(size: size, weight: weight, design: design))
+        modifier(ScaledFont(size: size, weight: weight, design: design, display: false))
+    }
+
+    /// Bricolage Grotesque at `size`, scaled with Dynamic Type: headings and big numbers.
+    func displayFont(size: CGFloat, weight: Font.Weight = .bold) -> some View {
+        modifier(DisplayFont(size: size, weight: weight))
     }
 }

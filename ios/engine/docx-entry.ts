@@ -11,6 +11,7 @@ import { toDocxBase64 } from "../../src/lib/export/docx.ts";
 import type { Resume } from "../../src/lib/types.ts";
 import { strFromU8, unzipSync } from "fflate";
 import { checkDocxExpansion } from "../../src/lib/docx-budget.ts";
+import { contactLine } from "../../src/lib/export/text.ts";
 
 export function toDocx(resumeJson: string): Promise<string> {
   return toDocxBase64(JSON.parse(resumeJson) as Resume);
@@ -46,4 +47,18 @@ export function readDocx(base64: string): string {
     ),
   );
   return paragraphs.filter((p) => p.trim()).join("\n\n");
+}
+
+/** The cover letter as a .docx (a Promise of base64), laid out like the web app's letter download. */
+export async function toLetterDocx(text: string, resumeJson: string): Promise<string> {
+  const { Document, Packer, Paragraph, TextRun } = await import("docx");
+  const r = JSON.parse(resumeJson) as Resume;
+  const contact = contactLine(r);
+  const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const children = [
+    ...(r.basics.name ? [new Paragraph({ spacing: { after: 40 }, children: [new TextRun({ text: r.basics.name, bold: true, size: 32 })] })] : []),
+    ...(contact ? [new Paragraph({ spacing: { after: 360 }, children: [new TextRun({ text: contact, size: 20, color: "555555" })] })] : []),
+    ...paragraphs.map((p) => new Paragraph({ spacing: { after: 200 }, children: p.split("\n").flatMap((line, i) => [...(i ? [new TextRun({ break: 1 })] : []), new TextRun({ text: line, size: 22 })]) })),
+  ];
+  return Packer.toBase64String(new Document({ sections: [{ children }] }));
 }

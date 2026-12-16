@@ -374,6 +374,8 @@ struct LibraryScreen: View {
     }
 }
 
+/// Runs a change and shows an alert if it fails.
+typealias Act = (@escaping @MainActor () async throws -> Void) -> Void
 
 /// A role's or project's achievements: edit in place, delete, add.
 struct AchievementList: View {

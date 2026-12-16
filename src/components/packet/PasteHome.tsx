@@ -13,7 +13,7 @@ import { ImportResume } from "@/components/app/ImportResume";
 import { RoleForm } from "@/components/app/RoleForm";
 import { STATUS_DOT, timeAgo } from "@/components/app/bits";
 import { atRisk, usePersistence } from "@/lib/persistence";
-import { fromFile, fromShare } from "@/lib/engine/incoming";
+import { fromFile, fromLink, fromShare, linkedToIncoming } from "@/lib/engine/incoming";
 import { extractText } from "@/lib/extract-text";
 import { toast } from "@/components/ui";
 import { STAGES, StageSwatch } from "./stages";
@@ -68,8 +68,18 @@ export function PasteHome() {
   // A posting shared from another app (?title=&text=&url=) or opened as a file.
   const [incoming, setIncoming] = useState<string | null>(null);
   useEffect(() => {
+    // A posting handed over in the address fragment, e.g. "Open in Elevé" on Borderless:
+    // /app/#title=…&company=…&url=…&jd=…. The fragment never reaches a server. It wins over
+    // the query, which Borderless also fills with the title and link as a fallback.
+    const linked = fromLink(window.location.hash);
     const q = new URLSearchParams(window.location.search);
-    if (q.has("text") || q.has("url") || q.has("title")) {
+    if (linked) {
+      const job = linkedToIncoming(linked);
+      window.history.replaceState(null, "", window.location.pathname);
+      begin(job.posting, job.url);
+      edit(job.posting);
+      setIncoming(job.note);
+    } else if (q.has("text") || q.has("url") || q.has("title")) {
       const shared = fromShare({ title: q.get("title"), text: q.get("text"), url: q.get("url") });
       window.history.replaceState(null, "", window.location.pathname);
       if (shared) {

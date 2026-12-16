@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromFile, fromLink, fromShare } from "../src/lib/engine/incoming.ts";
+import { fromFile, fromLink, fromShare, linkedToIncoming } from "../src/lib/engine/incoming.ts";
 
 test("shared postings: text, a link inside text, a link alone, and nothing", () => {
   const long = "Senior Platform Engineer. We need Kubernetes, Terraform and Go. You will own our CI pipelines and on-call rotation across three regions.";
@@ -30,4 +30,17 @@ test("a posting handed over in the address fragment (Borderless's Open in Elevé
   assert.equal(fromLink("#url=javascript:alert(1)&title=X")!.url, "", "only http(s) links are kept");
   assert.equal(fromLink(""), null);
   assert.equal(fromLink("#company=Acme"), null, "a company alone is not a posting");
+});
+
+test("a linked posting on the paste screen: title on top, note says where it came from", () => {
+  const jd = "You will help customers across time zones, answer tickets quickly and write clear help articles for the product team.";
+  const a = linkedToIncoming({ title: "Support Lead", company: "Acme", posting: jd, url: "https://jobs.example.com/1" });
+  assert.ok(a.posting.startsWith("Support Lead at Acme\n\n"));
+  assert.equal(a.url, "https://jobs.example.com/1");
+  assert.match(a.note, /Borderless/);
+  const b = linkedToIncoming({ title: "Support Lead", company: "", posting: `Support Lead. ${jd}`, url: "" });
+  assert.ok(b.posting.startsWith("Support Lead. "), "a title already in the text isn't repeated");
+  const c = linkedToIncoming({ title: "Support Lead", company: "Acme", posting: "", url: "https://jobs.example.com/1" });
+  assert.equal(c.posting, "Support Lead at Acme");
+  assert.match(c.note, /copy its text/);
 });

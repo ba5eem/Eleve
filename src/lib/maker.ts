@@ -14,11 +14,12 @@ export interface MakerLink {
 
 export const MAKER = {
   name: "Baseem",
-  role: "Cloud & full-stack engineer · 8 years",
-  availability: "100% remote · open to roles worldwide",
+  role: "Software & systems engineer · 9 years",
+  availability: "Remote · any level · full-time or contract",
+  tagline: ["Curiosity is my constant.", "Technology is my medium."],
   pitch:
-    "I designed Elevé and ran its build as an AI-driven project. I set the product vision, features, design and priorities, directed and reviewed the work, and set up the Azure hosting. Claude wrote the code. Before that, I spent 8 years building software with JavaScript, TypeScript, React, Node.js and Postgres. I want to go deepest in cloud work, with Azure, containers, Kubernetes, infrastructure and pipelines. I'm fluent at shipping with AI coding tools like Claude, Codex and Gemini.",
-  strengths: ["Azure", "Cloud & DevOps", "Kubernetes", "CI/CD", "Node.js", "React", "Postgres", "Claude · Codex · Gemini"],
+    "I'm a software and systems engineer. For nine years I've built software that connects people, data and the physical world: real-time maps and dashboards, IoT and wearable telemetry, drones, augmented reality, cloud platforms and the apps people use every day. I've done it at the University of Hawaiʻi's Applied Research Laboratory, Microsoft and my studio, Cyclebyte. I'm looking for a remote engineering role at any level, full-time or contract.",
+  strengths: ["Real-time maps & dashboards", "IoT & wearable telemetry", "Drones", "Augmented reality", "Cloud platforms", "Node.js", "React", "Postgres"],
   links: [
     { label: "LinkedIn", href: "https://www.linkedin.com/in/bmissaghi/", note: "Work history", icon: "in" },
     { label: "GitHub", href: "https://github.com/ba5eem", note: "Code & open source", icon: "⌘" },

@@ -1,6 +1,7 @@
 import SwiftUI
 import EleveCore
 import EleveEngine
+import EleveUI
 
 /// The five stages of a packet, each with its own colour (DESIGN.md).
 enum PacketStage: String, CaseIterable, Identifiable {

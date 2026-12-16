@@ -11,8 +11,10 @@
  */
 /** The text needs scripts the PDF maker can't draw; use the print dialog or another format. */
 export class PdfNeedsPrintError extends Error {
-  constructor(public chars: string[]) {
+  chars: string[];
+  constructor(chars: string[]) {
     super(`The PDF maker can't draw: ${chars.join(" ")}`);
+    this.chars = chars;
   }
 }
 

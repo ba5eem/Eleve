@@ -87,26 +87,24 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Status: Applied"].waitForExistence(timeout: 10))
     }
 
-    /// Edit on the document: add a line from the library, see the fit explain itself, and undo.
+    /// Edit on the document: hide a role, see the fit explain itself, and undo.
     func testEditingTheResumeExplainsTheChangeAndUndoes() {
         launch("-resetData", "-demoSample", "-demoPrefill")
         generate()
         expectText("Fit for this job", timeout: 20)
 
-        let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '+ Add a line'")).firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 10), "No way to add a line")
-        reveal(add)
-        add.tap()
-        let choice = app.collectionViews.buttons.firstMatch
-        XCTAssertTrue(choice.waitForExistence(timeout: 10), "No lines to add")
-        choice.tap()
+        // The sample library's lines are all on the resume, so hide a role instead.
+        let hide = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hide '")).firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 10), "No way to hide a role")
+        reveal(hide)
+        hide.tap()
 
-        let undo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Undo: Added'")).firstMatch
+        let undo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Undo: Hid'")).firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Undo doesn't name the edit")
-        expectText("Added “")
+        expectText("Show ")
         reveal(undo)
         undo.tap()
-        expectText("Undid: Added")
+        expectText("Undid: Hid")
     }
 
     /// No career information yet: Generate asks for experience first, and the posting waits.

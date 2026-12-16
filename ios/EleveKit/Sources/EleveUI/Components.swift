@@ -3,29 +3,47 @@ import EleveCore
 
 // MARK: Buttons
 
-/// The one blue button at the bottom of each step.
+/// Ink green, the steady action: Tint's `.btn-primary`.
 public struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaledFont(size: 17, weight: .semibold)
-            .frame(maxWidth: .infinity, minHeight: 54)
+            .frame(maxWidth: .infinity, minHeight: 52)
             .foregroundStyle(Theme.onAccent)
-            .background(Theme.accent.opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4), in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+            .background(Theme.accent.opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
             .contentShape(Rectangle())
     }
 }
 
-/// A light-blue button for secondary actions such as "Improve this section".
-public struct SoftButtonStyle: ButtonStyle {
+/// Tangerine: the one action that starts something, such as Generate. Text on it is ink.
+public struct GoButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaledFont(size: 16, weight: .semibold)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(Theme.accentText)
-            .background(Theme.accentSoft.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .scaledFont(size: 17, weight: .semibold)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(Theme.onTangerine)
+            .background(Theme.tangerine.opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.45), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .contentShape(Rectangle())
+    }
+}
+
+/// A quiet button: Tint's `.btn`, a faint ink veil that works on any stage colour.
+public struct SoftButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    var compact: Bool
+    public init(compact: Bool = false) { self.compact = compact }
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaledFont(size: compact ? 14 : 16, weight: .semibold)
+            .padding(.horizontal, compact ? 12 : 16)
+            .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 36 : 46)
+            .foregroundStyle(Theme.text.opacity(isEnabled ? 1 : 0.45))
+            .background(Theme.text.opacity(configuration.isPressed ? 0.14 : 0.08), in: RoundedRectangle(cornerRadius: compact ? 10 : Theme.controlRadius, style: .continuous))
+            .contentShape(Rectangle())
     }
 }
 
@@ -33,8 +51,13 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
     public static var elevePrimary: PrimaryButtonStyle { PrimaryButtonStyle() }
 }
 
+extension ButtonStyle where Self == GoButtonStyle {
+    public static var eleveGo: GoButtonStyle { GoButtonStyle() }
+}
+
 extension ButtonStyle where Self == SoftButtonStyle {
     public static var eleveSoft: SoftButtonStyle { SoftButtonStyle() }
+    public static var eleveSoftSmall: SoftButtonStyle { SoftButtonStyle(compact: true) }
 }
 
 // MARK: Layout
@@ -49,8 +72,8 @@ extension View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
-                .background(Theme.surface)
-                .overlay(alignment: .top) { Theme.border.frame(height: 1) }
+                .background(Theme.bg)
+                .overlay(alignment: .top) { Theme.rule.frame(height: 1) }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("BottomAction")
         }
@@ -64,23 +87,33 @@ extension View {
             .frame(maxWidth: .infinity)
     }
 
-    /// A white card with a hairline border, the web app's `.card`.
+    /// A sand tile, Tint's `.card`: filled, no border, no shadow.
     public func card(padding: CGFloat = 16) -> some View {
+        tile(Theme.sand, padding: padding)
+    }
+
+    /// A tile filled with a stage colour, Tint's `.tile`. No border or shadow.
+    public func tile(_ color: Color, padding: CGFloat = 20) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).stroke(Theme.border, lineWidth: 1))
+            .background(color, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+    }
+
+    /// A field or row inside a tile: Tint's `.input`, a light wash over the tile's colour.
+    public func washed(padding: CGFloat = 12, radius: CGFloat = 14) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.wash, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
-/// Small uppercase heading above a group, such as "JOB DESCRIPTION".
+/// A quiet label above a group: Tint's `.label-quiet`, 12 pt semibold, muted.
 public struct SectionLabel: View {
     let text: String
     public init(_ text: String) { self.text = text }
     public var body: some View {
-        Text(text.uppercased())
+        Text(text)
             .scaledFont(size: 13, weight: .semibold)
-            .tracking(0.5)
             .foregroundStyle(Theme.muted)
             .accessibilityAddTraits(.isHeader)
     }
@@ -97,8 +130,7 @@ public struct StepTitle: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .scaledFont(size: 26, weight: .bold)
-                .tracking(-0.4)
+                .displayFont(size: 30)
                 .foregroundStyle(Theme.text)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
@@ -139,9 +171,9 @@ public struct Chip: View {
 
     public var body: some View {
         let (fg, bg, stroke): (Color, Color, Color?) = switch kind {
-        case .required: (Theme.accentText, Theme.accentSoft, nil)
+        case .required: (Theme.text, Theme.stMatch, nil)
         case .role: (Theme.text, Theme.surface2, nil)
-        case .optional: (Theme.text, .clear, Theme.border)
+        case .optional: (Theme.text, .clear, Theme.rule)
         case .have: (Theme.good, Theme.goodSoft, nil)
         case .related: (Theme.warn, Theme.warnSoft, nil)
         }
@@ -165,9 +197,9 @@ public struct Chip: View {
             .foregroundStyle(fg)
             .padding(.leading, 10)
             .padding(.trailing, onRemove == nil ? 10 : 6)
-            .padding(.vertical, 6)
-            .background(bg, in: Capsule())
-            .overlay { if let stroke { Capsule().stroke(stroke, lineWidth: 1) } }
+            .padding(.vertical, 5)
+            .background(bg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay { if let stroke { RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(stroke, lineWidth: 1) } }
     }
 }
 
@@ -215,116 +247,9 @@ public struct ChipFlow: Layout {
     }
 }
 
-// MARK: Steps
-
-/// The fit score in a step's navigation bar. Tapping it explains the score.
-public struct ScoreBadge: View {
-    let score: Int
-    let action: () -> Void
-    public init(score: Int, action: @escaping () -> Void = {}) {
-        self.score = score
-        self.action = action
-    }
-    public var body: some View {
-        let tone = Theme.tone(for: score)
-        Button(action: action) {
-            VStack(spacing: 2) {
-                Text("\(score)").scaledFont(size: 17, weight: .bold).contentTransition(.numericText())
-                Text("FIT").scaledFont(size: 10, weight: .semibold)
-            }
-            .foregroundStyle(tone.fg)
-            .lineLimit(1)
-            .fixedSize()
-            .frame(minWidth: 52, minHeight: 40)
-            .background(tone.bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Job alignment \(score)")
-        .accessibilityHint("Explains how the score is worked out")
-        // It sits in the fixed-height bar: a long press shows it large.
-        .accessibilityShowsLargeContentViewer {
-            Text("Job alignment \(score)")
-        }
-        .animation(.snappy, value: score)
-        .sensoryFeedback(trigger: score) { old, new in new > old ? .increase : nil }
-    }
-}
-
-/// Five bars with labels: done steps light blue, the current one solid.
-public struct StepProgress: View {
-    let current: Step
-    let furthest: Step
-    public init(current: Step, furthest: Step) {
-        self.current = current
-        self.furthest = furthest
-    }
-    public var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Step.allCases, id: \.self) { step in
-                let isCurrent = step == current
-                let reached = step.number <= furthest.number
-                VStack(alignment: .leading, spacing: 5) {
-                    Capsule()
-                        .fill(isCurrent ? Theme.accent : reached ? Theme.accent.opacity(0.45) : Theme.border)
-                        .frame(height: 4)
-                    Text(step.label)
-                        .scaledFont(size: 11, weight: isCurrent ? .semibold : .regular)
-                        .foregroundStyle(reached ? Theme.accent : Theme.muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .padding(.horizontal, Theme.pagePadding)
-        .padding(.top, 4)
-        .padding(.bottom, 10)
-        .background(Theme.surface)
-        .overlay(alignment: .bottom) { Theme.border.frame(height: 1) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(current.number) of 5, \(current.label)")
-        .accessibilityShowsLargeContentViewer {
-            Text("Step \(current.number) of 5: \(current.label)")
-        }
-    }
-}
+// MARK: Navigation
 
 extension View {
-    /// The navigation bar and progress for a step: title and "Step n of 5",
-    /// the fit score on the right, progress bars underneath.
-    public func stepChrome(title: String, step: Step, furthest: Step, score: Int?, onScore: @escaping () -> Void = {}) -> some View {
-        self
-            .navigationBarTitleDisplayModeInline()
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 1) {
-                        Text(title).scaledFont(size: 16, weight: .semibold).lineLimit(1)
-                        Text("Step \(step.number) of 5 · saved automatically").scaledFont(size: 12).foregroundStyle(Theme.muted)
-                    }
-                    .accessibilityElement(children: .combine)
-                    // The bar has a fixed height, so larger titles would be
-                    // cut off; a long press shows it full size instead.
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .accessibilityShowsLargeContentViewer {
-                        Text("\(title), step \(step.number) of 5")
-                    }
-                }
-                if let score {
-                    if #available(iOS 26, macOS 26, *) {
-                        // The badge has its own colour; the bar's glass would tint it.
-                        ToolbarItem(placement: .primaryAction) { ScoreBadge(score: score, action: onScore) }
-                            .sharedBackgroundVisibility(.hidden)
-                    } else {
-                        ToolbarItem(placement: .primaryAction) { ScoreBadge(score: score, action: onScore) }
-                    }
-                }
-            }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                StepProgress(current: step, furthest: furthest).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            }
-            .background(Theme.bg)
-    }
-
     @ViewBuilder func navigationBarTitleDisplayModeInline() -> some View {
         #if os(iOS)
         self.navigationBarTitleDisplayMode(.inline)
@@ -358,11 +283,10 @@ public struct SegmentedChoice<Value: Hashable>: View {
                         .scaledFont(size: 14, weight: on ? .semibold : .regular)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .foregroundStyle(Theme.text)
+                        .foregroundStyle(on ? Theme.bg : Theme.muted)
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .background(on ? Theme.surface : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 2, y: 1)
+                        .background(on ? Theme.text : .clear, in: Capsule())
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -370,7 +294,7 @@ public struct SegmentedChoice<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.text.opacity(0.07), in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
         .sensoryFeedback(.selection, trigger: selection)

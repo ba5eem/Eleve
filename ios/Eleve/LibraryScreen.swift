@@ -374,7 +374,6 @@ struct LibraryScreen: View {
     }
 }
 
-private func plural(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
 
 /// A role's or project's achievements: edit in place, delete, add.
 struct AchievementList: View {

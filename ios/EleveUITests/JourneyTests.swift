@@ -61,59 +61,60 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(match.waitForExistence(timeout: timeout), "Nothing shows “\(text)”", file: file, line: line)
     }
 
-    /// Paste a posting, go through every step, export, and mark it applied.
-    func testCompletingAndExportingMarksTheApplication() {
+    /// Wait for Generate on Home and tap it.
+    private func generate(file: StaticString = #filePath, line: UInt = #line) {
+        let go = app.buttons["Generate"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 15), "No Generate button", file: file, line: line)
+        reveal(go)
+        go.tap()
+    }
+
+    /// Paste a posting, generate the packet in one step, send it, and save it as applied.
+    func testGeneratingAndSendingSavesTheApplication() {
         launch("-resetData", "-demoSample", "-demoPrefill")
-        let start = app.buttons["Find my matches"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15))
-        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: start)
-        waitForExpectations(timeout: 10)
-        start.tap()
+        generate()
+        expectText("Fit for this job", timeout: 20)
+        expectText("Senior Full-Stack Engineer")
 
-        expectText("Check the job")
-        tap("Looks right, continue")
-        expectText("Your matches")
-        tap("Continue")
-        expectText("Build your story")
-        tap("Build my resume now")
-        expectText("Refine your resume")
+        tap("Copy letter")
+        expectText("Save this application?")
+        tap("Save as applied")
+        expectText("frozen as it left", timeout: 15)
+        XCTAssertTrue(app.buttons["Status: Applied"].waitForExistence(timeout: 10))
 
-        // Summary, Experience, Skills, … then on to Review.
-        for _ in 0..<6 {
-            let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next: '")).firstMatch
-            if next.waitForExistence(timeout: 3) { next.tap() } else { break }
-        }
-        tap("Review my resume")
-        expectText("Review and export")
-
-        tap("Text")
-        tap("Export Text")
-        expectText("Ready to apply")
-        // The share sheet opens by itself after exporting; on a busy CI
-        // machine it can take well over 5 seconds to slide up.
-        let close = app.buttons["Close"].firstMatch
-        if close.waitForExistence(timeout: 20) {
-            close.tap()
-            XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The share sheet didn't close")
-        }
-        tap("I applied")
-        XCTAssertTrue(app.buttons["Marked as applied ✓"].waitForExistence(timeout: 10))
-
-        tap("Back to home")
+        tap("New job")
         tap("Applications")
         XCTAssertTrue(app.buttons["Status: Applied"].waitForExistence(timeout: 10))
     }
 
-    /// No career information yet: add a role from the Matches step and come back.
-    func testFirstTimeUserEntersExperienceMidFlow() {
+    /// Edit on the document: add a line from the library, see the fit explain itself, and undo.
+    func testEditingTheResumeExplainsTheChangeAndUndoes() {
+        launch("-resetData", "-demoSample", "-demoPrefill")
+        generate()
+        expectText("Fit for this job", timeout: 20)
+
+        let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '+ Add a line'")).firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "No way to add a line")
+        reveal(add)
+        add.tap()
+        let choice = app.collectionViews.buttons.firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 10), "No lines to add")
+        choice.tap()
+
+        let undo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Undo: Added'")).firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Undo doesn't name the edit")
+        expectText("Added “")
+        reveal(undo)
+        undo.tap()
+        expectText("Undid: Added")
+    }
+
+    /// No career information yet: Generate asks for experience first, and the posting waits.
+    func testFirstTimeUserAddsExperienceBeforeGenerating() {
         launch("-resetData", "-demoPrefill")
-        let start = app.buttons["Find my matches"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15))
-        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: start)
-        waitForExpectations(timeout: 10)
-        start.tap()
-        tap("Looks right, continue")
-        tap("Enter it myself")
+        generate()
+        expectText("Add your experience first")
+        tap("Add by hand")
 
         tap("Add a role myself")
         let title = app.textFields["Job title, e.g. Operations Analyst"]
@@ -133,8 +134,9 @@ final class JourneyTests: XCTestCase {
         expectText("Platform Engineer, Harbor Labs")
 
         app.navigationBars.buttons.firstMatch.tap()
-        expectText("Your matches")
-        XCTAssertFalse(app.buttons["Enter it myself"].exists, "Matches should use the new role")
+        generate()
+        expectText("Fit for this job", timeout: 20)
+        expectText("Platform Engineer")
     }
 
     /// Paste an existing resume, check what was found, and add it to the library.
@@ -173,26 +175,23 @@ final class JourneyTests: XCTestCase {
         expectText("Summit Freight")
     }
 
-    /// Leave in the middle, open the app again, and pick up at the same step.
-    func testLeavingMidwayAndResumingLater() {
+    /// Save a packet for later, open the app again, and find it frozen as it was saved.
+    func testSavedPacketIsThereAfterRelaunch() {
         launch("-resetData", "-demoSample", "-demoPrefill")
-        let start = app.buttons["Find my matches"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15))
-        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: start)
-        waitForExpectations(timeout: 10)
-        start.tap()
-        tap("Looks right, continue")
-        expectText("Your matches")
+        generate()
+        expectText("Fit for this job", timeout: 20)
+        tap("Copy resume")
+        tap("Save, not sent yet")
+        expectText("frozen as it left", timeout: 15)
 
         // A cold relaunch on a busy CI machine can take a while.
         app.terminate()
         launch()
-        expectText("PICK UP WHERE YOU LEFT OFF", timeout: 45)
-        let resume = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Step 2 of 5'")).firstMatch
-        XCTAssertTrue(resume.waitForExistence(timeout: 20), "No resume card for step 2")
-        reveal(resume)
-        resume.tap()
-        expectText("Your matches")
+        let saved = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Senior Full-Stack Engineer' AND label CONTAINS 'Saved'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 45), "The saved packet isn't on Home")
+        reveal(saved)
+        saved.tap()
+        expectText("frozen as it left")
     }
 
     /// A new install has no sample data; Start fresh asks first, then erases everything.
@@ -234,14 +233,15 @@ final class JourneyTests: XCTestCase {
         expectText("Start with a resume you already have")
     }
 
-    /// Every control on every step, and on the library and applications, has a name.
+    /// Every control on Home, every packet stage, the library and applications has a name.
     func testEveryControlHasAName() {
         let screens: [(String, [String])] = [
-            ("Check the job", ["-demo", "-demoSample"]),
-            ("Your matches", ["-demo", "-demoSample", "-demoStep", "matches"]),
-            ("Build your story", ["-demo", "-demoSample", "-demoStep", "story"]),
-            ("Refine your resume", ["-demo", "-demoSample", "-demoStep", "resume"]),
-            ("Review and export", ["-demo", "-demoSample", "-demoStep", "review"]),
+            ("Paste a job.", ["-demoSample"]),
+            ("What they asked for", ["-demo", "-demoSample", "-demoStage", "posting"]),
+            ("Never invented", ["-demo", "-demoSample", "-demoStage", "match"]),
+            ("Tap any line to change it.", ["-demo", "-demoSample", "-demoStage", "resume"]),
+            ("Cover letter", ["-demo", "-demoSample", "-demoStage", "letter"]),
+            ("Send it", ["-demo", "-demoSample", "-demoStage", "send"]),
             ("Contact details", ["-demo", "-demoSample", "-demoRoute", "library"]),
             ("Saved", ["-demo", "-demoSample", "-demoRoute", "applications"]),
         ]

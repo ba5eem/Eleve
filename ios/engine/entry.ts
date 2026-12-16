@@ -20,6 +20,7 @@ import * as snapshots from "../../src/lib/engine/snapshots.ts";
 import * as samples from "../../src/lib/engine/samples.ts";
 import * as exportText from "../../src/lib/export/text.ts";
 import * as exportHtml from "../../src/lib/export/html.ts";
+import * as packet from "./packet.ts";
 import { hasNumber } from "../../src/lib/engine/text.ts";
 import { canonicalSkill, skillsIn } from "../../src/lib/engine/skills.ts";
 import { fileBaseName, uid } from "../../src/lib/resume.ts";
@@ -28,7 +29,7 @@ import "./polyfills.ts";
 
 type Fn = (...args: unknown[]) => unknown;
 const api: Record<string, Fn> = {};
-const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml };
+const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml, packet };
 for (const [moduleName, mod] of Object.entries(modules)) {
   for (const [name, value] of Object.entries(mod)) {
     if (typeof value !== "function") continue;
@@ -428,11 +429,10 @@ api.__setProfile = ((lib: Lib, field: keyof career.Profile, value: string) =>
 /** Rows for the Applications list. */
 api.__applicationRows = ((apps: App[]) =>
   apps.map((a) => {
-    const i = ORDER.indexOf(a.step);
     const since = application.statusSince(a);
     return {
       id: a.id,
-      detail: [a.job.company, i < 4 ? `step ${i + 1} of ${ORDER.length}` : a.versions.length ? plural(a.versions.length, "saved version") : ""].filter(Boolean).join(" · "),
+      detail: [a.job.company, a.sent ? `sent as ${a.sent.via === "docx" ? "Word" : a.sent.via === "pdf" ? "PDF" : a.sent.via}, fit ${a.sent.alignment}` : "not sent yet"].filter(Boolean).join(" · "),
       statusSince: since,
       followUp: application.followUpHint(a),
     };
@@ -512,6 +512,8 @@ api.__snapshots = ((stored: string | null) => {
   }
 }) as Fn;
 
+/** Its arguments as one array, so Swift can pass a list of mixed values as one argument. */
+api.__list = ((...args: unknown[]) => args) as Fn;
 /** Length of an array (0 for anything else), so Swift can walk engine arrays without modelling them. */
 api.__length = ((value: unknown) => (Array.isArray(value) ? value.length : 0)) as Fn;
 /** Read one field of a value, so Swift can pass parts of engine data along without modelling them. */

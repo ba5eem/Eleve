@@ -54,6 +54,12 @@ public struct ApplicationSummary: Decodable, Sendable, Hashable, Identifiable {
     public struct Job: Decodable, Sendable, Hashable {
         public let title: String
         public let company: String
+        public let posting: String?
+    }
+
+    public struct Sent: Decodable, Sendable, Hashable {
+        public let at: Double
+        public let alignment: Int
     }
 
     public let id: String
@@ -63,6 +69,8 @@ public struct ApplicationSummary: Decodable, Sendable, Hashable, Identifiable {
     public let step: Step
     public let furthest: Step
     public let job: Job
+    /// Set once the packet was sent and frozen.
+    public let sent: Sent?
 
     /// "Senior Engineer at Northwind", as the web app labels it.
     public var label: String {
@@ -90,10 +98,17 @@ public struct LibrarySummary: Decodable, Sendable, Hashable {
     public struct Role: Decodable, Sendable, Hashable {
         public let title: String
         public let company: String
+        public let achievements: [Line]?
     }
+
+    /// One achievement; only counted here.
+    public struct Line: Decodable, Sendable, Hashable {}
 
     public let roles: [Role]
     public let skills: [String]
+
+    /// Achievements across every role.
+    public var lineCount: Int { roles.reduce(0) { $0 + ($1.achievements?.count ?? 0) } }
 
     public var isEmpty: Bool { roles.isEmpty && skills.isEmpty }
     public static let empty = LibrarySummary(roles: [], skills: [])

@@ -19,6 +19,7 @@ backup file. The App Store listing text is in
 | M6 Career library, applications, resume import | Done |
 | M7 polish: Dynamic Type, dark mode, VoiceOver, haptics, iPad, UI tests | Done |
 | M8 ship: CI with UI journeys, TestFlight uploads, Expo app removed | Done |
+| M9 one step: paste to packet, edit on the document, Tint design, as on the web | Done |
 
 ## How it fits together
 
@@ -47,18 +48,26 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
     `applications/`. On first launch it would import what an Expo build with
     the same bundle ID saved (`LegacyStorage` reads its AsyncStorage folder)
     and leave that data alone. Under the new bundle ID there is none to find.
-  - `EleveUI`: the web app's colours (light and dark) and the shared pieces from
-    the M1 design: the pinned primary button, cards, chips, section labels, the
-    fit badge and the step progress bar (`stepChrome`).
-- `Eleve.xcodeproj` and `Eleve/` are the app: launch, navigation (each step is
-  its own screen, so swiping back goes to the previous step), Home, and the
-  frame every step shares, around each step's own screen.
-- In Debug builds, launch with `-demo` (and optionally `-demoStep matches`) to
-  start an application from the sample posting. `DemoLaunch` in
-  `EleveApp.swift` lists the other flags the screenshots and UI tests use.
-- Text sizes come from the M1 design and scale with the reader's text size
-  setting (`scaledFont`, up to Accessibility 3). Rows that sit side by side
-  stack at accessibility sizes, and on iPad content stays in a 640 pt column.
+  - `EleveUI`: Tint, the web app's design (DESIGN.md): its colours in light
+    and dark (`Theme`, including the five stage colours), its fonts
+    (Bricolage Grotesque and Instrument Sans, bundled under the SIL Open Font
+    License and registered at launch by `TintFont`), tiles, buttons (ink green,
+    and tangerine for Generate), chips and quiet labels.
+- `Eleve.xcodeproj` and `Eleve/` are the app, the same one step as the web
+  app: Home is the paste screen (`HomeView`); Generate opens the packet
+  (`PacketScreen`) with its five stages, Posting, Match, Resume, Letter and
+  Send, the fit and the send options on one screen. The resume and letter are
+  edited on the document (`PacketEditors`): tap a line for the other lines
+  from that role, ranked for this job, or to reword, move or remove it, with
+  undo and a note of how the fit moved. Sending (PDFs, Word, email, copy)
+  offers to save the application, which freezes exactly what was sent.
+  `ios/engine/packet.ts` gathers the web packet screen's engine calls for it.
+- In Debug builds, launch with `-demo` (and optionally `-demoStage letter`)
+  to open the packet for the sample posting. `DemoLaunch` in `EleveApp.swift`
+  lists the other flags the screenshots and UI tests use.
+- Text sizes scale with the reader's text size setting (`scaledFont` and
+  `displayFont`, up to Accessibility 3), and on iPad content stays in a
+  720 pt column.
 
 ## Commands (from the repository root)
 
@@ -111,6 +120,9 @@ below).
   functions JavaScriptCore lacks (`TextEncoder`, `btoa`, `atob`,
   `structuredClone`).
 - **Text:** `toPlainText`.
+- **Cover letter:** PDF from `letterHTML` (ios/engine/packet.ts) through the
+  same renderer, and Word from `toLetterDocx` in `docx.js`, laid out like the
+  web app's letter downloads.
 
 ## M0 results (5 Dec 2026)
 

@@ -61,6 +61,14 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(match.waitForExistence(timeout: timeout), "Nothing shows “\(text)”", file: file, line: line)
     }
 
+    /// Tap the button above the keyboard that puts it away, if the keyboard is up.
+    private func hideKeyboard() {
+        let hide = app.buttons["HideKeyboard"].firstMatch
+        guard hide.waitForExistence(timeout: 3) else { return }
+        hide.tap()
+        _ = hide.waitForNonExistence(timeout: 5)
+    }
+
     /// Wait for Generate on Home and tap it.
     private func generate(file: StaticString = #filePath, line: UInt = #line) {
         let go = app.buttons["Generate"].firstMatch
@@ -148,7 +156,11 @@ final class JourneyTests: XCTestCase {
         let company = app.textFields["Company, e.g. Summit Freight"]
         company.tap()
         company.typeText("Harbor Labs")
+        // Put the keyboard away first: the bar above it can cover the
+        // achievements field, and the tap would land on the bar instead.
+        hideKeyboard()
         let bullets = app.textFields["Reduced month-end reporting time from 3 days to 4 hours"]
+        XCTAssertTrue(bullets.waitForExistence(timeout: 10), "No achievements field")
         bullets.tap()
         bullets.typeText("Moved 40 services to Kubernetes with Terraform, cutting deploy time by 60%")
         // The form's own Add: on iPad the library's Add buttons stay on screen behind the sheet.

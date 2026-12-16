@@ -78,6 +78,15 @@ function PacketFor({ id }: { id: string | null }) {
   const [undo, setUndo] = useState<Undoable<PacketEdits>[]>([]);
   const [change, setChange] = useState<(ScoreChange & { label: string; n: number }) | null>(null);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
+  // The stages are a column on wide screens and a scrolling row on narrow ones.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   const posting = app ? app.job.posting : session.posting;
   const frozen = app?.sent ?? null;
@@ -355,7 +364,7 @@ function PacketFor({ id }: { id: string | null }) {
 
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_340px]">
         <nav aria-label="Packet stages" className="min-w-0">
-          <div role="tablist" aria-orientation="vertical" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:relative lg:flex-col lg:gap-3 lg:overflow-visible lg:pl-8">
+          <div role="tablist" aria-orientation={wide ? "vertical" : "horizontal"} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:relative lg:flex-col lg:gap-3 lg:overflow-visible lg:pl-8">
             <span aria-hidden className="absolute top-6 bottom-6 left-[11px] hidden w-[3px] rounded bg-fg lg:block" />
             {STAGES.map((s) => {
               const on = s.id === stage;
@@ -453,7 +462,7 @@ function PacketFor({ id }: { id: string | null }) {
             <span className="mt-1 flex items-baseline gap-3">
               <span className="display text-[64px] leading-none tabular-nums">{view.score.alignment}</span>
               {change && change.alignment !== 0 && (
-                <span key={change.n} className={`tint-pop rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums ${change.alignment > 0 ? "bg-good text-white" : "bg-bad text-white"}`}>
+                <span key={change.n} className={`tint-pop rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums ${change.alignment > 0 ? "bg-good text-bg" : "bg-bad text-bg"}`}>
                   {change.alignment > 0 ? `+${change.alignment}` : change.alignment}
                 </span>
               )}
@@ -516,10 +525,10 @@ function SaveOffer({ via, existing, onSave, onDismiss }: { via: Via; existing: b
         <button className="btn btn-go btn-sm" onClick={() => onSave("applied")}>
           Save as applied
         </button>
-        <button className="btn btn-sm" onClick={() => onSave("saved")}>
+        <button className="btn btn-sm bg-bg/15 text-bg hover:bg-bg/25 dark:bg-bg/15 dark:hover:bg-bg/25" onClick={() => onSave("saved")}>
           Save, not sent yet
         </button>
-        <button className="btn btn-sm bg-transparent text-bg" onClick={onDismiss}>
+        <button className="btn btn-sm bg-transparent text-bg hover:bg-bg/15 dark:bg-transparent dark:hover:bg-bg/15" onClick={onDismiss}>
           Not now
         </button>
       </div>

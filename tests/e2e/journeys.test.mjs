@@ -739,6 +739,22 @@ test(`axe finds no serious problems on the app's screens, ${colorScheme} theme (
   await page.locator("[id^=trigger-b-]").first().click();
   await page.getByRole("group", { name: "Options for this line" }).waitFor();
   problems.push(...(await axeProblems(page, "line panel")));
+  // An edit shows the score change; copying offers to save; saving shows notes and history (M8-01).
+  await page.getByRole("group", { name: "Options for this line" }).getByRole("button", { name: "Remove" }).click();
+  await page.getByText(/^Removed /).waitFor();
+  problems.push(...(await axeProblems(page, "score change")));
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("aside").getByRole("button", { name: "Copy letter" }).click();
+  const offer = page.getByRole("region", { name: "Save this application" });
+  await offer.waitFor();
+  problems.push(...(await axeProblems(page, "save offer")));
+  await offer.getByRole("button", { name: "Save as applied" }).click();
+  await page.waitForURL(/\/packet\/\?id=/);
+  await page.getByRole("region", { name: "Notes and history" }).waitFor();
+  problems.push(...(await axeProblems(page, "saved packet")));
+  await page.goto(`${BASE}/applications/`);
+  await page.getByText("Platform Engineer").first().waitFor();
+  problems.push(...(await axeProblems(page, "applications board")));
   await page.goto(`${BASE}/library/`);
   await page.getByLabel("Full name").waitFor();
   problems.push(...(await axeProblems(page, "library")));

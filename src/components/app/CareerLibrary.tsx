@@ -87,7 +87,7 @@ export function CareerLibraryPage() {
 
   return (
     <div className="grid gap-5 pb-16 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
-      <nav aria-label="Library sections" className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+      <nav aria-label="Library sections" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
         <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:flex-col lg:gap-1 lg:overflow-visible">
           {sections.map((s) => (
             <li key={s.id} className="shrink-0">
@@ -377,7 +377,7 @@ export function CareerLibraryPage() {
 
 function Section({ id, title, hint, action, tone = "bg-st-resume", children }: { id: string; title: string; hint?: string; action?: React.ReactNode; tone?: string; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={`tile scroll-mt-6 p-5 sm:p-7 ${tone}`}>
+    <section id={id} aria-labelledby={`${id}-title`} className={`tile scroll-mt-20 p-5 sm:p-7 ${tone}`}>
       <div className="mb-4 flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <h2 id={`${id}-title`} className="display text-[26px] leading-tight">

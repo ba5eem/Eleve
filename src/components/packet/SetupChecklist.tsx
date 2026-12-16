@@ -24,7 +24,7 @@ export function SetupChecklist({ steps, onImport, onAddRole, onHide, onBackup }:
       <ol className="mt-3 space-y-2">
         {steps.map((s) => (
           <li key={s.id} className="flex gap-3">
-            <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${s.done ? "bg-good text-white" : "bg-wash text-muted"}`}>
+            <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${s.done ? "bg-good text-bg" : "bg-wash text-muted"}`}>
               {s.done ? "✓" : ""}
             </span>
             <div className="min-w-0 flex-1">

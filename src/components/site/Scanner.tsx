@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { analyzeText } from "@/lib/ats-text";
 import { extractText } from "@/lib/extract-text";
 import type { CheckStatus } from "@/lib/ats";
 import { ScoreRing } from "@/components/ui";
+import { fromLink, type LinkedPosting } from "@/lib/engine/incoming";
 
 const ICON: Record<CheckStatus, { icon: string; cls: string }> = {
   pass: { icon: "✓", cls: "bg-good-soft text-good" },
@@ -21,7 +22,20 @@ export function Scanner() {
   const [posting, setPosting] = useState("");
   const [title, setTitle] = useState("");
   const [over, setOver] = useState(false);
+  const [linked, setLinked] = useState<LinkedPosting | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // A job handed over in the address fragment (e.g. "Open in Elevé" on Borderless) fills
+  // in the target job. The fragment is cleared after, so a reload or a shared link
+  // doesn't carry the posting along.
+  useEffect(() => {
+    const job = fromLink(window.location.hash);
+    if (!job) return;
+    setLinked(job);
+    setTitle(job.title);
+    setPosting(job.posting);
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, []);
 
   const report = useMemo(() => (text || file ? analyzeText(text, posting, title) : null), [text, file, posting, title]);
 
@@ -82,6 +96,17 @@ export function Scanner() {
             <p className="font-semibold">Target job, optional but recommended</p>
             <p className="text-sm text-muted">Paste a posting to see which keywords your resume is missing.</p>
           </div>
+          {linked && (
+            <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm">
+              Filled in from the job you opened{linked.company ? <> at <strong>{linked.company}</strong></> : null}.{" "}
+              {linked.url && (
+                <a className="text-accent underline" href={linked.url} target="_blank" rel="noopener noreferrer">
+                  View the posting
+                </a>
+              )}
+              {!linked.posting && " Only the title came through: paste the job description below."}
+            </p>
+          )}
           <input className="input" placeholder="Job title, e.g. Senior Frontend Engineer" value={title} onChange={(e) => setTitle(e.target.value)} />
           <textarea className="input min-h-40 text-sm" placeholder="Paste the full job description…" value={posting} onChange={(e) => setPosting(e.target.value)} />
         </div>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromFile, fromShare } from "../src/lib/engine/incoming.ts";
+import { fromFile, fromLink, fromShare } from "../src/lib/engine/incoming.ts";
 
 test("shared postings: text, a link inside text, a link alone, and nothing", () => {
   const long = "Senior Platform Engineer. We need Kubernetes, Terraform and Go. You will own our CI pipelines and on-call rotation across three regions.";
@@ -22,4 +22,12 @@ test("shared postings: text, a link inside text, a link alone, and nothing", () 
   assert.equal(fromShare({}), null);
   assert.equal(fromFile("job.txt", "Line one\r\n\r\n\r\n\r\nLine two ").posting, "Line one\n\nLine two");
   assert.match(fromFile("x.pdf", "  ").note, /no text/);
+});
+
+test("a posting handed over in the address fragment (Borderless's Open in Elevé)", () => {
+  const p = new URLSearchParams({ title: "Support Lead", company: "Acme", url: "https://jobs.example.com/1", jd: "Help customers.\r\n\r\n\r\n\r\nReply fast." });
+  assert.deepEqual(fromLink(`#${p}`), { title: "Support Lead", company: "Acme", posting: "Help customers.\n\nReply fast.", url: "https://jobs.example.com/1" });
+  assert.equal(fromLink("#url=javascript:alert(1)&title=X")!.url, "", "only http(s) links are kept");
+  assert.equal(fromLink(""), null);
+  assert.equal(fromLink("#company=Acme"), null, "a company alone is not a posting");
 });

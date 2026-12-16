@@ -19,7 +19,7 @@ export function ApplicationsPage() {
 
   const count = summary(apps);
   const hits = columns.reduce((n, c) => n + c.apps.length, 0);
-  const closed = columns.filter((c) => CLOSED.includes(c.status)).flatMap((c) => c.apps);
+  const closed = columns.filter((c) => CLOSED.includes(c.status)).flatMap((c) => c.apps).sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
     <div className="space-y-5 pb-16">

@@ -613,6 +613,27 @@ private func tempDir() -> URL {
         #expect(throws: ResumeText.Failure.tooBig(bytes: ResumeText.maxBytes + 1)) { try ResumeText.extract(from: huge) }
     }
 
+    @Test func snapshotsAreTakenBeforeBigChangesAndErasedWithEverything() async throws {
+        let store = try await sampleStore()
+        let backup = try await store.backupJSON()
+        #expect(try await store.engine.call("__length", [.raw(try await store.snapshots())], as: Int.self) == 0)
+
+        // Restoring keeps a copy of what was here first.
+        _ = try #require(try await store.restoreBackup(backup))
+        let first = try await store.snapshots()
+        #expect(try await store.engine.call("__length", [.raw(first)], as: Int.self) == 1)
+
+        // An empty device has nothing to keep.
+        let empty = AppStore(directory: tempDir(), legacy: nil)
+        await empty.load()
+        _ = try #require(try await empty.restoreBackup(backup))
+        #expect(try await empty.engine.call("__length", [.raw(try await empty.snapshots())], as: Int.self) == 0)
+
+        // Starting fresh removes them with everything else.
+        try await store.startFresh()
+        #expect(try await store.engine.call("__length", [.raw(try await store.snapshots())], as: Int.self) == 0)
+    }
+
     @Test func applicationsListAndBackup() async throws {
         let store = try await sampleStore()
         let postings = try await store.engine.call("samplePostings", as: [String: String].self)

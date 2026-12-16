@@ -226,6 +226,55 @@ test("a stale tab cannot write after an erase it never hears about (RE-01)", asy
   }
 });
 
+test("a stale tab cannot write a snapshot after an erase it never hears about (M1-02)", async () => {
+  const context = await newContext();
+  try {
+    await context.addInitScript(() => Object.defineProperty(window, "BroadcastChannel", { value: undefined }));
+    const a = await context.newPage();
+    await a.goto(`${BASE}/privacy/`);
+    await idbPut(a, CAREER, JSON.stringify({ state: { library: { profile: { name: "Erased person" }, skills: ["Go"] }, migrated: true }, version: 2, rev: 1 }));
+    await a.goto(`${BASE}/library/`);
+    await a.getByLabel("Full name").waitFor();
+    const b = await openLibrary(context);
+    assert.equal(await b.getByLabel("Full name").inputValue(), "Erased person");
+
+    a.once("dialog", (d) => d.accept());
+    await a.getByRole("button", { name: "Erase everything…" }).click();
+    await a.getByText("Everything was erased. You're starting fresh.").waitFor();
+
+    b.once("dialog", (d) => d.accept());
+    const backup = JSON.stringify({ app: "eleve", version: 3, library: { version: 2, profile: { name: "" }, roles: [], skills: ["Rust"] }, applications: [] });
+    await b.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+    await settle(b);
+    const all = await idbAll(a);
+    assert.equal(all["eleve:snapshots:v1"], undefined, "no snapshot written by the stale tab");
+    assert.doesNotMatch(JSON.stringify(all), /Erased person/);
+  } finally {
+    await context.close();
+  }
+});
+
+test("erasing everything also forgets the posting being worked on (M3-03)", async () => {
+  const context = await newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/app/`);
+    await page.getByLabel("Job description").fill("Senior Platform Engineer at Zebracorp. Kubernetes, Go, Terraform.");
+    await page.waitForFunction(() => (sessionStorage.getItem("eleve-session") ?? "").includes("Zebracorp"));
+    await page.goto(`${BASE}/library/`);
+    await page.getByLabel("Full name").waitFor();
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Erase everything…" }).click();
+    await page.getByText("Everything was erased. You're starting fresh.").waitFor();
+    assert.doesNotMatch(await page.evaluate(() => sessionStorage.getItem("eleve-session") ?? ""), /Zebracorp/);
+    await page.goto(`${BASE}/app/`);
+    await page.getByLabel("Job description").waitFor();
+    assert.equal(await page.getByLabel("Job description").inputValue(), "");
+  } finally {
+    await context.close();
+  }
+});
+
 test("older pending writes survive the upgrade (RE-02)", async () => {
   const context = await newContext();
   try {
@@ -324,6 +373,30 @@ test("a save still in flight when the page unloads is kept (M7)", async () => {
       await page.getByLabel("Full name").waitFor();
       assert.equal(await page.getByLabel("Full name").inputValue(), `Second ${i}`, `round ${i}`);
     }
+  } finally {
+    await context.close();
+  }
+});
+
+test("an unload-safe copy waiting on its own write never lands on another tab's save (M7-01)", async () => {
+  const context = await newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/privacy/`);
+    const record = (name) => ({ state: { library: { profile: { name } }, migrated: true }, version: 2 });
+    // Another tab's save reached revision 2; this tab's copy was waiting on its own (lost) write to revision 2.
+    await idbPut(page, CAREER, JSON.stringify({ ...record("Other tab"), rev: 2, writeId: "other-tab" }));
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [`${CAREER}:pending`, JSON.stringify({ base: 1, after: 2, afterWriteId: "this-tab", generation: null, value: JSON.stringify(record("Stale")) })]);
+    await page.goto(`${BASE}/library/`);
+    await page.getByLabel("Full name").waitFor();
+    assert.equal(await page.getByLabel("Full name").inputValue(), "Other tab");
+
+    // When revision 2 is the write it was waiting on, the copy is applied.
+    await idbPut(page, CAREER, JSON.stringify({ ...record("First"), rev: 2, writeId: "this-tab" }));
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [`${CAREER}:pending`, JSON.stringify({ base: 1, after: 2, afterWriteId: "this-tab", generation: null, value: JSON.stringify(record("Second")) })]);
+    await page.reload();
+    await page.getByLabel("Full name").waitFor();
+    assert.equal(await page.getByLabel("Full name").inputValue(), "Second");
   } finally {
     await context.close();
   }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createApplication, freezePacket, setNotes, setStatus, type Application } from "../src/lib/engine/application.ts";
+import { createApplication, followUpHint, freezePacket, setNotes, setStatus, type Application } from "../src/lib/engine/application.ts";
 import { groupByStatus, matchesQuery, needsFollowUp, summary, timeline } from "../src/lib/engine/history.ts";
 import { emptyResume } from "../src/lib/resume.ts";
 
@@ -50,4 +50,18 @@ test("the timeline shows start, each status and the send, oldest first", () => {
   // A log entry for Saved written when the application was created isn't a separate event.
   const b = { ...app("X", "Y", T0), statusLog: [{ status: "saved" as const, at: T0 + 10 }] };
   assert.deepEqual(timeline(b).map((e) => e.label), ["Started"]);
+});
+
+test("a new saved application with a sent packet gets its follow-up nudge (#93)", () => {
+  const app = freezePacket(createApplication("Engineer at Acme", "n1"), { via: "copy", resume: emptyResume(), letter: "", alignment: 50, readiness: 50 }, 1000);
+  assert.equal(app.statusLog, undefined);
+  assert.match(followUpHint(app, 1000 + 5 * 86_400_000) ?? "", /^Saved 5 days ago/);
+});
+
+test("follow-ups are ordered by the same wait their hint shows (#133)", () => {
+  const day = 86_400_000;
+  const a = { ...createApplication("A at Acme", "a"), status: "applied" as const, statusLog: [{ status: "applied" as const, at: 0 }, { status: "saved" as const, at: 30 * day }] };
+  const b = { ...createApplication("B at Bolt", "b"), status: "applied" as const, statusLog: [{ status: "applied" as const, at: 10 * day }] };
+  const list = needsFollowUp([b, a], 40 * day);
+  assert.deepEqual(list.map((x) => x.app.id), ["a", "b"]);
 });

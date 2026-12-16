@@ -16,6 +16,15 @@ let failed = false;
 let seq = 0;
 const pending = new Map<number, (r: { result?: Generated; error?: string; ms?: number }) => void>();
 
+/** Stop using the worker; anything still waiting is answered on the main thread. */
+function fail() {
+  failed = true;
+  worker?.terminate();
+  worker = null;
+  for (const [, resolve] of pending) resolve({ error: "worker-failed" });
+  pending.clear();
+}
+
 function getWorker(): Worker | null {
   if (failed || typeof Worker === "undefined") return null;
   if (!worker) {
@@ -26,14 +35,9 @@ function getWorker(): Worker | null {
         pending.get(e.data.id)?.(e.data);
         pending.delete(e.data.id);
       };
-      worker.onerror = () => {
-        failed = true;
-        worker?.terminate();
-        worker = null;
-        // Anything still waiting is answered on the main thread.
-        for (const [, resolve] of pending) resolve({ error: "worker-failed" });
-        pending.clear();
-      };
+      worker.onerror = fail;
+      // A reply that couldn't be read would leave its caller waiting forever.
+      worker.onmessageerror = fail;
     } catch {
       failed = true;
       return null;
@@ -52,9 +56,20 @@ export async function generateInBackground(posting: string, library: CareerLibra
   const id = ++seq;
   const w = getWorker();
   if (w) {
+    // Older requests are superseded: answer them now rather than leave them waiting.
+    for (const [old, resolve] of pending) {
+      resolve({ error: "superseded" });
+      pending.delete(old);
+    }
     const reply = await new Promise<{ result?: Generated; error?: string; ms?: number }>((resolve) => {
       pending.set(id, resolve);
-      w.postMessage({ id, posting, library, options });
+      try {
+        w.postMessage({ id, posting, library, options });
+      } catch {
+        // Couldn't be sent (e.g. data that can't be cloned): generate here instead.
+        pending.delete(id);
+        resolve({ error: "worker-failed" });
+      }
     });
     if (id !== seq) return null;
     if (reply.result) return { result: reply.result, ms: reply.ms ?? 0, where: "worker" };
@@ -69,7 +84,12 @@ export async function generateInBackground(posting: string, library: CareerLibra
 let last: { key: string; outcome: GenerateOutcome } | null = null;
 
 const keyOf = (posting: string, library: CareerLibrary, options?: GenerateOptions) =>
-  JSON.stringify([posting, library.updatedAt, library.roles.length, library.skills.length, options?.title ?? "", options?.company ?? "", options?.url ?? ""]);
+  JSON.stringify([posting, library.updatedAt, library.roles.length, library.skills.length, options?.title ?? "", options?.company ?? "", options?.url ?? "", options?.ignored ?? []]);
+
+/** Forget the cached result (after erasing everything). */
+export function clearPacketCache(): void {
+  last = null;
+}
 
 /** The cached result for these inputs, if the last run had them. */
 export function cachedPacket(posting: string, library: CareerLibrary, options?: GenerateOptions): GenerateOutcome | null {

@@ -1,7 +1,7 @@
 "use client";
 
-import { readRaw, writeRaw } from "./idb-storage";
-import { addSnapshot, readSnapshots, type Snapshot, type SnapshotReason } from "./engine/snapshots";
+import { readRaw, trackWrite, writeRaw } from "./idb-storage";
+import { addSnapshot, hasContent, readSnapshots, type Snapshot, type SnapshotReason } from "./engine/snapshots";
 import { useApplications, useCareer } from "./store";
 
 /** Where the last few snapshots are kept. Erased with everything else by "Delete everything". */
@@ -20,12 +20,17 @@ export async function listSnapshots(): Promise<Snapshot[]> {
  * Keep a copy of the current library and applications before a big change.
  * Best effort: a snapshot that can't be saved never blocks the change.
  */
-export async function takeSnapshot(reason: SnapshotReason): Promise<boolean> {
+export function takeSnapshot(reason: SnapshotReason): Promise<boolean> {
   const library = useCareer.getState().library;
   const applications = useApplications.getState().apps;
-  if (!library.roles.length && !library.skills.length && !applications.length) return false;
-  const next = addSnapshot(await listSnapshots(), library, applications, reason);
-  return writeRaw(SNAPSHOTS_KEY, JSON.stringify(next));
+  if (!hasContent(library) && !applications.length) return Promise.resolve(false);
+  // Tracked from the start, so an erase waits for it instead of being overtaken.
+  return trackWrite(
+    (async () => {
+      const next = addSnapshot(await listSnapshots(), library, applications, reason);
+      return writeRaw(SNAPSHOTS_KEY, JSON.stringify(next));
+    })(),
+  );
 }
 
 /** Put a snapshot back, replacing the current library and applications. A snapshot of the current state is taken first. */

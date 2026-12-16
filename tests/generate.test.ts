@@ -215,3 +215,41 @@ test("the landing page's picture matches what the engine gives for the sample pr
   assert.ok(bullets.includes("Introduced Docker-based CI pipelines, reducing release time from 2 days to 30 minutes."));
   assert.ok(bullets.includes("Automated infrastructure provisioning with Bash and Ansible scripts."));
 });
+
+test("one-typo words in a posting still match lines whose words stem differently (#99)", () => {
+  let lib = emptyLibrary();
+  lib.roles = [newRole({ id: "r", title: "Engineer", company: "Acme", start: "2020", end: "Present" }, ["Answered tickets."], "manual")];
+  lib = addLetterParagraph(lib, "I care about deployment automation and observability above all else.", "body");
+  lib = addLetterParagraph(lib, "I enjoy gardening, cooking and long weekend walks with friends.", "body");
+  const posting = "Platform Engineer at Example\n\nRequirements:\n- Experience with deploymnet automatoin\n- Strong observabilty practice";
+  const gen = generate(posting, lib, { now: NOW });
+  const body = gen.alternatives.letter.body;
+  const fit = body.find((b) => b.text.startsWith("I care about"))!;
+  assert.ok(fit.relevance > 0, `typo words still count (${fit.relevance})`);
+  assert.equal(body[0].id, fit.id);
+});
+
+test("a low-match posting still gets body paragraphs in its letter (#100)", () => {
+  let lib = emptyLibrary();
+  lib.roles = [newRole({ id: "r", title: "Engineer", company: "Acme", start: "2020", end: "Present" }, ["Maintained internal tools."], "manual")];
+  lib = addLetterParagraph(lib, "I value clear writing, calm collaboration, and leaving every codebase easier to read than I found it.", "body");
+  const gen = generate(PLATFORM_POSTING, lib, { now: NOW });
+  const parts = gen.letter.blocks.map((b) => b.part);
+  assert.ok(parts.filter((p) => p === "body").length >= 1, `has a body: ${parts.join(", ")}`);
+  assert.equal(parts[0], "opening");
+  assert.equal(parts.at(-1), "closing");
+  const empty = generate(PLATFORM_POSTING, emptyLibrary(), { now: NOW });
+  assert.ok(empty.letter.blocks.length >= 2);
+});
+
+test("the summary and the letter agree on years of experience for a fixed now (#101)", () => {
+  const lib = emptyLibrary();
+  lib.roles = [newRole({ id: "r", title: "Platform Engineer", company: "Acme", start: "2020", end: "Present" }, ["Ran Kubernetes clusters on AWS."], "manual")];
+  for (const year of [2023, 2030]) {
+    const gen = generate(PLATFORM_POSTING, lib, { now: Date.UTC(year, 5, 1) });
+    const fromLetter = gen.letter.blocks[0].text.match(/(\d+) years? of experience/)?.[1];
+    const fromSummary = gen.draft.summary.match(/(\d+) years? of experience/)?.[1];
+    assert.ok(fromLetter && fromSummary, `${gen.draft.summary} / ${gen.letter.blocks[0].text}`);
+    assert.equal(fromSummary, fromLetter, String(year));
+  }
+});

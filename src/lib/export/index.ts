@@ -7,11 +7,8 @@ import { planPdf, nonStandardChars } from "./pdf-plan";
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 /** The PDF maker can't draw some characters: print to PDF from the browser instead. */
-export class PdfNeedsPrintError extends Error {
-  constructor(public chars: string[]) {
-    super(`The PDF maker can't draw: ${chars.join(" ")}`);
-  }
-}
+import { PdfNeedsPrintError } from "./pdf-plan";
+export { PdfNeedsPrintError };
 
 async function fetchJson<T>(path: string): Promise<T | null> {
   try {

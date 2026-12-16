@@ -203,11 +203,13 @@ interface KeyState {
   /** Latest value waiting to be written (writes are coalesced). */
   queued: string | null;
   writing: Promise<void> | null;
+  /** Id of the commit in flight, stored in the record it writes. */
+  committing: string | null;
 }
 const keys = new Map<string, KeyState>();
 const keyState = (name: string) => {
   let k = keys.get(name);
-  if (!k) keys.set(name, (k = { rev: null, generation: null, backend: "local", health: "ok", queued: null, writing: null }));
+  if (!k) keys.set(name, (k = { rev: null, generation: null, backend: "local", health: "ok", queued: null, writing: null, committing: null }));
   return k;
 };
 function mark(name: string, health: KeyHealth) {
@@ -262,7 +264,10 @@ async function load(name: string, version: number): Promise<StorageValue<unknown
   if (pending) {
     const currentGeneration = pending.generation === k.generation;
     const legacy = pending.base == null;
-    const onTop = !legacy && (pending.base === k.rev || pending.after === k.rev);
+    // `after` only counts when the record at that revision is the very commit
+    // this pending copy was waiting on, not another tab's save that happens to
+    // have the same revision number.
+    const onTop = !legacy && (pending.base === k.rev || (pending.after === k.rev && !!pending.afterWriteId && writeIdOf(raw) === pending.afterWriteId));
     const eligible = currentGeneration && (legacy ? k.rev === 0 : onTop) && k.rev >= 0;
     if (eligible && versionOf(raw) <= version && versionOf(pending.value) <= version && versionOf(pending.value) >= versionOf(raw)) {
       try {
@@ -317,8 +322,10 @@ async function commit(name: string, value: string): Promise<number> {
   const k = keyState(name);
   const base = k.rev ?? 0;
   const next = Math.max(base, 0) + 1;
-  const record = withRev(value, next);
+  const writeId = crypto.randomUUID();
+  const record = withRev(value, next, writeId);
   const generation = k.generation;
+  k.committing = writeId;
   if (k.backend === "idb") {
     await transact<void>("readwrite", (s, done, abort) => {
       const epoch = s.get(GENERATION);
@@ -334,6 +341,7 @@ async function commit(name: string, value: string): Promise<number> {
     if (ls.getItem(GENERATION) !== generation || revOf(ls.getItem(name)) !== base) throw new ConflictError();
     ls.setItem(name, record);
   }
+  k.committing = null;
   k.rev = next;
   return next;
 }
@@ -344,9 +352,19 @@ class ConflictError extends Error {
   }
 }
 
-function withRev(value: string, rev: number): string {
+function withRev(value: string, rev: number, writeId: string): string {
   const r = JSON.parse(value) as Record_;
-  return JSON.stringify({ ...r, rev });
+  return JSON.stringify({ ...r, rev, writeId });
+}
+
+/** Which commit wrote this record, if it says. */
+function writeIdOf(raw: string | null): string | null {
+  try {
+    const r = raw == null ? null : JSON.parse(raw);
+    return typeof r?.writeId === "string" ? r.writeId : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseStored(raw: string | null): Record_ | null {
@@ -362,13 +380,13 @@ function versionOf(raw: string | null): number {
   return parseStored(raw)?.version ?? 0;
 }
 
-function readPending(name: string): { raw: string; base: number | null; after: number | null; generation: string | null; value: string } | null {
+function readPending(name: string): { raw: string; base: number | null; after: number | null; afterWriteId?: string | null; generation: string | null; value: string } | null {
   try {
     const raw = safeLocal()?.getItem(pendingKey(name));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (typeof parsed?.base === "number" && typeof parsed.value === "string")
-      return { raw, base: parsed.base, after: typeof parsed.after === "number" ? parsed.after : null, generation: parsed.generation ?? null, value: parsed.value };
+      return { raw, base: parsed.base, after: typeof parsed.after === "number" ? parsed.after : null, afterWriteId: typeof parsed.afterWriteId === "string" ? parsed.afterWriteId : null, generation: parsed.generation ?? null, value: parsed.value };
     // Pre-revision builds stored the Zustand envelope directly.
     return parseStored(raw) ? { raw, base: null, after: null, generation: null, value: raw } : null;
   } catch {
@@ -385,7 +403,7 @@ function readPending(name: string): { raw: string; base: number | null; after: n
  */
 function writePending(name: string, key: KeyState, value: string, inFlight = false): string {
   const base = key.rev ?? 0;
-  const pending = JSON.stringify({ base: key.rev, ...(inFlight ? { after: Math.max(base, 0) + 1 } : {}), generation: key.generation, value });
+  const pending = JSON.stringify({ base: key.rev, ...(inFlight && key.committing ? { after: Math.max(base, 0) + 1, afterWriteId: key.committing } : {}), generation: key.generation, value });
   try {
     const ls = safeLocal();
     // The synchronous copy must not outlive an erase in another tab.
@@ -423,6 +441,7 @@ function flush(name: string): Promise<void> {
       } catch (e) {
         // Another tab wrote first: nothing this tab still holds may be applied later.
         if (e instanceof ConflictError) clearPending(name, null);
+        k.committing = null;
         k.queued = null;
         mark(name, e instanceof ConflictError ? "conflict" : "failed");
       }
@@ -453,6 +472,7 @@ export function revisionedStorage<S>(version: number): PersistStorage<S> {
 /** Wait for every queued save to finish (used before erasing and in tests). */
 export async function settle(): Promise<void> {
   await Promise.all([...keys.keys()].map((n) => flush(n)));
+  await Promise.all([...rawWrites]);
 }
 
 /**
@@ -501,22 +521,51 @@ export async function eraseKeys(only?: string[]): Promise<boolean> {
   return ok;
 }
 
+/** Raw writes still in flight, drained by `settle()` so an erase can't be overtaken by one. */
+const rawWrites = new Set<Promise<unknown>>();
+
 /**
  * Write a plain value outside the revisioned stores (snapshots). IndexedDB
  * when available, localStorage otherwise. Returns false if it couldn't be saved.
+ * Like the stores, it refuses to write when this tab is out of date: a store
+ * is in conflict or newer, or the data was erased (the generation changed)
+ * since this tab read it.
  */
-export async function writeRaw(name: string, value: string): Promise<boolean> {
+export function writeRaw(name: string, value: string): Promise<boolean> {
+  return trackWrite(writeRawNow(name, value));
+}
+
+/** Make `settle()` (and so an erase) wait for `p`, e.g. a snapshot being prepared. */
+export function trackWrite<T>(p: Promise<T>): Promise<T> {
+  rawWrites.add(p);
+  const done = () => rawWrites.delete(p);
+  p.then(done, done);
+  return p;
+}
+
+async function writeRawNow(name: string, value: string): Promise<boolean> {
+  const loaded = [...keys.values()].filter((k) => k.rev != null);
+  if (loaded.some((k) => k.health === "conflict" || k.health === "newer")) return false;
+  const known = loaded.length ? loaded[0].generation : undefined;
+  const current = (epoch: string | null) => known === undefined || epoch === known;
   if (hasIdb()) {
     try {
-      await idbPut(name, value);
-      return true;
+      return await transact<boolean>("readwrite", (s, done) => {
+        const epoch = s.get(GENERATION);
+        epoch.onsuccess = () => {
+          if (!current((epoch.result as string | undefined) ?? null)) return done(false);
+          s.put(value, name).onsuccess = () => done(true);
+        };
+      });
     } catch {
       // fall through to localStorage
     }
   }
   try {
-    safeLocal()?.setItem(name, value);
-    return !!safeLocal();
+    const ls = safeLocal();
+    if (!ls || !current(ls.getItem(GENERATION))) return false;
+    ls.setItem(name, value);
+    return true;
   } catch {
     return false;
   }

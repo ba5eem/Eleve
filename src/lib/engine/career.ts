@@ -24,6 +24,8 @@ export interface Achievement {
   usedIn: string[];
   /** Alternative wordings written for specific applications. */
   variants: { text: string; appId: string; at: number }[];
+  /** Informational labels from an import, e.g. "status: review". Never used to pick content. */
+  tags?: string[];
 }
 
 export interface Role {
@@ -34,6 +36,8 @@ export interface Role {
   start: string;
   end: string;
   achievements: Achievement[];
+  /** Informational labels from an import, e.g. "status: review". Never used to pick content. */
+  tags?: string[];
 }
 
 export interface Project {
@@ -42,6 +46,8 @@ export interface Project {
   link: string;
   description: string;
   achievements: Achievement[];
+  /** Informational labels from an import, e.g. "status: review". Never used to pick content. */
+  tags?: string[];
 }
 
 export interface Credential {
@@ -52,6 +58,8 @@ export interface Credential {
   /** School or issuing body. */
   org: string;
   year: string;
+  /** Informational labels from an import, e.g. "status: review". Never used to pick content. */
+  tags?: string[];
 }
 
 /** A reusable summary or headline. */
@@ -62,6 +70,8 @@ export interface Variant {
   label: string;
   createdAt: number;
   usedIn: string[];
+  /** Informational labels from an import, e.g. "status: review". Never used to pick content. */
+  tags?: string[];
 }
 
 /** Where a cover letter paragraph goes. */
@@ -99,6 +109,8 @@ export interface CareerLibrary {
   credentials: Credential[];
   /** Cover letter paragraphs. Libraries saved before this existed have none. */
   letterParagraphs: LetterParagraph[];
+  /** Informational labels per skill, keyed by lower-case skill name. */
+  skillTags?: Record<string, string[]>;
   updatedAt: number;
 }
 
@@ -161,6 +173,57 @@ export function newVariant(text: string, label = ""): Variant {
 
 export function newCredential(kind: Credential["kind"], title: string, org = "", year = ""): Credential {
   return { id: uid(), kind, title: title.trim(), org: org.trim(), year: year.trim() };
+}
+
+// ---------------------------------------------------------------------------
+// Status tags
+// ---------------------------------------------------------------------------
+
+/** Statuses that mean "use it". Any other status (review, planned…) holds an item back from packets. */
+export const USABLE_STATUSES = ["ready", "done", "complete", "completed", "confirmed", "verified", "approved"];
+/** Statuses offered when changing one in the library. */
+export const STATUS_CHOICES = ["ready", "done", "review", "planned"];
+const STATUS_TAG = /^status:\s*(.+)$/i;
+
+/** The status in an item's tags, lower-cased, or null when it has none. */
+export function statusOf(tags: string[] | undefined): string | null {
+  for (const t of tags ?? []) {
+    const m = t.match(STATUS_TAG);
+    if (m) return m[1].trim().toLowerCase();
+  }
+  return null;
+}
+
+export const isStatusTag = (tag: string) => STATUS_TAG.test(tag);
+
+/** True when an item's status says not to use it yet. Items without a status are usable. */
+export function isHeld(tags: string[] | undefined): boolean {
+  const s = statusOf(tags);
+  return s != null && !USABLE_STATUSES.includes(s);
+}
+
+/** A placeholder other than {company} and {role} that a letter can't fill. */
+const UNFILLABLE = /\{(?!(?:company|role|title|position)\})\w+\}/i;
+
+/**
+ * The library as packets see it: items whose status holds them back are left
+ * out (a held role or project takes its lines with it), and so are letter
+ * paragraphs with placeholders Elevé can't fill. The library itself keeps them.
+ */
+export function usableLibrary(lib: CareerLibrary): CareerLibrary {
+  const ok = (x: { tags?: string[] }) => !isHeld(x.tags);
+  const lines = (list: Achievement[]) => list.filter(ok);
+  return {
+    ...lib,
+    headlines: lib.headlines.filter(ok),
+    summaries: lib.summaries.filter(ok),
+    roles: lib.roles.filter(ok).map((r) => ({ ...r, achievements: lines(r.achievements) })),
+    projects: lib.projects.filter(ok).map((p) => ({ ...p, achievements: lines(p.achievements) })),
+    loose: lines(lib.loose),
+    skills: lib.skills.filter((s) => !isHeld(lib.skillTags?.[s.toLowerCase()])),
+    credentials: lib.credentials.filter(ok),
+    letterParagraphs: (lib.letterParagraphs ?? []).filter((p) => ok(p) && !UNFILLABLE.test(p.text)),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -355,6 +418,11 @@ export interface MergeReport {
   skillsAdded: number;
   projectsAdded: number;
   credentialsAdded: number;
+  letterParagraphsAdded: number;
+}
+
+function mergeTags(target: { tags?: string[] }, tags: string[] | undefined) {
+  if (tags?.length) target.tags = uniqueSkills([...(target.tags ?? []), ...tags]);
 }
 
 /**
@@ -364,7 +432,7 @@ export interface MergeReport {
  */
 export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { library: CareerLibrary; report: MergeReport } {
   const lib: CareerLibrary = structuredClone(base);
-  const report: MergeReport = { rolesAdded: 0, achievementsAdded: 0, duplicatesSkipped: 0, skillsAdded: 0, projectsAdded: 0, credentialsAdded: 0 };
+  const report: MergeReport = { rolesAdded: 0, achievementsAdded: 0, duplicatesSkipped: 0, skillsAdded: 0, projectsAdded: 0, credentialsAdded: 0, letterParagraphsAdded: 0 };
   // Duplicate checks against everything already in the library, indexed once
   // (normalized text and token sets) instead of re-tokenizing the whole
   // library for every incoming achievement. Same rule as `similarity`.
@@ -387,6 +455,7 @@ export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { 
     const existing = lib.roles.find((r) => sameRole(r, role));
     if (existing) {
       for (const k of ["location", "start", "end"] as const) if (!existing[k] && role[k]) existing[k] = role[k];
+      mergeTags(existing, role.tags);
       addAchievements(existing.achievements, role.achievements);
     } else {
       const copy = { ...role, achievements: [] as Achievement[] };
@@ -397,7 +466,10 @@ export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { 
   }
   for (const project of incoming.projects) {
     const existing = lib.projects.find((p) => normalizeText(p.name) === normalizeText(project.name));
-    if (existing) addAchievements(existing.achievements, project.achievements);
+    if (existing) {
+      mergeTags(existing, project.tags);
+      addAchievements(existing.achievements, project.achievements);
+    }
     else {
       const copy = { ...project, achievements: [] as Achievement[] };
       lib.projects.push(copy);
@@ -410,17 +482,34 @@ export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { 
   const before = lib.skills.length;
   lib.skills = uniqueSkills([...lib.skills, ...incoming.skills]);
   report.skillsAdded = lib.skills.length - before;
+  for (const [k, tags] of Object.entries(incoming.skillTags ?? {})) {
+    const merged = uniqueSkills([...(lib.skillTags?.[k] ?? []), ...tags]);
+    if (merged.length) lib.skillTags = { ...lib.skillTags, [k]: merged };
+  }
 
   for (const c of incoming.credentials) {
     if (!lib.credentials.some((x) => normalizeText(x.title) === normalizeText(c.title))) {
       lib.credentials.push(c);
       report.credentialsAdded++;
-    }
+    } else report.duplicatesSkipped++;
   }
-  for (const v of incoming.summaries) if (!lib.summaries.some((x) => similarity(x.text, v.text) >= 0.9)) lib.summaries.push(v);
-  for (const v of incoming.headlines) if (!lib.headlines.some((x) => normalizeText(x.text) === normalizeText(v.text))) lib.headlines.push(v);
+  for (const v of incoming.summaries) {
+    if (!lib.summaries.some((x) => similarity(x.text, v.text) >= 0.9)) lib.summaries.push(v);
+    else report.duplicatesSkipped++;
+  }
+  for (const v of incoming.headlines) {
+    if (!lib.headlines.some((x) => normalizeText(x.text) === normalizeText(v.text))) lib.headlines.push(v);
+    else report.duplicatesSkipped++;
+  }
   lib.letterParagraphs ??= [];
-  for (const v of incoming.letterParagraphs ?? []) if (!lib.letterParagraphs.some((x) => similarity(x.text, v.text) >= 0.9)) lib.letterParagraphs.push(v);
+  for (const p of incoming.letterParagraphs ?? []) {
+    if (lib.letterParagraphs.some((x) => similarity(x.text, p.text) >= 0.9)) {
+      report.duplicatesSkipped++;
+      continue;
+    }
+    lib.letterParagraphs.push(p);
+    report.letterParagraphsAdded++;
+  }
   lib.roles = sortRoles(lib.roles);
   lib.updatedAt = Date.now();
   return { library: lib, report };
@@ -452,6 +541,11 @@ export function normalizeLibrary(input: unknown, skipped: { count: number } = { 
     return out;
   };
   const now = Date.now();
+  /** `{ tags }` when there are any, so untagged records keep their old shape. */
+  const tagsOf = (x: Record<string, unknown>) => {
+    const tags = strings(x.tags).filter((t) => t.trim());
+    return tags.length ? { tags } : {};
+  };
   const ach = (a: Record<string, unknown>): Achievement | null => {
     // Text may be blank while someone is still typing it; it must be text.
     if (typeof a.text !== "string") return null;
@@ -465,10 +559,11 @@ export function normalizeLibrary(input: unknown, skipped: { count: number } = { 
       updatedAt: num(a.updatedAt, now),
       usedIn: strings(a.usedIn),
       variants: list(a.variants, (v) => (typeof v.text === "string" ? { text: str(v.text), appId: str(v.appId), at: num(v.at, now) } : null)),
+      ...tagsOf(a),
     };
   };
   const variant = (v: Record<string, unknown>): Variant | null =>
-    typeof v.text === "string" ? { id: str(v.id) || uid(), text: str(v.text), label: str(v.label), createdAt: num(v.createdAt, now), usedIn: strings(v.usedIn) } : null;
+    typeof v.text === "string" ? { id: str(v.id) || uid(), text: str(v.text), label: str(v.label), createdAt: num(v.createdAt, now), usedIn: strings(v.usedIn), ...tagsOf(v) } : null;
   const profile = isObj(i.profile) ? i.profile : {};
   return {
     version: 2,
@@ -478,22 +573,35 @@ export function normalizeLibrary(input: unknown, skipped: { count: number } = { 
     roles: list(i.roles, (r) => ({
       ...newRole({ id: str(r.id) || undefined, company: str(r.company), title: str(r.title), location: str(r.location), start: str(r.start), end: str(r.end) }),
       achievements: list(r.achievements, ach),
+      ...tagsOf(r),
     })),
     projects: list(i.projects, (p) => ({
       ...newProject({ id: str(p.id) || undefined, name: str(p.name), link: str(p.link), description: str(p.description) }),
       achievements: list(p.achievements, ach),
+      ...tagsOf(p),
     })),
     loose: list(i.loose, ach),
     skills: strings(i.skills),
     credentials: list(i.credentials, (c) =>
       typeof c.title === "string" && (c.kind === "education" || c.kind === "certification")
-        ? { id: str(c.id) || uid(), kind: c.kind, title: str(c.title), org: str(c.org), year: str(c.year) }
+        ? { id: str(c.id) || uid(), kind: c.kind, title: str(c.title), org: str(c.org), year: str(c.year), ...tagsOf(c) }
         : null,
     ),
     letterParagraphs: list(i.letterParagraphs, (p) => {
       const v = variant(p);
       return v ? { ...v, part: LETTER_PARTS.includes(p.part as LetterPart) ? (p.part as LetterPart) : "body", skills: strings(p.skills) } : null;
     }),
+    ...skillTagsOf(i.skillTags),
     updatedAt: num(i.updatedAt, 0),
   };
+
+  function skillTagsOf(v: unknown): { skillTags?: Record<string, string[]> } {
+    if (!isObj(v)) return {};
+    const out: Record<string, string[]> = {};
+    for (const [k, tags] of Object.entries(v)) {
+      const list = strings(tags).filter((t) => t.trim());
+      if (list.length) out[k.toLowerCase()] = list;
+    }
+    return Object.keys(out).length ? { skillTags: out } : {};
+  }
 }

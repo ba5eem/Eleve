@@ -2,20 +2,24 @@
 
 import { useRef, useState } from "react";
 import { eraseEverything, useApplications, useCareer, useReady } from "@/lib/store";
-import { LETTER_PARTS, librarySize, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type LetterPart, type Role } from "@/lib/engine/career";
+import { isHeld, isStatusTag, LETTER_PARTS, librarySize, STATUS_CHOICES, statusOf, mergeLibraries, newCredential, newProject, roleLabel, type Achievement, type LetterPart, type Role } from "@/lib/engine/career";
 import {
   addAchievement, addHeadline, addLetterParagraph, addSkills, addSummary, addWording, removeAchievement, removeLetterParagraph, removeSkill,
-  removeVariant, removeWording, setWordingText, updateAchievement, updateLetterParagraph, updateVariant, updateWording,
+  removeTag, removeVariant, removeWording, setTagStatus, setWordingText, updateAchievement, updateLetterParagraph, updateVariant, updateWording, type Tagged,
 } from "@/lib/engine/library-ops";
 import { LINES_FOR_CHOICE } from "@/lib/engine/setup";
 import { takeSnapshot } from "@/lib/snapshots";
 import { backupProblem, readBackup, restoreMessage } from "@/lib/engine/backup";
+import { isContentLibrary } from "@/lib/engine/content-library";
 import { downloadBackup, useLastBackup } from "@/lib/backup-file";
 import { ImportResume } from "./ImportResume";
 import { SnapshotList, StorageProtection } from "./DataSafety";
 import { RoleForm } from "./RoleForm";
 import { Chip, timeAgo } from "./bits";
 import { AutoTextarea, Field, toast } from "@/components/ui";
+
+/** The first placeholder a letter can't fill, e.g. "{hiring_manager}". */
+const unfillable = (text: string) => text.match(/\{(?!(?:company|role|title|position)\})\w+\}/i)?.[0];
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -51,6 +55,7 @@ export function CareerLibraryPage() {
   const restore = async (file: File) => {
     try {
       const data: unknown = JSON.parse(await file.text());
+      if (isContentLibrary(data)) return toast("That's a career content library, not a backup. Use Import a resume to add it.");
       const problem = backupProblem(data);
       if (problem) return toast(problem);
       const contents = readBackup(data);
@@ -157,6 +162,7 @@ export function CareerLibraryPage() {
                     <div className="min-w-0">
                       <h3 className="font-semibold">{roleLabel(r)}</h3>
                       <p className="text-xs text-muted">{[[r.start, r.end].filter(Boolean).join(" – "), r.location, plural(lines, "line")].filter(Boolean).join(" · ")}</p>
+                      <TagList tags={r.tags} target={{ kind: "role", id: r.id }} />
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <button className="btn btn-sm bg-transparent" onClick={() => setRoleForm({ role: r })} aria-label={`Edit ${roleLabel(r)}`}>
@@ -207,6 +213,7 @@ export function CareerLibraryPage() {
                     onChange={(v) => setLibrary((l) => ({ ...l, projects: l.projects.map((x, j) => (j === i ? { ...x, description: v } : x)) }))}
                   />
                 </div>
+                <TagList tags={pr.tags} target={{ kind: "project", id: pr.id }} />
                 <AchievementList items={pr.achievements} onAdd={(t) => setLibrary((l) => addAchievement(l, { kind: "project", id: pr.id }, t, "manual").library)} />
                 <button className="text-xs text-bad hover:underline" onClick={() => window.confirm(`Delete ${pr.name}?`) && setLibrary((l) => ({ ...l, projects: l.projects.filter((x) => x.id !== pr.id) }))}>
                   Delete project
@@ -228,9 +235,12 @@ export function CareerLibraryPage() {
         <Section id="skills" title="Skills" hint="Tools, technologies and strengths. Each resume puts the ones the job asks for first.">
           <div className="flex flex-wrap gap-1.5">
             {lib.skills.map((s) => (
-              <Chip key={s} onRemove={() => setLibrary((l) => removeSkill(l, s))} removeLabel={`Remove ${s}`}>
-                {s}
-              </Chip>
+              <span key={s} className="inline-flex flex-wrap items-center gap-1">
+                <Chip onRemove={() => setLibrary((l) => removeSkill(l, s))} removeLabel={`Remove ${s}`}>
+                  {s}
+                </Chip>
+                <TagList tags={lib.skillTags?.[s.toLowerCase()]} target={{ kind: "skill", skill: s }} inline />
+              </span>
             ))}
           </div>
           <form
@@ -251,13 +261,16 @@ export function CareerLibraryPage() {
         <Section id="education" title="Education and certifications">
           <ul className="space-y-2">
             {lib.credentials.map((c, i) => (
-              <li key={c.id} className="grid gap-2 rounded-[14px] bg-wash p-3 sm:grid-cols-[1fr_1fr_90px_auto] sm:items-end">
+              <li key={c.id} className="rounded-[14px] bg-wash p-3">
+                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_90px_auto] sm:items-end">
                 <Field label={c.kind === "education" ? "Degree" : "Certification"} value={c.title} onChange={(v) => setLibrary((l) => ({ ...l, credentials: l.credentials.map((x, j) => (j === i ? { ...x, title: v } : x)) }))} />
                 <Field label={c.kind === "education" ? "School" : "Issuer"} value={c.org} onChange={(v) => setLibrary((l) => ({ ...l, credentials: l.credentials.map((x, j) => (j === i ? { ...x, org: v } : x)) }))} />
                 <Field label="Year" value={c.year} onChange={(v) => setLibrary((l) => ({ ...l, credentials: l.credentials.map((x, j) => (j === i ? { ...x, year: v } : x)) }))} />
                 <button className="btn-icon text-bad" aria-label={`Delete ${c.title || (c.kind === "education" ? "education" : "certification")}`} onClick={() => setLibrary((l) => ({ ...l, credentials: l.credentials.filter((x) => x.id !== c.id) }))}>
                   ✕
                 </button>
+                </div>
+                <TagList tags={c.tags} target={{ kind: "credential", id: c.id }} />
               </li>
             ))}
           </ul>
@@ -275,11 +288,14 @@ export function CareerLibraryPage() {
           <h3 className="label-quiet mb-2">Headlines · {lib.headlines.length}</h3>
           <ul className="space-y-2">
             {lib.headlines.map((h) => (
-              <li key={h.id} className="flex gap-2">
+              <li key={h.id}>
+                <div className="flex gap-2">
                 <input className="input" aria-label="Headline" value={h.text} onChange={(e) => setLibrary((l) => ({ ...l, headlines: l.headlines.map((x) => (x.id === h.id ? { ...x, text: e.target.value } : x)) }))} onBlur={(e) => setLibrary((l) => updateVariant(l, "headlines", h.id, e.target.value))} />
                 <button className="btn-icon" aria-label={`Delete headline ${h.text}`} onClick={() => setLibrary((l) => removeVariant(l, "headlines", h.id))}>
                   ✕
                 </button>
+                </div>
+                <TagList tags={h.tags} target={{ kind: "headline", id: h.id }} />
               </li>
             ))}
           </ul>
@@ -288,11 +304,14 @@ export function CareerLibraryPage() {
           <h3 className="label-quiet mt-6 mb-2">Summaries · {lib.summaries.length}</h3>
           <ul className="space-y-2">
             {lib.summaries.map((s) => (
-              <li key={s.id} className="flex gap-2">
+              <li key={s.id}>
+                <div className="flex gap-2">
                 <AutoTextarea aria-label="Summary" value={s.text} onChange={(v) => setLibrary((l) => ({ ...l, summaries: l.summaries.map((x) => (x.id === s.id ? { ...x, text: v } : x)) }))} onBlur={(e) => setLibrary((l) => updateVariant(l, "summaries", s.id, e.target.value))} />
                 <button className="btn-icon" aria-label="Delete summary" onClick={() => setLibrary((l) => removeVariant(l, "summaries", s.id))}>
                   ✕
                 </button>
+                </div>
+                <TagList tags={s.tags} target={{ kind: "summary", id: s.id }} />
               </li>
             ))}
           </ul>
@@ -333,6 +352,7 @@ export function CareerLibraryPage() {
                           Delete
                         </button>
                       </div>
+                      <TagList tags={x.tags} target={{ kind: "letter", id: x.id }} held={unfillable(x.text) ? `Not used in packets until ${unfillable(x.text)} is replaced` : undefined} />
                     </li>
                   ))}
                 </ul>
@@ -372,6 +392,51 @@ export function CareerLibraryPage() {
       <ImportResume open={importOpen} onClose={() => setImportOpen(false)} />
       {roleForm && <RoleForm open onClose={() => setRoleForm(null)} role={roleForm.role} />}
     </div>
+  );
+}
+
+/**
+ * Informational tags from an import, such as "status: review" or "stage:
+ * prototype". The status decides whether packets use the item: ready or done
+ * means yes, review or planned means not yet. Other tags are notes; × removes one.
+ */
+function TagList({ tags, target, inline = false, held: heldBy }: { tags?: string[]; target: Tagged; inline?: boolean; held?: string }) {
+  const setLibrary = useCareer((s) => s.setLibrary);
+  if (!tags?.length && !heldBy) return null;
+  const status = statusOf(tags);
+  const held = isHeld(tags);
+  const Wrap = inline ? "span" : "div";
+  const choices = status && !STATUS_CHOICES.includes(status) ? [status, ...STATUS_CHOICES] : STATUS_CHOICES;
+  return (
+    <Wrap className={`flex flex-wrap items-center gap-1 ${inline ? "" : "mt-1.5"}`}>
+      {(tags ?? []).map((t) =>
+        isStatusTag(t) ? (
+          <label key={t} className={`inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-[11px] leading-4 ${held ? "border-warn/30 bg-warn-soft text-warn" : "border-line bg-surface-2 text-muted"}`}>
+            <span>status</span>
+            <select
+              className="rounded bg-transparent font-semibold focus:outline-none"
+              value={status ?? ""}
+              aria-label="Status"
+              onChange={(e) => setLibrary((l) => setTagStatus(l, target, e.target.value))}
+            >
+              {choices.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <span key={t} title={t} className={`inline-flex max-w-full items-center gap-0.5 rounded-full border py-0.5 pr-0.5 pl-2 text-[11px] leading-4 ${/^fill in:/.test(t) ? "border-warn/30 bg-warn-soft text-warn" : "border-line bg-surface-2 text-muted"}`}>
+            <span className="truncate">{t.length > 90 ? `${t.slice(0, 88)}…` : t}</span>
+            <button type="button" className="grid h-5 w-5 shrink-0 place-items-center rounded-full opacity-70 hover:bg-fg/10 hover:opacity-100" aria-label={`Remove tag ${t}`} onClick={() => setLibrary((l) => removeTag(l, target, t))}>
+              ×
+            </button>
+          </span>
+        ),
+      )}
+      {(held || heldBy) && <span className="text-[11px] text-warn">{held ? "Not used in packets until it's ready or done" : heldBy}</span>}
+    </Wrap>
   );
 }
 
@@ -434,6 +499,7 @@ function AchievementList({ items, onAdd }: { items: Achievement[]; onAdd: (text:
               </span>
               <div className="min-w-0 flex-1">
                 <AutoTextarea value={a.text} onChange={(v) => setLibrary((l) => updateAchievement(l, a.id, v))} aria-label="Achievement" />
+                <TagList tags={a.tags} target={{ kind: "achievement", id: a.id }} />
                 <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
                   {[a.skills.slice(0, 4).join(", "), a.usedIn.length ? `used in ${plural(a.usedIn.length, "application")}` : ""].filter(Boolean).join(" · ")}
                   <button className="font-semibold text-fg/70 hover:text-fg" onClick={() => setWordingFor(wordingFor === a.id ? null : a.id)} aria-expanded={wordingFor === a.id}>

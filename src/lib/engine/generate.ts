@@ -1,7 +1,7 @@
 import type { Resume } from "../types.ts";
 import { uid } from "../resume.ts";
 import { ACTION_VERBS } from "../ats.ts";
-import { sortRoles, yearsOfExperience, type Achievement, type CareerLibrary, type LetterPart, type Role } from "./career.ts";
+import { sortRoles, usableLibrary, yearsOfExperience, type Achievement, type CareerLibrary, type LetterPart, type Role } from "./career.ts";
 import { draftToResume, orderSkills, suggestedSummary, type Draft, type DraftBullet, type DraftProject, type DraftRole } from "./application.ts";
 import { KIND_WEIGHT, parseJob, type JobProfile } from "./job.ts";
 import { matchCareer, type MatchReport } from "./match.ts";
@@ -471,7 +471,9 @@ const withWordings = (items: Ranked[]): Alternative[] =>
       .map((v, i): Alternative => ({ id: `${r.a.id}~${i}`, of: r.a.id, text: v.text, relevance: Math.round(r.rel * 100), reasons: ["Your other wording of this line", ...r.reasons] })),
   ]);
 
-export function generate(posting: string, lib: CareerLibrary, opts: GenerateOptions = {}): Generated {
+export function generate(posting: string, library: CareerLibrary, opts: GenerateOptions = {}): Generated {
+  // Items marked review, planned and the like stay in the library but out of packets.
+  const lib = usableLibrary(library);
   const now = opts.now != null ? new Date(opts.now) : new Date();
   const parsed = parseJob(posting, opts.ignored ?? []);
   const job: JobProfile = { ...parsed, title: opts.title || parsed.title, company: opts.company || parsed.company };

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { EXTRACT_LIMITS, extractText } from "@/lib/extract-text";
 import { parseResumeText, type ParseResult } from "@/lib/engine/import";
+import { contentImportNote, isContentLibrary, libraryFromContentLibrary } from "@/lib/engine/content-library";
 import { takeSnapshot } from "@/lib/snapshots";
 import { allAchievements, mergeLibraries, roleLabel } from "@/lib/engine/career";
 import { useCareer } from "@/lib/store";
@@ -18,7 +19,8 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<ParseResult | null>(null);
+  // `notes` explain what a career content file holds and what it couldn't use.
+  const [result, setResult] = useState<(ParseResult & { notes?: string[]; content?: boolean }) | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const setLibrary = useCareer((s) => s.setLibrary);
   // Only the latest file counts (see Scanner): earlier reads are cancelled.
@@ -40,6 +42,19 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
     setBusy(true);
     setError("");
     try {
+      if (/\.json$/i.test(file.name) || file.type === "application/json") {
+        let data: unknown;
+        try {
+          data = JSON.parse(await file.text());
+        } catch {
+          throw new Error("That JSON file couldn't be read.");
+        }
+        if (current.current !== job) return;
+        if (!isContentLibrary(data)) throw new Error("That JSON file isn't a career content library. To restore an Elevé backup, use Restore in Backup and data.");
+        const imported = libraryFromContentLibrary(data);
+        setResult({ library: imported.library, unplaced: [], notes: contentImportNote(imported), content: true });
+        return;
+      }
       const raw = await extractText(file, { signal: job.signal });
       if (current.current !== job) return;
       if (raw.trim().split(/\s+/).length < 30) throw new Error("We couldn't read much text from that file. If it's a scanned image, try pasting the text instead.");
@@ -62,8 +77,10 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
         report.rolesAdded && `${report.rolesAdded} role${report.rolesAdded > 1 ? "s" : ""}`,
         report.achievementsAdded && `${report.achievementsAdded} achievement${report.achievementsAdded > 1 ? "s" : ""}`,
         report.skillsAdded && `${report.skillsAdded} skill${report.skillsAdded > 1 ? "s" : ""}`,
+        report.projectsAdded && `${report.projectsAdded} project${report.projectsAdded > 1 ? "s" : ""}`,
+        report.letterParagraphsAdded && `${report.letterParagraphsAdded} letter paragraph${report.letterParagraphsAdded > 1 ? "s" : ""}`,
       ].filter(Boolean);
-      message = parts.length ? `Added ${parts.join(", ")} to your career library.` : "Everything in that resume was already in your library.";
+      message = parts.length ? `Added ${parts.join(", ")} to your career library.` : `Everything in that ${result.content ? "file" : "resume"} was already in your library.`;
       if (report.duplicatesSkipped) message += ` Skipped ${report.duplicatesSkipped} duplicate${report.duplicatesSkipped > 1 ? "s" : ""}.`;
       return library;
     });
@@ -97,11 +114,11 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
               }}
             >
               <p className="font-medium">Drop your resume here</p>
-              <p className="mt-1 text-sm text-muted">PDF, Word (.docx) or text</p>
+              <p className="mt-1 text-sm text-muted">PDF, Word (.docx), text, or a career content library (.json)</p>
               <button className="btn btn-primary mt-4" disabled={busy} onClick={() => fileRef.current?.click()}>
                 {busy ? "Reading…" : "Choose a file"}
               </button>
-              <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.md,application/pdf" className="sr-only" aria-label="Resume file" onChange={(e) => e.target.files?.[0] && readFile(e.target.files[0])} />
+              <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.md,.json,application/pdf,application/json" className="sr-only" aria-label="Resume file" onChange={(e) => e.target.files?.[0] && readFile(e.target.files[0])} />
             </div>
           ) : (
             <div>
@@ -131,6 +148,14 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
               ["Achievements", allAchievements(lib!).length],
               ["Skills", lib!.skills.length],
               ["Education & certs", lib!.credentials.length],
+              ...(result.content
+                ? [
+                    ["Projects", lib!.projects.length],
+                    ["Headlines", lib!.headlines.length],
+                    ["Summaries", lib!.summaries.length],
+                    ["Letter paragraphs", lib!.letterParagraphs.length],
+                  ]
+                : []),
             ].map(([k, v]) => (
               <li key={k as string} className="rounded-lg bg-surface-2 px-3 py-2">
                 <p className="text-lg font-semibold tabular-nums">{v}</p>
@@ -138,6 +163,13 @@ export function ImportResume({ open, onClose, onDone }: { open: boolean; onClose
               </li>
             ))}
           </ul>
+          {result.notes && result.notes.length > 0 && (
+            <div className="space-y-1 rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
+              {result.notes.map((n) => (
+                <p key={n}>{n}</p>
+              ))}
+            </div>
+          )}
           {lib!.profile.name && (
             <p className="text-sm text-muted">
               Contact: {[lib!.profile.name, lib!.profile.email, lib!.profile.location].filter(Boolean).join(" · ")}

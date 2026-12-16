@@ -33,61 +33,63 @@ All screenshots use a fictional sample profile.
 
 ## The journey
 
-### Start from the job
-The home screen asks one question: found your next opportunity? Paste the description and go. First-time users can import a resume or enter their experience, but nothing is required up front.
+### Paste a job
+One screen, one box: paste the posting and press Generate. There is no wizard. First-time users can import a resume or add a role by hand, and a short checklist shows what helps next.
 
-<img src="docs/screenshots/home.png" alt="Home screen with a pasted job description" width="100%" />
+<img src="docs/screenshots/home.png" alt="Paste a job description on the New screen" width="100%" />
+
+The packet opens straight away in five stages, with the fit score, resume shape and send buttons always beside it.
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### 1 · The opportunity
-Title, company, skills, requirements, years and education, sorted into required, part of the role, and nice to have. Fix anything that looks wrong, or just continue. The original posting is kept.
+### 01 · Posting
+What they asked for: role, company, level and years, then requirements sorted into required, nice to have and what you'd do, plus the keywords.
 
-<img src="docs/screenshots/step-job.png" alt="Step 1: what Elevé understood from the job" />
+<img src="docs/screenshots/step-posting.png" alt="Stage 1: what the posting asks for" />
 
 </td>
 <td width="50%" valign="top">
 
-### 2 · Your matches
-Each requirement is matched to roles, achievements and projects from your library, with the reason shown. Strong matches, partial ones, transferable skills and honest gaps. Confirm what fits, dismiss what doesn't.
+### 02 · Match
+The fit score with its formula in full, and every requirement listed as shown, partly shown or missing, with the reason. Gaps are listed, never papered over.
 
-<img src="docs/screenshots/step-matches.png" alt="Step 2: evidence-backed matches" />
+<img src="docs/screenshots/step-match.png" alt="Stage 2: shown, partly and missing requirements" />
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### 3 · Build your story
-One question at a time about what's missing. Pick an existing achievement, write a new one, or skip. Nothing is ever added that you didn't write, and new examples can be saved for next time.
+### 03 · Resume
+Your lines, ranked for this job. Edit on the document itself: tap any line to swap in another from the same role, reword, hide or move it, with undo.
 
-<img src="docs/screenshots/step-story.png" alt="Step 3: targeted questions about gaps" />
+<img src="docs/screenshots/step-resume.png" alt="Stage 3: the tailored resume, editable in place" />
 
 </td>
 <td width="50%" valign="top">
 
-### 4 · Refine your resume
-Summary, experience, skills, projects and education, one section at a time, with strengths, suggestions and an "Improve this section" option that is only offered when it helps.
+### 04 · Letter
+A cover letter built from your own paragraphs and resume lines. Labels show where each paragraph came from; they aren't in the files.
 
-<img src="docs/screenshots/step-refine.png" alt="Step 4: section-by-section refinement" />
+<img src="docs/screenshots/step-letter.png" alt="Stage 4: the cover letter with source labels" />
 
 </td>
 </tr>
 </table>
 
-### 5 · Review and export
-A preview, alignment from start to finish, the requirements you support and the gaps that remain, format checks, and ATS-friendly PDF, Word and text exports. Each export saves a version and marks the application Ready.
+### 05 · Send
+Download both PDFs, Word files, open an email with the letter as the message, or copy either one. Once it's out, save it with the exact files you sent.
 
-<img src="docs/screenshots/step-review.png" alt="Step 5: review, scores and export" width="100%" />
+<img src="docs/screenshots/step-send.png" alt="Stage 5: send as PDF, Word, email or copy" width="100%" />
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### Career library
-Roles, achievements, projects, skills, education and certifications, kept as canonical facts, separate from the wording you tailor for each job. Duplicates are detected, and you can see where each achievement was used.
+### Library
+Everything a packet can use: contact details, roles and their lines, projects, skills, education, headlines and letter paragraphs. Write each thing once; Elevé picks what fits each job and never adds what isn't there.
 
 <img src="docs/screenshots/library.png" alt="Career library" />
 
@@ -95,9 +97,9 @@ Roles, achievements, projects, skills, education and certifications, kept as can
 <td width="50%" valign="top">
 
 ### Applications
-Every application with its status (Draft, Ready, Applied, Interviewing, Offer, Closed), ready to pick up where you left off.
+Every job you've saved or sent, frozen exactly as it went out, on a board by status (Saved, Applied, Interviewing, Offer, Rejected, Withdrawn) with search and notes.
 
-<img src="docs/screenshots/applications.png" alt="Application history" />
+<img src="docs/screenshots/applications.png" alt="Applications board" />
 
 </td>
 </tr>
@@ -116,6 +118,8 @@ A native SwiftUI app runs the same engine (in JavaScriptCore) and the same five 
 
 ### ATS scanner
 Already have a resume file? Drop in a PDF or Word resume and a posting to see a score and suggested fixes. The file is read in your browser and never uploaded. [Try it](https://eleve.cyclebyte.dev/scan/).
+
+<img src="docs/screenshots/scanner.png" alt="Free ATS scanner" width="100%" />
 
 ## Scores you can read
 
@@ -188,6 +192,7 @@ npm run lint       # type-check
 npm run build      # static site in ./out
 npm start          # serve ./out locally
 npm run e2e        # browser journeys against ./out (needs Playwright + Chromium)
+npm run screenshots # regenerate docs/screenshots from ./out
 ```
 
 Requires Node.js 22+. The iPhone app lives in [`ios/`](ios/README.md) (Xcode on a Mac), with its own setup and TestFlight steps.

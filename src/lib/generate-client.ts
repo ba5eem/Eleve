@@ -69,7 +69,12 @@ export async function generateInBackground(posting: string, library: CareerLibra
 let last: { key: string; outcome: GenerateOutcome } | null = null;
 
 const keyOf = (posting: string, library: CareerLibrary, options?: GenerateOptions) =>
-  JSON.stringify([posting, library.updatedAt, library.roles.length, library.skills.length, options?.title ?? "", options?.company ?? "", options?.url ?? ""]);
+  JSON.stringify([posting, library.updatedAt, library.roles.length, library.skills.length, options?.title ?? "", options?.company ?? "", options?.url ?? "", options?.ignored ?? []]);
+
+/** Forget the cached result (after erasing everything). */
+export function clearPacketCache(): void {
+  last = null;
+}
 
 /** The cached result for these inputs, if the last run had them. */
 export function cachedPacket(posting: string, library: CareerLibrary, options?: GenerateOptions): GenerateOutcome | null {

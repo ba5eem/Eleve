@@ -22,13 +22,18 @@ struct RootView: View {
         case .ready:
             NavigationStack(path: $router.path) {
                 HomeView()
+                    .keyboardDoneButton()
                     .navigationDestination(for: Route.self) { route in
-                        switch route {
-                        case .packet(let request): PacketScreen(request: request).id(request)
-                        case .library: LibraryScreen()
-                        case .importResume: LibraryScreen(startImport: true)
-                        case .applications: ApplicationsScreen()
+                        Group {
+                            switch route {
+                            case .packet(let request): PacketScreen(request: request).id(request)
+                            case .library: LibraryScreen()
+                            case .importResume: LibraryScreen(startImport: true)
+                            case .restoreBackup: LibraryScreen(startRestore: true)
+                            case .applications: ApplicationsScreen()
+                            }
                         }
+                        .keyboardDoneButton()
                     }
             }
             .tint(Theme.accent)

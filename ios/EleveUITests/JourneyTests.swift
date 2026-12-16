@@ -107,6 +107,32 @@ final class JourneyTests: XCTestCase {
         expectText("Undid: Hid")
     }
 
+    /// When the resume is done, Send shows the ATS scan's score, and tapping it shows the checks.
+    func testSendShowsTheATSScan() {
+        launch("-resetData", "-demo", "-demoSample", "-demoStage", "send")
+        let summary = app.buttons["ScanSummary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 20), "Send shows no ATS scan")
+        XCTAssertTrue(summary.label.hasPrefix("ATS scan "), summary.label)
+        reveal(summary)
+        summary.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ScanScore"].firstMatch.waitForExistence(timeout: 10))
+        expectText("Keyword match with the job posting")
+    }
+
+    /// The keyboard has a button that puts it away.
+    func testKeyboardCanBeHidden() {
+        launch("-resetData", "-demoSample")
+        let posting = app.textViews["Posting"].firstMatch
+        XCTAssertTrue(posting.waitForExistence(timeout: 10))
+        posting.tap()
+        // The bar above the keyboard shows even when the simulator uses the Mac's keyboard.
+        let hide = app.buttons["HideKeyboard"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 5), "No button to hide the keyboard")
+        hide.tap()
+        XCTAssertTrue(hide.waitForNonExistence(timeout: 5), "Typing didn't end")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard stayed up")
+    }
+
     /// No career information yet: Generate asks for experience first, and the posting waits.
     func testFirstTimeUserAddsExperienceBeforeGenerating() {
         launch("-resetData", "-demoPrefill")

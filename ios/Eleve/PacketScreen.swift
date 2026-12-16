@@ -76,7 +76,7 @@ struct PacketScreen: View {
                     if let via = model.offer { SaveOffer(via: via, existing: model.applicationID != nil, save: save, dismiss: { model.offer = nil }) }
                     StageTabs(selection: $model.stage)
                         .id("stages")
-                    panel(view)
+                    panel(view) { withAnimation { scroller.scrollTo("scan", anchor: .top) } }
                         .id(model.stage)
                         .transition(.opacity.combined(with: .offset(y: 4)))
                     FitTile(score: view.score, change: view.change, count: model.changeCount) {
@@ -84,6 +84,8 @@ struct PacketScreen: View {
                         withAnimation { scroller.scrollTo("stages", anchor: .top) }
                     }
                     ShapeTile(score: view.score)
+                    ScanTile(scan: view.scan)
+                        .id("scan")
                     quickSend(view)
                 }
                 .padding(.horizontal, Theme.pagePadding)
@@ -120,7 +122,7 @@ struct PacketScreen: View {
     }
 
     @ViewBuilder
-    private func panel(_ view: PacketView) -> some View {
+    private func panel(_ view: PacketView, showScan: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             switch model.stage {
             case .posting: PostingStage(view: view, posting: model.posting, url: model.url)
@@ -140,7 +142,7 @@ struct PacketScreen: View {
                     FrozenText(title: "Cover letter", text: view.letter)
                 }
             case .send:
-                SendStage(frozen: view.frozen != nil, busy: model.busy, action: send, copy: copy(resume:))
+                SendStage(frozen: view.frozen != nil, scan: view.scan, busy: model.busy, showScan: showScan, action: send, copy: copy(resume:))
             }
             StageFooter(stage: $model.stage)
         }
@@ -494,7 +496,9 @@ private struct MatchStage: View {
 
 private struct SendStage: View {
     let frozen: Bool
+    let scan: PacketView.Scan
     let busy: SendVia?
+    let showScan: () -> Void
     let action: (SendVia) -> Void
     let copy: (_ resume: Bool) -> Void
 
@@ -504,6 +508,7 @@ private struct SendStage: View {
             Text(frozen ? "This is the packet as it was sent. Sending again uses the same files." : "Once it's out, you can save it with the exact files you sent.")
                 .scaledFont(size: 14).foregroundStyle(Theme.muted)
                 .padding(.bottom, 6)
+            ScanSummary(scan: scan, open: showScan)
             row("PDFs", "Resume and letter, to save to Files or share", .pdf, primary: true)
             row("Word", "Both as .docx, if you want to edit first", .docx)
             row("Email", "Your mail app, with the letter as the message", .email)
@@ -629,6 +634,115 @@ private struct ShapeTile: View {
         }
         .tile(Theme.stResume, padding: 20)
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: ATS scan
+
+private func scanTone(_ status: String) -> (fg: Color, bg: Color, icon: String, word: String) {
+    switch status {
+    case "pass": (Theme.good, Theme.goodSoft, "checkmark.circle.fill", "Passed")
+    case "warn": (Theme.warn, Theme.warnSoft, "exclamationmark.triangle.fill", "Could be better")
+    default: (Theme.bad, Theme.badSoft, "xmark.circle.fill", "Needs a fix")
+    }
+}
+
+private func toFix(_ scan: PacketView.Scan) -> Int { scan.checks.filter { $0.status != "pass" }.count }
+
+/// The scan's score in one line, before sending: tap for the checks.
+private struct ScanSummary: View {
+    let scan: PacketView.Scan
+    let open: () -> Void
+
+    var body: some View {
+        let tone = Theme.tone(for: scan.score)
+        let fix = toFix(scan)
+        Button(action: open) {
+            HStack(spacing: 12) {
+                Text("\(scan.score)").displayFont(size: 30).monospacedDigit().foregroundStyle(tone.fg)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("ATS scan: \(scan.grade)").scaledFont(size: 15, weight: .semibold)
+                    Text(fix == 0 ? "Every check passed. Ready to send." : "\(plural(fix, "thing")) to look at before you send.")
+                        .scaledFont(size: 13).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").accessibilityHidden(true)
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 60)
+            .background(tone.bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("ATS scan \(scan.score) out of 100, \(scan.grade)")
+        .accessibilityHint("Shows each check")
+        .accessibilityIdentifier("ScanSummary")
+        .padding(.bottom, 6)
+    }
+}
+
+/// The web ATS scanner's checks, run on the resume as it will be sent.
+private struct ScanTile: View {
+    let scan: PacketView.Scan
+    @State private var showPassed = false
+
+    var body: some View {
+        let tone = Theme.tone(for: scan.score)
+        let open = scan.checks.filter { $0.status != "pass" }
+        let passed = scan.checks.filter { $0.status == "pass" }
+        VStack(alignment: .leading, spacing: 10) {
+            SectionLabel("ATS scan")
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("\(scan.score)").displayFont(size: 40).monospacedDigit().contentTransition(.numericText())
+                Text(scan.grade)
+                    .scaledFont(size: 14, weight: .semibold)
+                    .foregroundStyle(tone.fg)
+                    .padding(.horizontal, 10).padding(.vertical, 3)
+                    .background(tone.bg, in: Capsule())
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("ATS scan \(scan.score) out of 100, \(scan.grade)")
+            .accessibilityIdentifier("ScanScore")
+            Text("The same checks as the free ATS scanner on the web, run on this resume's text as a parser reads it\(scan.keywordScore.map { ", with \($0)% of the posting's keywords found" } ?? ""). It updates as you edit.")
+                .scaledFont(size: 13).foregroundStyle(Theme.muted)
+            if !scan.missingKeywords.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionLabel("Keywords not on the resume · \(scan.missingKeywords.count)")
+                    ChipFlow { ForEach(scan.missingKeywords, id: \.self) { Chip($0, kind: .role) } }
+                    Text("Only add one if you have the experience: put it in your library and it can come in.")
+                        .scaledFont(size: 12).foregroundStyle(Theme.muted)
+                }
+            }
+            ForEach(open) { row($0) }
+            if !passed.isEmpty {
+                DisclosureGroup(isExpanded: $showPassed) {
+                    VStack(alignment: .leading, spacing: 8) { ForEach(passed) { row($0) } }.padding(.top, 8)
+                } label: {
+                    Text("\(plural(passed.count, "check")) passed").scaledFont(size: 15, weight: .semibold).foregroundStyle(Theme.text)
+                }
+                .tint(Theme.text)
+            }
+            Text("Fixed rules, shown in full. Not a prediction of how any employer's system ranks you.")
+                .scaledFont(size: 12).foregroundStyle(Theme.muted)
+        }
+        .tile(Theme.sand, padding: 20)
+    }
+
+    private func row(_ c: PacketView.ScanCheck) -> some View {
+        let t = scanTone(c.status)
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: t.icon).foregroundStyle(t.fg).scaledFont(size: 16).padding(.top, 1).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(c.label).scaledFont(size: 15, weight: .semibold)
+                Text(c.detail).scaledFont(size: 13).foregroundStyle(Theme.muted)
+                if let tip = c.tip { Text(tip).scaledFont(size: 13).foregroundStyle(t.fg) }
+            }
+            Spacer(minLength: 0)
+        }
+        .washed(padding: 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(t.word): \(c.label). \(c.detail) \(c.tip ?? "")")
     }
 }
 

@@ -294,6 +294,7 @@ private struct EditSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
             .navigationTitle(navTitle)
+            .keyboardDoneButton()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }

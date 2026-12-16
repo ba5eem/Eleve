@@ -69,3 +69,20 @@ export function fromLink(hash: string): LinkedPosting | null {
   if (!title && !posting) return null;
   return { title, company, posting, url };
 }
+
+/**
+ * A posting from the address fragment, ready for the paste screen: the title (and company)
+ * goes on top unless the text already starts with it, and the note says where it came from.
+ */
+export function linkedToIncoming(job: LinkedPosting): Incoming {
+  const head = [job.title, job.company].filter(Boolean).join(" at ");
+  const posting = head && !job.posting.toLowerCase().includes(job.title.toLowerCase()) ? `${head}\n\n${job.posting}`.trim() : job.posting || head;
+  const words = posting.split(/\s+/).filter(Boolean).length;
+  const note =
+    words >= 15
+      ? "Opened from Borderless. Check it's the whole posting, then generate."
+      : job.url
+        ? "Only the job title came through. Open the posting, copy its text and paste it here. The link is kept for reference."
+        : "Opened from Borderless, but it's short. Paste the full posting if you have it.";
+  return { posting, url: job.url, note };
+}

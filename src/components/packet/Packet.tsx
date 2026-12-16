@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApplications, useCareer, useReady } from "@/lib/store";
+import { allAchievements, type CareerLibrary } from "@/lib/engine/career";
 import { useSession } from "@/lib/state/session";
 import { createApplication, draftToResume, freezePacket, setStatus, type AppStatus, type Application } from "@/lib/engine/application";
 import { addHeadline, addSummary, addWording } from "@/lib/engine/library-ops";
@@ -127,7 +128,9 @@ function PacketFor({ id }: { id: string | null }) {
 
   const view: View | null = useMemo(() => {
     if (frozen && app) {
-      const job = parseJob(app.job.posting, app.ignored);
+      const parsed = parseJob(app.job.posting, app.ignored);
+      // The user's corrections to the title and company still apply once the packet is frozen.
+      const job = { ...parsed, title: app.job.title || parsed.title, company: app.job.company || parsed.company };
       return { job, resume: frozen.resume, letter: frozen.letter, score: scoreResume(frozen.resume, job), matched: null, seniority: null, generated: null, edits: null };
     }
     if (!generated || !edits || !build) return null;
@@ -267,9 +270,19 @@ function PacketFor({ id }: { id: string | null }) {
   const pdf = () =>
     run("pdf", async () => {
       const { printed } = await downloadResume(view.resume, "pdf");
-      saveBlob(await letterPdfBlob(view.letter, view.resume), letterFileName(view.resume, "pdf"));
-      if (printed) {
-        toast(printed);
+      let letterAsWord = !!printed;
+      if (!printed) {
+        try {
+          saveBlob(await letterPdfBlob(view.letter, view.resume), letterFileName(view.resume, "pdf"));
+        } catch (e) {
+          if (!(e instanceof PdfNeedsPrintError)) throw e;
+          letterAsWord = true;
+        }
+      }
+      // A letter the PDF maker can't draw goes out as a Word file, which keeps every character.
+      if (letterAsWord) saveBlob(await letterDocxBlob(view.letter, view.resume), letterFileName(view.resume, "docx"));
+      if (printed || letterAsWord) {
+        toast(printed ? `${printed} The letter was saved as a Word file.` : "Your letter uses characters the PDF maker can't draw, so it was saved as a Word file.");
         return false;
       }
     });
@@ -392,8 +405,14 @@ function PacketFor({ id }: { id: string | null }) {
                 summaries={view.generated.alternatives.summaries}
                 onChange={(draft, label) => commit({ ...view.edits!, draft }, label)}
                 onKeep={(what, text) => {
-                  setLibrary((l) => (what.kind === "line" ? addWording(l, what.sourceId, text, app?.id ?? "") : what.kind === "headline" ? addHeadline(l, text, view.job.title) : addSummary(l, text, view.job.title)));
-                  toast(what.kind === "line" ? "Kept in your library as another wording of that line." : `Added to your ${what.kind === "headline" ? "headlines" : "summaries"}.`);
+                  const keep = (l: CareerLibrary) => (what.kind === "line" ? addWording(l, what.sourceId, text, app?.id ?? "") : what.kind === "headline" ? addHeadline(l, text, view.job.title) : addSummary(l, text, view.job.title));
+                  // Only say it was kept when it was: a near-identical wording is already there otherwise.
+                  const size = (l: CareerLibrary) => l.headlines.length + l.summaries.length + allAchievements(l).reduce((n, x) => n + x.achievement.variants.length, 0);
+                  const before = useCareer.getState().library;
+                  const added = size(keep(before)) > size(before);
+                  if (added) setLibrary(keep);
+                  const where = what.kind === "line" ? "as another wording of that line" : `in your ${what.kind === "headline" ? "headlines" : "summaries"}`;
+                  toast(added ? (what.kind === "line" ? "Kept in your library as another wording of that line." : `Added to your ${what.kind === "headline" ? "headlines" : "summaries"}.`) : `A wording much like this one is already in your library ${where}, so nothing was added.`);
                 }}
               />
             ) : (

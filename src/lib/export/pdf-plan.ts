@@ -9,6 +9,13 @@
  *   Japanese, Korean, Arabic, Hebrew, Indic and others, or leftover combining
  *   marks). The browser's own print-to-PDF draws these with system fonts.
  */
+/** The text needs scripts the PDF maker can't draw; use the print dialog or another format. */
+export class PdfNeedsPrintError extends Error {
+  constructor(public chars: string[]) {
+    super(`The PDF maker can't draw: ${chars.join(" ")}`);
+  }
+}
+
 export type PdfPlan = { kind: "standard" } | { kind: "unicode" } | { kind: "print"; chars: string[] };
 
 const CP1252_EXTRA = new Set([..."€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ"]);

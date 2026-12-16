@@ -858,8 +858,11 @@ test("CJK print without a saved file offers no save (RE-06)", async () => {
   await page.getByLabel("Full name").fill("李小龍");
   await page.getByLabel("Full name").blur();
   await generate(page, PLATFORM);
+  const download = page.waitForEvent("download");
   await page.locator("aside").getByRole("button", { name: "Download PDFs" }).click();
   await page.getByText(/In the print dialog/).waitFor();
+  // The letter isn't sent as a garbled PDF; it comes as a Word file that keeps the name (M3-01).
+  assert.match((await download).suggestedFilename(), /cover-letter\.docx$/);
   assert.match(await page.evaluate(() => window.printedResume), /李小龍/);
   await page.waitForTimeout(300);
   assert.equal(await page.getByRole("region", { name: "Save this application" }).count(), 0);

@@ -419,6 +419,8 @@ export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { 
   }
   for (const v of incoming.summaries) if (!lib.summaries.some((x) => similarity(x.text, v.text) >= 0.9)) lib.summaries.push(v);
   for (const v of incoming.headlines) if (!lib.headlines.some((x) => normalizeText(x.text) === normalizeText(v.text))) lib.headlines.push(v);
+  lib.letterParagraphs ??= [];
+  for (const v of incoming.letterParagraphs ?? []) if (!lib.letterParagraphs.some((x) => similarity(x.text, v.text) >= 0.9)) lib.letterParagraphs.push(v);
   lib.roles = sortRoles(lib.roles);
   lib.updatedAt = Date.now();
   return { library: lib, report };

@@ -226,6 +226,34 @@ test("a stale tab cannot write after an erase it never hears about (RE-01)", asy
   }
 });
 
+test("a stale tab cannot write a snapshot after an erase it never hears about (M1-02)", async () => {
+  const context = await newContext();
+  try {
+    await context.addInitScript(() => Object.defineProperty(window, "BroadcastChannel", { value: undefined }));
+    const a = await context.newPage();
+    await a.goto(`${BASE}/privacy/`);
+    await idbPut(a, CAREER, JSON.stringify({ state: { library: { profile: { name: "Erased person" }, skills: ["Go"] }, migrated: true }, version: 2, rev: 1 }));
+    await a.goto(`${BASE}/library/`);
+    await a.getByLabel("Full name").waitFor();
+    const b = await openLibrary(context);
+    assert.equal(await b.getByLabel("Full name").inputValue(), "Erased person");
+
+    a.once("dialog", (d) => d.accept());
+    await a.getByRole("button", { name: "Erase everything…" }).click();
+    await a.getByText("Everything was erased. You're starting fresh.").waitFor();
+
+    b.once("dialog", (d) => d.accept());
+    const backup = JSON.stringify({ app: "eleve", version: 3, library: { version: 2, profile: { name: "" }, roles: [], skills: ["Rust"] }, applications: [] });
+    await b.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+    await settle(b);
+    const all = await idbAll(a);
+    assert.equal(all["eleve:snapshots:v1"], undefined, "no snapshot written by the stale tab");
+    assert.doesNotMatch(JSON.stringify(all), /Erased person/);
+  } finally {
+    await context.close();
+  }
+});
+
 test("older pending writes survive the upgrade (RE-02)", async () => {
   const context = await newContext();
   try {

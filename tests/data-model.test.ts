@@ -12,9 +12,9 @@ import {
   statusSince,
 } from "../src/lib/engine/application.ts";
 import { backupProblem, BACKUP_VERSION, makeBackup, normalizeApplication, readBackup } from "../src/lib/engine/backup.ts";
-import { emptyLibrary, normalizeLibrary } from "../src/lib/engine/career.ts";
+import { emptyLibrary, mergeLibraries, normalizeLibrary } from "../src/lib/engine/career.ts";
 import { addLetterParagraph, removeLetterParagraph, updateLetterParagraph } from "../src/lib/engine/library-ops.ts";
-import { addSnapshot, readSnapshots, SNAPSHOT_LIMIT } from "../src/lib/engine/snapshots.ts";
+import { addSnapshot, hasContent, readSnapshots, SNAPSHOT_LIMIT } from "../src/lib/engine/snapshots.ts";
 import { sampleLibrary, PLATFORM_POSTING } from "../src/lib/engine/samples.ts";
 import { sampleResume } from "../src/lib/sample.ts";
 import { createStores } from "../src/lib/state/stores.ts";
@@ -163,4 +163,25 @@ test("stores saved at schema 2 load and convert their statuses", async () => {
   assert.equal(apps[0].statusLog?.[0].status, "rejected");
   assert.equal(useCareer.getState().library.roles.length, sampleLibrary().roles.length);
   assert.deepEqual(useCareer.getState().library.letterParagraphs, []);
+});
+
+test("restoring a backup keeps cover letter paragraphs and skips near-duplicates (#90)", () => {
+  let lib = addLetterParagraph(emptyLibrary(), "I led the move from a monolith to services on Kubernetes, cutting deploy time from an hour to eight minutes.", "body");
+  const restored = readBackup(JSON.parse(JSON.stringify(makeBackup(lib, [], new Date(0)))))!;
+  assert.equal(restored.library.letterParagraphs.length, 1);
+  const merged = mergeLibraries(emptyLibrary(), restored.library).library;
+  assert.equal(merged.letterParagraphs.length, 1);
+  lib = addLetterParagraph(emptyLibrary(), "I led the move from a monolith to services on Kubernetes, cutting deploy time from an hour to eight minutes!", "body");
+  assert.equal(mergeLibraries(lib, restored.library).library.letterParagraphs.length, 1);
+});
+
+test("snapshots count any library content and keep unique ids at the limit (#94)", () => {
+  assert.equal(hasContent(emptyLibrary()), false);
+  const lib = emptyLibrary();
+  lib.profile.email = "a@b.c";
+  assert.equal(hasContent(lib), true);
+  assert.equal(hasContent(addLetterParagraph(emptyLibrary(), "Hello there, I am writing to apply.", "opening")), true);
+  let list: ReturnType<typeof addSnapshot> = [];
+  for (let i = 0; i < SNAPSHOT_LIMIT + 3; i++) list = addSnapshot(list, lib, [], "import", 1000);
+  assert.equal(new Set(list.map((s) => s.id)).size, list.length);
 });

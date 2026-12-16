@@ -324,11 +324,11 @@ export function bestSummary(lib: CareerLibrary, job: JobProfile): string {
  * the most recent title, years of experience computed from role dates,
  * skills that have evidence, and the strongest achievement.
  */
-export function suggestedSummary(lib: CareerLibrary, job: JobProfile, report: MatchReport): string {
+export function suggestedSummary(lib: CareerLibrary, job: JobProfile, report: MatchReport, now = new Date()): string {
   const roles = sortRoles(lib.roles);
   const title = lib.headlines[0]?.text || roles[0]?.title || "";
   if (!title && !roles.length) return "";
-  const years = Math.floor(yearsOfExperience(lib.roles));
+  const years = Math.floor(yearsOfExperience(lib.roles, now));
   const weight = (s: string) => job.keywords.find((k) => k.term === s)?.weight ?? 0;
   const shown = report.matchingSkills
     .filter((s) => report.requirements.some((m) => m.evidence.some((e) => e.skill === s && e.strength === "exact" && e.kind !== "skill")))

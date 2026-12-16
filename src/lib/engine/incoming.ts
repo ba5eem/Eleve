@@ -45,3 +45,27 @@ export function fromFile(name: string, text: string): Incoming {
   const posting = text.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   return { posting, url: "", note: posting ? `Read from ${name}. Check it's the job posting, then generate.` : `${name} had no text Elevé could read.` };
 }
+
+export interface LinkedPosting {
+  title: string;
+  company: string;
+  posting: string;
+  url: string;
+}
+
+/**
+ * A posting handed over in the address fragment, e.g. by Borderless's "Open in Elevé":
+ * `/scan#title=…&company=…&url=…&jd=…`. The fragment never reaches a server.
+ * Only an http(s) link is kept; nothing is fetched.
+ */
+export function fromLink(hash: string): LinkedPosting | null {
+  const params = new URLSearchParams(hash.replace(/^#/, ""));
+  const get = (k: string, max: number) => (params.get(k) ?? "").trim().slice(0, max);
+  const title = get("title", 200);
+  const company = get("company", 200);
+  const posting = get("jd", 50000).replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n");
+  const raw = get("url", 2000);
+  const url = /^https?:\/\//i.test(raw) ? raw : "";
+  if (!title && !posting) return null;
+  return { title, company, posting, url };
+}

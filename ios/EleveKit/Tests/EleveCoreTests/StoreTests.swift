@@ -642,7 +642,7 @@ private func tempDir() -> URL {
         try await store.goStep(a, .story)
         let rows = try await store.applicationRows()
         #expect(rows.count == 2)
-        #expect(rows.first { $0.id == a }?.detail.contains("step 3 of 5") == true)
+        #expect(rows.first { $0.id == a }?.detail.contains("not sent yet") == true)
 
         let backup = try await store.backupJSON()
         try await store.deleteApplication(b)

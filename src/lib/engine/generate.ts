@@ -7,7 +7,7 @@ import { KIND_WEIGHT, parseJob, type JobProfile } from "./job.ts";
 import { matchCareer, type MatchReport } from "./match.ts";
 import { scoreResume, type ScoreBreakdown } from "./score.ts";
 import { mentions } from "./skills.ts";
-import { hasNumber, similarity, tokens, words } from "./text.ts";
+import { hasNumber, similarity, stem, tokens, words } from "./text.ts";
 
 /**
  * One-shot generation: a pasted posting and the career library in, a
@@ -154,6 +154,13 @@ function expand(text: string): string {
 
 const termsOf = (text: string) => tokens(expand(text));
 
+/**
+ * Long words as written, each with the term it stems to. A typo can stop a
+ * suffix from stemming ("deploymnet" stays whole while "deployment" becomes
+ * "deploy"), so typo matching compares the words as written, not their stems.
+ */
+const rawLongWords = (text: string) => words(expand(text)).filter((x) => x.length >= 6 && !/\d/.test(x)).map((x) => ({ word: x, term: stem(x) }));
+
 /** Damerau-style check: equal, or one insertion, deletion, substitution or swap apart. Only for words of six letters or more. */
 export function fuzzyEqual(a: string, b: string): boolean {
   if (a === b) return true;
@@ -173,6 +180,8 @@ interface Weights {
   terms: Map<string, number>;
   /** Long terms, for fuzzy lookups. */
   long: string[];
+  /** Long posting words as written → the term they count as. */
+  raw: Map<string, string>;
 }
 
 function postingWeights(job: JobProfile, corpus: string[]): Weights {
@@ -185,7 +194,9 @@ function postingWeights(job: JobProfile, corpus: string[]): Weights {
   job.requirements.forEach((r) => {
     for (const t of termsOf(r.text)) terms.set(t, (terms.get(t) ?? 0) + KIND_WEIGHT[r.kind] * idf(t));
   });
-  return { terms, long: [...terms.keys()].filter((t) => t.length >= 6) };
+  const raw = new Map<string, string>();
+  for (const r of job.requirements) for (const { word, term } of rawLongWords(r.text)) if (terms.has(term)) raw.set(word, term);
+  return { terms, long: [...terms.keys()].filter((t) => t.length >= 6), raw };
 }
 
 /** Weighted share of posting vocabulary a line uses, with fuzzy matches counting 80%. */
@@ -208,6 +219,16 @@ function wordingScore(text: string, w: Weights): { score: number; hits: string[]
         got += w.terms.get(near)! * 0.8;
         hits.push(near);
       }
+    }
+  }
+  // Typos inside a suffix: compare the words as written.
+  for (const { word, term } of rawLongWords(text)) {
+    if (w.terms.has(term) || hits.some((h) => h === term)) continue;
+    let near: string | undefined;
+    for (const [pw, pt] of w.raw) if (fuzzyEqual(pw, word)) { near = pt; break; }
+    if (near && !hits.includes(near)) {
+      got += w.terms.get(near)! * 0.8;
+      hits.push(near);
     }
   }
   return { score: got / Math.sqrt(Math.max(4, seen.size)), hits };
@@ -377,19 +398,33 @@ function buildLetter(lib: CareerLibrary, job: JobProfile, ranked: Ranked[], pick
     blocks.push({ id: uid(), part: "opening", text: `I'm applying for the ${role} position${company ? ` at ${company}` : ""}.${facts}`, source: "template" });
   }
 
+  // Body: the user's own paragraphs that fit, then their strongest resume lines
+  // that fit, then, for a posting that little matches, their other paragraphs
+  // and resume lines, so a letter is never just an opening and a closing.
   const bodies = alternatives.body.filter((b) => b.relevance > 0).slice(0, 2);
   for (const b of bodies) blocks.push({ id: uid(), part: "body", text: fillPlaceholders(b.text, job), source: "library", sourceId: b.id });
-  if (bodies.length < 2) {
-    const roleById = new Map(lib.roles.map((r) => [r.id, r]));
+  const roleById = new Map(lib.roles.map((r) => [r.id, r]));
+  const used = new Set<string>();
+  let last = "";
+  const fromResume = (minRel: number) => {
+    const need = 2 - blocks.filter((b) => b.part === "body").length;
+    if (need <= 0) return;
     // Strongest achievements already on the resume, from different requirements.
-    const pool = ranked.filter((r) => picked.has(r.a.id) && r.rel > 0).map((r) => ({ ...r, text: r.a.text }));
-    let last = "";
-    for (const r of pickMMR(pool, 2 - bodies.length, new Set(), 0.8)) {
+    const pool = ranked.filter((r) => picked.has(r.a.id) && r.rel >= minRel && !used.has(r.a.id)).map((r) => ({ ...r, text: r.a.text }));
+    for (const r of pickMMR(pool, need, new Set(), 0.8)) {
       const role = roleById.get(r.ownerId);
       blocks.push({ id: uid(), part: "body", text: paragraphFromAchievement(r.a, role, !!role && last === r.ownerId), source: "resume", sourceId: r.a.id });
+      used.add(r.a.id);
       last = r.ownerId;
     }
+  };
+  fromResume(Number.MIN_VALUE);
+  for (const b of alternatives.body) {
+    if (blocks.filter((x) => x.part === "body").length >= 2) break;
+    if (bodies.includes(b)) continue;
+    blocks.push({ id: uid(), part: "body", text: fillPlaceholders(b.text, job), source: "library", sourceId: b.id });
   }
+  fromResume(0);
 
   const closing = alternatives.closing[0];
   if (closing) blocks.push({ id: uid(), part: "closing", text: fillPlaceholders(closing.text, job), source: "library", sourceId: closing.id });
@@ -479,7 +514,7 @@ export function generate(posting: string, library: CareerLibrary, opts: Generate
   const recent = sortRoles(lib.roles)[0];
   const draft: Draft = {
     headline: headlines[0]?.text ?? recent?.title ?? "",
-    summary: summaries[0]?.text ?? suggestedSummary(lib, job, report),
+    summary: summaries[0]?.text ?? suggestedSummary(lib, job, report, now),
     roles,
     projects,
     skills: orderSkills(lib, job, report),

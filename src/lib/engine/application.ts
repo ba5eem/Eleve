@@ -1,3 +1,4 @@
+import type { Letter } from "./generate.ts";
 import type { Resume } from "../types.ts";
 import { uid } from "../resume.ts";
 import { ACTION_VERBS } from "../ats.ts";
@@ -155,8 +156,13 @@ const DAY = 86_400_000;
  * A gentle, optional nudge for applications that have been waiting a while.
  * Suggestions only; nothing here predicts an outcome.
  */
+/** When the application's current wait started: its status change, or for a saved packet with no log, when it was frozen. */
+export function waitingSince(app: Application): number | null {
+  return statusSince(app) ?? (app.status === "saved" ? app.sent?.at ?? null : null);
+}
+
 export function followUpHint(app: Application, now = Date.now()): string | null {
-  const since = statusSince(app);
+  const since = waitingSince(app);
   if (since == null) return null;
   const days = Math.floor((now - since) / DAY);
   if (app.status === "applied" && days >= 7) return `Applied ${days} days ago. A short, polite follow-up is often welcome.`;
@@ -185,6 +191,8 @@ export interface Application {
   /** Requirement ids the user chose to skip in the story step. */
   skipped: string[];
   draft: Draft | null;
+  /** The cover letter as edited for this application, before it was sent. */
+  letter?: Letter;
   section: ResumeSection;
   reviewed: ResumeSection[];
   /** Score when the application started (library as-is vs this job). */
@@ -321,11 +329,11 @@ export function bestSummary(lib: CareerLibrary, job: JobProfile): string {
  * the most recent title, years of experience computed from role dates,
  * skills that have evidence, and the strongest achievement.
  */
-export function suggestedSummary(lib: CareerLibrary, job: JobProfile, report: MatchReport): string {
+export function suggestedSummary(lib: CareerLibrary, job: JobProfile, report: MatchReport, now = new Date()): string {
   const roles = sortRoles(lib.roles);
   const title = lib.headlines[0]?.text || roles[0]?.title || "";
   if (!title && !roles.length) return "";
-  const years = Math.floor(yearsOfExperience(lib.roles));
+  const years = Math.floor(yearsOfExperience(lib.roles, now));
   const weight = (s: string) => job.keywords.find((k) => k.term === s)?.weight ?? 0;
   const shown = report.matchingSkills
     .filter((s) => report.requirements.some((m) => m.evidence.some((e) => e.skill === s && e.strength === "exact" && e.kind !== "skill")))

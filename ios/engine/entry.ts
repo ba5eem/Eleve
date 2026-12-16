@@ -16,6 +16,7 @@ import * as libraryOps from "../../src/lib/engine/library-ops.ts";
 import * as matching from "../../src/lib/engine/match.ts";
 import * as migrate from "../../src/lib/engine/migrate.ts";
 import * as score from "../../src/lib/engine/score.ts";
+import * as snapshots from "../../src/lib/engine/snapshots.ts";
 import * as samples from "../../src/lib/engine/samples.ts";
 import * as exportText from "../../src/lib/export/text.ts";
 import * as exportHtml from "../../src/lib/export/html.ts";
@@ -484,6 +485,31 @@ api.__restore = ((lib: Lib, apps: App[], text: string) => {
     changed: merged.apps.filter((a) => !apps.includes(a)),
     message: backup.restoreMessage(contents, merged.added, merged.updated),
   };
+}) as Fn;
+
+/**
+ * Add a snapshot of the library and applications to the stored list (the
+ * snapshots file's text, which may be missing or damaged). Returns the new
+ * list, or null when there is nothing worth keeping.
+ */
+api.__snapshot = ((stored: string | null, lib: Lib, apps: App[], reason: snapshots.SnapshotReason) => {
+  if (!snapshots.hasContent(career.normalizeLibrary(lib)) && !apps.length) return null;
+  let list: snapshots.Snapshot[] = [];
+  try {
+    list = snapshots.readSnapshots(stored ? JSON.parse(stored) : []);
+  } catch {
+    list = [];
+  }
+  return snapshots.addSnapshot(list, career.normalizeLibrary(lib), apps, reason);
+}) as Fn;
+
+/** Stored snapshots, newest first, damaged ones dropped. */
+api.__snapshots = ((stored: string | null) => {
+  try {
+    return snapshots.readSnapshots(stored ? JSON.parse(stored) : []);
+  } catch {
+    return [];
+  }
 }) as Fn;
 
 /** Length of an array (0 for anything else), so Swift can walk engine arrays without modelling them. */

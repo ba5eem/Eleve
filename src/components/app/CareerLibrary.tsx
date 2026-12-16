@@ -92,7 +92,7 @@ export function CareerLibraryPage() {
 
   return (
     <div className="grid gap-5 pb-16 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
-      <nav aria-label="Library sections" className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+      <nav aria-label="Library sections" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
         <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:flex-col lg:gap-1 lg:overflow-visible">
           {sections.map((s) => (
             <li key={s.id} className="shrink-0">
@@ -442,7 +442,7 @@ function TagList({ tags, target, inline = false, held: heldBy }: { tags?: string
 
 function Section({ id, title, hint, action, tone = "bg-st-resume", children }: { id: string; title: string; hint?: string; action?: React.ReactNode; tone?: string; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={`tile scroll-mt-6 p-5 sm:p-7 ${tone}`}>
+    <section id={id} aria-labelledby={`${id}-title`} className={`tile scroll-mt-20 p-5 sm:p-7 ${tone}`}>
       <div className="mb-4 flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <h2 id={`${id}-title`} className="display text-[26px] leading-tight">
@@ -514,9 +514,11 @@ function AchievementList({ items, onAdd }: { items: Achievement[]; onAdd: (text:
             {(a.variants.length > 0 || wordingFor === a.id) && (
               <div className="mt-1.5 ml-5 space-y-1.5 border-l-2 border-rule pl-3">
                 {a.variants.map((v, i) => (
-                  <div key={`${a.id}-${i}`} className="flex gap-2">
+                  // Keyed by the wording, not only its place: when emptying one removes it, its delete button
+                  // goes with it instead of staying behind for the next wording.
+                  <div key={`${a.id}-${v.at}-${i}`} className="flex gap-2">
                     <AutoTextarea className="text-sm" aria-label="Other wording" value={v.text} onChange={(t) => setLibrary((l) => setWordingText(l, a.id, i, t))} onBlur={(e) => setLibrary((l) => updateWording(l, a.id, i, e.target.value))} />
-                    <button className="btn-icon opacity-60 hover:opacity-100" aria-label="Delete this wording" onClick={() => setLibrary((l) => removeWording(l, a.id, i))}>
+                    <button className="btn-icon opacity-60 hover:opacity-100" aria-label="Delete this wording" onMouseDown={(e) => e.preventDefault()} onClick={() => setLibrary((l) => removeWording(l, a.id, i, v.at))}>
                       ✕
                     </button>
                   </div>

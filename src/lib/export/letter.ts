@@ -2,7 +2,7 @@ import { version as fontVersion } from "dejavu-fonts-ttf/package.json";
 import type { Resume } from "../types";
 import { fileBaseName } from "../resume";
 import { contactLine } from "./text";
-import { nonStandardChars, pdfSafeText, planPdf } from "./pdf-plan";
+import { nonStandardChars, PdfNeedsPrintError, pdfSafeText, planPdf } from "./pdf-plan";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -33,7 +33,7 @@ async function fetchBase64(path: string): Promise<string> {
   return btoa(bin);
 }
 
-/** A one-column letter PDF with selectable text. Uses DejaVu Sans when the text needs it. */
+/** A one-column letter PDF with selectable text. Uses DejaVu Sans when the text needs it; throws PdfNeedsPrintError when no bundled font can draw it. */
 export async function letterPdfBlob(text: string, r: Resume): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "letter" });
@@ -48,6 +48,8 @@ export async function letterPdfBlob(text: string, r: Resume): Promise<Blob> {
       coverage = null;
     }
     const plan = planPdf(all, coverage);
+    // Never hand back a PDF with characters dropped or garbled.
+    if (plan.kind === "print") throw new PdfNeedsPrintError(plan.chars);
     if (plan.kind === "unicode") {
       const [regular, bold] = await Promise.all([fetchBase64(`/fonts/${fontVersion}/DejaVuSans.ttf`), fetchBase64(`/fonts/${fontVersion}/DejaVuSans-Bold.ttf`)]);
       doc.addFileToVFS("DejaVuSans.ttf", regular);

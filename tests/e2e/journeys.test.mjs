@@ -391,6 +391,36 @@ test("the resume is the editor: tap a line to remove, add back, reword, hide a r
   assert.deepEqual(page.errors, []);
 });
 
+test("an unsent saved application keeps its letter edits after a reload (M4-01)", async () => {
+  const page = await newPage();
+  const now = Date.now();
+  const unsent = {
+    id: "unsent-1", createdAt: now, updatedAt: now, status: "saved", statusLog: [{ status: "saved", at: now }],
+    step: "review", furthest: "review", job: { title: "", company: "", url: "", posting: PLATFORM },
+    ignored: [], confirmed: {}, rejected: [], skipped: [], draft: null, section: "summary", reviewed: [], baseline: null, history: [], versions: [],
+  };
+  await page.goto(`${BASE}/library/`);
+  page.once("dialog", (d) => d.accept());
+  const backup = JSON.stringify({ app: "eleve", version: 3, library: sampleLibrary(), applications: [unsent] });
+  await page.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+  await page.getByText(/Restored your career library/).waitFor();
+  await page.goto(`${BASE}/packet/?id=unsent-1`);
+  await page.getByRole("tab", { name: /Resume/ }).waitFor();
+  await stage(page, "Letter");
+  const doc = page.getByRole("tabpanel");
+  await doc.getByRole("button", { name: /^I'm applying for the Platform Engineer/ }).click();
+  await page.getByRole("group", { name: "Options for this paragraph" }).getByRole("button", { name: "Edit wording" }).click();
+  await page.getByLabel("Your wording").fill("I'd like to join Brightwave as its Platform Engineer.");
+  await page.getByRole("button", { name: "Save wording" }).click();
+  await doc.getByText("I'd like to join Brightwave as its Platform Engineer.").waitFor();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.getByRole("tab", { name: /Resume/ }).waitFor();
+  await stage(page, "Letter");
+  await page.getByRole("tabpanel").getByText("I'd like to join Brightwave as its Platform Engineer.").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
 test("setup checklist, letter paragraphs and other wordings flow from the library into packets (M5)", async () => {
   const page = await newPage();
   await page.goto(`${BASE}/app/`);
@@ -523,6 +553,8 @@ test("device: a shared posting fills the home screen, and the manifest offers sh
 
   await page.goto(`${BASE}/app/?url=${encodeURIComponent("https://jobs.example.com/7")}`);
   await page.getByText(/Only a link came through/).waitFor();
+  assert.equal(await page.getByLabel("Job description").inputValue(), "", "the previous posting isn't paired with the new link (M7-02)");
+  assert.equal(await page.getByLabel("Link, for reference").inputValue(), "https://jobs.example.com/7");
 
   const manifest = await (await page.request.get(`${BASE}/manifest.webmanifest`)).json();
   assert.equal(manifest.share_target.action, "./app/");
@@ -707,6 +739,22 @@ test(`axe finds no serious problems on the app's screens, ${colorScheme} theme (
   await page.locator("[id^=trigger-b-]").first().click();
   await page.getByRole("group", { name: "Options for this line" }).waitFor();
   problems.push(...(await axeProblems(page, "line panel")));
+  // An edit shows the score change; copying offers to save; saving shows notes and history (M8-01).
+  await page.getByRole("group", { name: "Options for this line" }).getByRole("button", { name: "Remove" }).click();
+  await page.getByText(/^Removed /).waitFor();
+  problems.push(...(await axeProblems(page, "score change")));
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("aside").getByRole("button", { name: "Copy letter" }).click();
+  const offer = page.getByRole("region", { name: "Save this application" });
+  await offer.waitFor();
+  problems.push(...(await axeProblems(page, "save offer")));
+  await offer.getByRole("button", { name: "Save as applied" }).click();
+  await page.waitForURL(/\/packet\/\?id=/);
+  await page.getByRole("region", { name: "Notes and history" }).waitFor();
+  problems.push(...(await axeProblems(page, "saved packet")));
+  await page.goto(`${BASE}/applications/`);
+  await page.getByText("Platform Engineer").first().waitFor();
+  problems.push(...(await axeProblems(page, "applications board")));
   await page.goto(`${BASE}/library/`);
   await page.getByLabel("Full name").waitFor();
   problems.push(...(await axeProblems(page, "library")));
@@ -826,8 +874,11 @@ test("CJK print without a saved file offers no save (RE-06)", async () => {
   await page.getByLabel("Full name").fill("李小龍");
   await page.getByLabel("Full name").blur();
   await generate(page, PLATFORM);
+  const download = page.waitForEvent("download");
   await page.locator("aside").getByRole("button", { name: "Download PDFs" }).click();
   await page.getByText(/In the print dialog/).waitFor();
+  // The letter isn't sent as a garbled PDF; it comes as a Word file that keeps the name (M3-01).
+  assert.match((await download).suggestedFilename(), /cover-letter\.docx$/);
   assert.match(await page.evaluate(() => window.printedResume), /李小龍/);
   await page.waitForTimeout(300);
   assert.equal(await page.getByRole("region", { name: "Save this application" }).count(), 0);

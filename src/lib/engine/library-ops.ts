@@ -65,7 +65,7 @@ export function markUsed(lib: CareerLibrary, ids: string[], appId: string): Care
 /** Save a tailored wording next to the canonical achievement (the original stays as it is). */
 export function addWording(lib: CareerLibrary, id: string, text: string, appId: string): CareerLibrary {
   return mapAchievements(lib, (list) =>
-    list.map((a) => (a.id === id && normalizeText(a.text) !== normalizeText(text) && !a.variants.some((v) => normalizeText(v.text) === normalizeText(text)) ? { ...a, variants: [...a.variants, { text, appId, at: Date.now() }] } : a)),
+    list.map((a) => (a.id === id && normalizeText(a.text) !== normalizeText(text) && !a.variants.some((v) => normalizeText(v.text) === normalizeText(text)) ? { ...a, variants: [...a.variants, { text, appId, at: Math.max(Date.now(), ...a.variants.map((v) => v.at + 1)) }] } : a)),
   );
 }
 
@@ -80,8 +80,9 @@ export function setWordingText(lib: CareerLibrary, id: string, index: number, te
   return mapAchievements(lib, (list) => list.map((a) => (a.id === id ? { ...a, variants: a.variants.map((v, i) => (i === index ? { ...v, text } : v)) } : a)));
 }
 
-export function removeWording(lib: CareerLibrary, id: string, index: number): CareerLibrary {
-  return mapAchievements(lib, (list) => list.map((a) => (a.id === id ? { ...a, variants: a.variants.filter((_, i) => i !== index) } : a)));
+/** Remove one of a line's other wordings. With `at`, only if the wording at `index` is still that one. */
+export function removeWording(lib: CareerLibrary, id: string, index: number, at?: number): CareerLibrary {
+  return mapAchievements(lib, (list) => list.map((a) => (a.id === id ? { ...a, variants: a.variants.filter((v, i) => i !== index || (at !== undefined && v.at !== at)) } : a)));
 }
 
 export type VariantList = "headlines" | "summaries";

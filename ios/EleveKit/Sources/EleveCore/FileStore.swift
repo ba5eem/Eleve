@@ -6,6 +6,7 @@ import Foundation
 ///     <root>/applications/<id>.json  one file per application
 ///     <root>/import-state            "started" or "complete": importing from the Expo app
 ///     <root>/pending-change.json     a change to an application and the library, until both are written
+///     <root>/snapshots.json          copies taken before big changes (restore, import, delete), newest first
 ///
 /// Each write replaces its file atomically, so a crash never leaves half a
 /// file. Changes that touch two files (an application and the library) are
@@ -17,6 +18,7 @@ public actor FileStore {
     private var careerFile: URL { root.appending(path: "career.json") }
     private var importStateFile: URL { root.appending(path: "import-state") }
     var journalFile: URL { root.appending(path: "pending-change.json") }
+    private var snapshotsFile: URL { root.appending(path: "snapshots.json") }
 
     /// How far importing from the Expo app got.
     public enum ImportState: String, Sendable {
@@ -101,6 +103,20 @@ public actor FileStore {
         if let career = journal.career { try writeCareer(career) }
         try FileManager.default.removeItem(at: journalFile)
         return true
+    }
+
+    /// The snapshots file's text, if there is one.
+    public func readSnapshots() -> String? {
+        try? String(contentsOf: snapshotsFile, encoding: .utf8)
+    }
+
+    public func writeSnapshots(_ text: String) throws {
+        try ensureDirectories()
+        try Data(text.utf8).write(to: snapshotsFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    public func deleteSnapshots() throws {
+        if FileManager.default.fileExists(atPath: snapshotsFile.path) { try FileManager.default.removeItem(at: snapshotsFile) }
     }
 
     public func deleteApplication(id: String) throws {

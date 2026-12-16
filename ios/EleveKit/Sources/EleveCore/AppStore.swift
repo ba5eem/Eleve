@@ -145,6 +145,7 @@ public final class AppStore {
     /// Merge an imported resume's library into the user's, skipping duplicates. Returns the message to show.
     public func importLibrary(_ incoming: RawJSON) async throws -> String {
         try await serializedThrowing { [self] in
+            await takeSnapshot("import")
             let result = try await engine.call("__importMerge", [.raw(library), .raw(incoming)])
             try await saveLibrary(try await engine.call("__pick", [.raw(result), "library"]))
             return try await engine.call("__pick", [.raw(result), "message"]).decode(String.self)
@@ -160,6 +161,7 @@ public final class AppStore {
             let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
             let result = try await engine.call("__restore", [.raw(library), .raw(list), .value(text)])
             if result.isNull { return nil }
+            await takeSnapshot("restore")
             let lib = try await engine.call("__pick", [.raw(result), "library"])
             if lib != library { try await saveLibrary(lib) }
             for app in try await elements(of: try await engine.call("__pick", [.raw(result), "changed"])) {
@@ -176,6 +178,7 @@ public final class AppStore {
 
     public func deleteApplication(_ id: String) async throws {
         try await serializedThrowing { [self] in
+            await takeSnapshot("bulk-delete")
             try await files.deleteApplication(id: id)
             applications.removeAll { $0.id == id }
             revision += 1
@@ -193,11 +196,30 @@ public final class AppStore {
             }
             applications = []
             importNote = nil
+            try await files.deleteSnapshots()
             try await saveLibrary(try await engine.call("emptyLibrary"))
         }
     }
 
+    /// Stored snapshots, newest first (each has id, at, reason, library and applications).
+    public func snapshots() async throws -> RawJSON {
+        try await engine.call("__snapshots", [.value(await files.readSnapshots())])
+    }
+
     // MARK: Private
+
+    /// Keep a copy of the library and applications before a big change, as
+    /// the web app does. Best effort: a snapshot that can't be saved never
+    /// blocks the change.
+    private func takeSnapshot(_ reason: String) async {
+        do {
+            let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
+            let next = try await engine.call("__snapshot", [.value(await files.readSnapshots()), .raw(library), .raw(list), .value(reason)])
+            if !next.isNull { try await files.writeSnapshots(next.text) }
+        } catch {
+            // Keep going without a snapshot.
+        }
+    }
 
     private func saveApplication(_ raw: RawJSON) async throws {
         let record = try AppRecord(raw: raw)

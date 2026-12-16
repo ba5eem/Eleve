@@ -43,6 +43,10 @@ export function EditPanel({
 }) {
   const [editing, setEditing] = useState(startEditing);
   const [draft, setDraft] = useState(text ?? "");
+  // The line can change underneath (Undo): start editing from what it says now.
+  useEffect(() => {
+    if (!editing) setDraft(text ?? "");
+  }, [text, editing]);
   const [all, setAll] = useState(false);
   const [keepIt, setKeepIt] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -94,7 +98,7 @@ export function EditPanel({
           />
           {keep ? (
             <label className="mt-2 flex items-center gap-2 text-[13px]">
-              <input type="checkbox" checked={keepIt} onChange={(e) => setKeepIt(e.target.checked)} className="h-4 w-4 accent-[var(--fg)]" />
+              <input type="checkbox" checked={keepIt} onChange={(e) => setKeepIt(e.target.checked)} className="h-4 w-4 accent-fg" />
               {keep.label}
             </label>
           ) : (

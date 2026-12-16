@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApplications, useCareer, useReady } from "@/lib/store";
+import { allAchievements, type CareerLibrary } from "@/lib/engine/career";
 import { useSession } from "@/lib/state/session";
 import { createApplication, draftToResume, freezePacket, setStatus, type AppStatus, type Application } from "@/lib/engine/application";
 import { addHeadline, addSummary, addWording } from "@/lib/engine/library-ops";
@@ -52,10 +53,14 @@ const SOURCE_LABEL: Record<LetterBlock["source"], string> = {
 };
 
 export function Packet() {
+  const id = useSearchParams().get("id");
+  // A fresh component per application, so edits and undo never carry over to another one.
+  return <PacketFor key={id ?? "session"} id={id} />;
+}
+
+function PacketFor({ id }: { id: string | null }) {
   const ready = useReady();
   const router = useRouter();
-  const params = useSearchParams();
-  const id = params.get("id");
   const apps = useApplications((s) => s.apps);
   const add = useApplications((s) => s.add);
   const update = useApplications((s) => s.update);
@@ -73,6 +78,15 @@ export function Packet() {
   const [undo, setUndo] = useState<Undoable<PacketEdits>[]>([]);
   const [change, setChange] = useState<(ScoreChange & { label: string; n: number }) | null>(null);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
+  // The stages are a column on wide screens and a scrolling row on narrow ones.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   const posting = app ? app.job.posting : session.posting;
   const frozen = app?.sent ?? null;
@@ -108,7 +122,7 @@ export function Packet() {
   // Edits live with the tab for a new packet, and on the application for a saved, unsent one.
   const edits: PacketEdits | null = useMemo(() => {
     if (frozen || !generated) return null;
-    if (app) return appEdits ?? { draft: app.draft ?? generated.draft, letter: generated.letter };
+    if (app) return appEdits ?? { draft: app.draft ?? generated.draft, letter: app.letter ?? generated.letter };
     return session.edits ?? { draft: generated.draft, letter: generated.letter };
   }, [frozen, generated, app, appEdits, session.edits]);
 
@@ -123,7 +137,9 @@ export function Packet() {
 
   const view: View | null = useMemo(() => {
     if (frozen && app) {
-      const job = parseJob(app.job.posting, app.ignored);
+      const parsed = parseJob(app.job.posting, app.ignored);
+      // The user's corrections to the title and company still apply once the packet is frozen.
+      const job = { ...parsed, title: app.job.title || parsed.title, company: app.job.company || parsed.company };
       return { job, resume: frozen.resume, letter: frozen.letter, score: scoreResume(frozen.resume, job), matched: null, seniority: null, generated: null, edits: null };
     }
     if (!generated || !edits || !build) return null;
@@ -133,7 +149,7 @@ export function Packet() {
   const store = (next: PacketEdits) => {
     if (app) {
       setAppEdits(next);
-      update(app.id, (a) => ({ ...a, draft: next.draft }));
+      update(app.id, (a) => ({ ...a, draft: next.draft, letter: next.letter }));
     } else session.setEdits(next);
   };
 
@@ -263,9 +279,19 @@ export function Packet() {
   const pdf = () =>
     run("pdf", async () => {
       const { printed } = await downloadResume(view.resume, "pdf");
-      saveBlob(await letterPdfBlob(view.letter, view.resume), letterFileName(view.resume, "pdf"));
-      if (printed) {
-        toast(printed);
+      let letterAsWord = !!printed;
+      if (!printed) {
+        try {
+          saveBlob(await letterPdfBlob(view.letter, view.resume), letterFileName(view.resume, "pdf"));
+        } catch (e) {
+          if (!(e instanceof PdfNeedsPrintError)) throw e;
+          letterAsWord = true;
+        }
+      }
+      // A letter the PDF maker can't draw goes out as a Word file, which keeps every character.
+      if (letterAsWord) saveBlob(await letterDocxBlob(view.letter, view.resume), letterFileName(view.resume, "docx"));
+      if (printed || letterAsWord) {
+        toast(printed ? `${printed} The letter was saved as a Word file.` : "Your letter uses characters the PDF maker can't draw, so it was saved as a Word file.");
         return false;
       }
     });
@@ -338,7 +364,7 @@ export function Packet() {
 
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_340px]">
         <nav aria-label="Packet stages" className="min-w-0">
-          <div role="tablist" aria-orientation="vertical" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:relative lg:flex-col lg:gap-3 lg:overflow-visible lg:pl-8">
+          <div role="tablist" aria-orientation={wide ? "vertical" : "horizontal"} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:relative lg:flex-col lg:gap-3 lg:overflow-visible lg:pl-8">
             <span aria-hidden className="absolute top-6 bottom-6 left-[11px] hidden w-[3px] rounded bg-fg lg:block" />
             {STAGES.map((s) => {
               const on = s.id === stage;
@@ -388,8 +414,14 @@ export function Packet() {
                 summaries={view.generated.alternatives.summaries}
                 onChange={(draft, label) => commit({ ...view.edits!, draft }, label)}
                 onKeep={(what, text) => {
-                  setLibrary((l) => (what.kind === "line" ? addWording(l, what.sourceId, text, app?.id ?? "") : what.kind === "headline" ? addHeadline(l, text, view.job.title) : addSummary(l, text, view.job.title)));
-                  toast(what.kind === "line" ? "Kept in your library as another wording of that line." : `Added to your ${what.kind === "headline" ? "headlines" : "summaries"}.`);
+                  const keep = (l: CareerLibrary) => (what.kind === "line" ? addWording(l, what.sourceId, text, app?.id ?? "") : what.kind === "headline" ? addHeadline(l, text, view.job.title) : addSummary(l, text, view.job.title));
+                  // Only say it was kept when it was: a near-identical wording is already there otherwise.
+                  const size = (l: CareerLibrary) => l.headlines.length + l.summaries.length + allAchievements(l).reduce((n, x) => n + x.achievement.variants.length, 0);
+                  const before = useCareer.getState().library;
+                  const added = size(keep(before)) > size(before);
+                  if (added) setLibrary(keep);
+                  const where = what.kind === "line" ? "as another wording of that line" : `in your ${what.kind === "headline" ? "headlines" : "summaries"}`;
+                  toast(added ? (what.kind === "line" ? "Kept in your library as another wording of that line." : `Added to your ${what.kind === "headline" ? "headlines" : "summaries"}.`) : `A wording much like this one is already in your library ${where}, so nothing was added.`);
                 }}
               />
             ) : (
@@ -430,7 +462,7 @@ export function Packet() {
             <span className="mt-1 flex items-baseline gap-3">
               <span className="display text-[64px] leading-none tabular-nums">{view.score.alignment}</span>
               {change && change.alignment !== 0 && (
-                <span key={change.n} className={`tint-pop rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums ${change.alignment > 0 ? "bg-good text-white" : "bg-bad text-white"}`}>
+                <span key={change.n} className={`tint-pop rounded-full px-2 py-0.5 text-sm font-semibold tabular-nums ${change.alignment > 0 ? "bg-good text-bg" : "bg-bad text-bg"}`}>
                   {change.alignment > 0 ? `+${change.alignment}` : change.alignment}
                 </span>
               )}
@@ -472,7 +504,7 @@ export function Packet() {
             <span className="label-quiet">Send</span>
             <QuickSend {...actions} />
           </div>
-          {app && <HistoryTile app={app} />}
+          {app && <HistoryTile key={app.id} app={app} />}
         </aside>
       </div>
     </div>
@@ -493,10 +525,10 @@ function SaveOffer({ via, existing, onSave, onDismiss }: { via: Via; existing: b
         <button className="btn btn-go btn-sm" onClick={() => onSave("applied")}>
           Save as applied
         </button>
-        <button className="btn btn-sm" onClick={() => onSave("saved")}>
+        <button className="btn btn-sm bg-bg/15 text-bg hover:bg-bg/25 dark:bg-bg/15 dark:hover:bg-bg/25" onClick={() => onSave("saved")}>
           Save, not sent yet
         </button>
-        <button className="btn btn-sm bg-transparent text-bg" onClick={onDismiss}>
+        <button className="btn btn-sm bg-transparent text-bg hover:bg-bg/15 dark:bg-transparent dark:hover:bg-bg/15" onClick={onDismiss}>
           Not now
         </button>
       </div>

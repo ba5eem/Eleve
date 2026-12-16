@@ -448,9 +448,11 @@ function AchievementList({ items, onAdd }: { items: Achievement[]; onAdd: (text:
             {(a.variants.length > 0 || wordingFor === a.id) && (
               <div className="mt-1.5 ml-5 space-y-1.5 border-l-2 border-rule pl-3">
                 {a.variants.map((v, i) => (
-                  <div key={`${a.id}-${i}`} className="flex gap-2">
+                  // Keyed by the wording, not only its place: when emptying one removes it, its delete button
+                  // goes with it instead of staying behind for the next wording.
+                  <div key={`${a.id}-${v.at}-${i}`} className="flex gap-2">
                     <AutoTextarea className="text-sm" aria-label="Other wording" value={v.text} onChange={(t) => setLibrary((l) => setWordingText(l, a.id, i, t))} onBlur={(e) => setLibrary((l) => updateWording(l, a.id, i, e.target.value))} />
-                    <button className="btn-icon opacity-60 hover:opacity-100" aria-label="Delete this wording" onClick={() => setLibrary((l) => removeWording(l, a.id, i))}>
+                    <button className="btn-icon opacity-60 hover:opacity-100" aria-label="Delete this wording" onMouseDown={(e) => e.preventDefault()} onClick={() => setLibrary((l) => removeWording(l, a.id, i, v.at))}>
                       ✕
                     </button>
                   </div>

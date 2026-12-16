@@ -391,6 +391,36 @@ test("the resume is the editor: tap a line to remove, add back, reword, hide a r
   assert.deepEqual(page.errors, []);
 });
 
+test("an unsent saved application keeps its letter edits after a reload (M4-01)", async () => {
+  const page = await newPage();
+  const now = Date.now();
+  const unsent = {
+    id: "unsent-1", createdAt: now, updatedAt: now, status: "saved", statusLog: [{ status: "saved", at: now }],
+    step: "review", furthest: "review", job: { title: "", company: "", url: "", posting: PLATFORM },
+    ignored: [], confirmed: {}, rejected: [], skipped: [], draft: null, section: "summary", reviewed: [], baseline: null, history: [], versions: [],
+  };
+  await page.goto(`${BASE}/library/`);
+  page.once("dialog", (d) => d.accept());
+  const backup = JSON.stringify({ app: "eleve", version: 3, library: sampleLibrary(), applications: [unsent] });
+  await page.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+  await page.getByText(/Restored your career library/).waitFor();
+  await page.goto(`${BASE}/packet/?id=unsent-1`);
+  await page.getByRole("tab", { name: /Resume/ }).waitFor();
+  await stage(page, "Letter");
+  const doc = page.getByRole("tabpanel");
+  await doc.getByRole("button", { name: /^I'm applying for the Platform Engineer/ }).click();
+  await page.getByRole("group", { name: "Options for this paragraph" }).getByRole("button", { name: "Edit wording" }).click();
+  await page.getByLabel("Your wording").fill("I'd like to join Brightwave as its Platform Engineer.");
+  await page.getByRole("button", { name: "Save wording" }).click();
+  await doc.getByText("I'd like to join Brightwave as its Platform Engineer.").waitFor();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.getByRole("tab", { name: /Resume/ }).waitFor();
+  await stage(page, "Letter");
+  await page.getByRole("tabpanel").getByText("I'd like to join Brightwave as its Platform Engineer.").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
 test("setup checklist, letter paragraphs and other wordings flow from the library into packets (M5)", async () => {
   const page = await newPage();
   await page.goto(`${BASE}/app/`);
@@ -523,6 +553,8 @@ test("device: a shared posting fills the home screen, and the manifest offers sh
 
   await page.goto(`${BASE}/app/?url=${encodeURIComponent("https://jobs.example.com/7")}`);
   await page.getByText(/Only a link came through/).waitFor();
+  assert.equal(await page.getByLabel("Job description").inputValue(), "", "the previous posting isn't paired with the new link (M7-02)");
+  assert.equal(await page.getByLabel("Link, for reference").inputValue(), "https://jobs.example.com/7");
 
   const manifest = await (await page.request.get(`${BASE}/manifest.webmanifest`)).json();
   assert.equal(manifest.share_target.action, "./app/");

@@ -185,3 +185,10 @@ test("snapshots count any library content and keep unique ids at the limit (#94)
   for (let i = 0; i < SNAPSHOT_LIMIT + 3; i++) list = addSnapshot(list, lib, [], "import", 1000);
   assert.equal(new Set(list.map((s) => s.id)).size, list.length);
 });
+
+test("an unsent application's edited letter survives a backup round trip (#116)", () => {
+  const app = { ...createApplication(PLATFORM_POSTING, "l1"), letter: { greeting: "Hi,", signoff: "Best,", name: "Alex", blocks: [{ id: "b1", part: "body" as const, text: "Edited.", source: "library" as const }] } };
+  const back = normalizeApplication(JSON.parse(JSON.stringify(app)), 0)!;
+  assert.deepEqual(back.letter, app.letter);
+  assert.equal(normalizeApplication({ ...app, letter: "nope" }, 0)!.letter, undefined);
+});

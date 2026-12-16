@@ -65,3 +65,16 @@ test("another wording is offered next to its line, and only one wording of a lin
   const freed = removeBullet(gen.draft, role.id, onResume.id);
   assert.ok(bulletChoices(pool, freed).some((a) => a.of === line.id), "removing the line offers both wordings");
 });
+
+test("emptying a wording and then deleting it leaves the next wording alone (#123)", () => {
+  let lib = sampleLibrary();
+  const id = lib.roles[0].achievements[0].id;
+  lib = addWording(lib, id, "First other wording of the release line.", "");
+  lib = addWording(lib, id, "Second other wording of the release line.", "");
+  const [v0] = lib.roles[0].achievements[0].variants;
+  assert.notEqual(v0.at, lib.roles[0].achievements[0].variants[1].at);
+  // The textarea's blur removes the emptied wording, then its delete button's click arrives.
+  lib = updateWording(lib, id, 0, "");
+  lib = removeWording(lib, id, 0, v0.at);
+  assert.deepEqual(lib.roles[0].achievements[0].variants.map((v) => v.text), ["Second other wording of the release line."]);
+});

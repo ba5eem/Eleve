@@ -1,3 +1,4 @@
+import type { Letter } from "./generate.ts";
 import type { Resume } from "../types.ts";
 import { uid } from "../resume.ts";
 import { ACTION_VERBS } from "../ats.ts";
@@ -185,6 +186,8 @@ export interface Application {
   /** Requirement ids the user chose to skip in the story step. */
   skipped: string[];
   draft: Draft | null;
+  /** The cover letter as edited for this application, before it was sent. */
+  letter?: Letter;
   section: ResumeSection;
   reviewed: ResumeSection[];
   /** Score when the application started (library as-is vs this job). */

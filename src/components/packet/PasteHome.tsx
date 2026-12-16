@@ -73,8 +73,9 @@ export function PasteHome() {
       const shared = fromShare({ title: q.get("title"), text: q.get("text"), url: q.get("url") });
       window.history.replaceState(null, "", window.location.pathname);
       if (shared) {
-        if (shared.posting) edit(shared.posting);
-        if (shared.url) setUrl(shared.url);
+        // A new posting replaces the whole session: no old text, link, title or saved id left over.
+        begin(shared.posting, shared.url);
+        edit(shared.posting);
         setIncoming(shared.note);
       }
     }
@@ -85,7 +86,10 @@ export function PasteHome() {
       try {
         const file = await handle.getFile();
         const read = fromFile(file.name, await extractText(file));
-        if (read.posting) edit(read.posting);
+        if (read.posting) {
+          begin(read.posting, "");
+          edit(read.posting);
+        }
         setIncoming(read.note);
       } catch (e) {
         setIncoming(e instanceof Error && e.message ? e.message : "That file couldn't be read. Copy the posting's text and paste it here instead.");

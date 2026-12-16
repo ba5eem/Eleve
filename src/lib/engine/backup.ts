@@ -1,5 +1,6 @@
 import { normalizeResume } from "../resume.ts";
-import { normalizeLibrary, type CareerLibrary } from "./career.ts";
+import { normalizeLibrary, type CareerLibrary, type LetterPart } from "./career.ts";
+import type { Letter, LetterBlock } from "./generate.ts";
 import { migrateStatus, STEPS, type Application, type Draft, type Extra, type ResumeSection, type SentPacket, type Step } from "./application.ts";
 import { migrateLegacy } from "./migrate.ts";
 
@@ -95,11 +96,30 @@ export function normalizeApplication(input: unknown, now = Date.now(), skipped?:
   };
   if (Array.isArray(input.statusLog)) app.statusLog = arr<unknown>(input.statusLog).filter(isObj).map((s) => ({ status: migrateStatus(s.status), at: num(s.at, createdAt) }));
   if (typeof input.notes === "string" && input.notes) app.notes = input.notes;
+  const letter = normalizeLetter(input.letter);
+  if (letter) app.letter = letter;
   const sent = normalizeSent(input.sent, createdAt);
   if (sent) app.sent = sent;
   else if (input.sent != null && skipped) skipped.count++;
   if (Array.isArray(input.extras)) app.extras = arr<Extra>(input.extras).filter((e) => isObj(e) && typeof e.id === "string" && typeof e.text === "string");
   return app;
+}
+
+function normalizeLetter(input: unknown): Letter | null {
+  if (!isObj(input) || !Array.isArray(input.blocks)) return null;
+  const parts: LetterPart[] = ["opening", "body", "closing"];
+  return {
+    greeting: str(input.greeting),
+    signoff: str(input.signoff),
+    name: str(input.name),
+    blocks: input.blocks.filter(isObj).filter((b) => typeof b.text === "string").map((b, i) => ({
+      id: str(b.id, `block-${i + 1}`),
+      part: oneOf<LetterPart>(b.part, parts, "body"),
+      text: str(b.text),
+      source: oneOf<LetterBlock["source"]>(b.source, ["library", "template", "resume"], "template"),
+      ...(typeof b.sourceId === "string" ? { sourceId: b.sourceId } : {}),
+    })),
+  };
 }
 
 function normalizeSent(input: unknown, createdAt: number): SentPacket | null {

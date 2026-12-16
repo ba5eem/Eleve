@@ -52,10 +52,14 @@ const SOURCE_LABEL: Record<LetterBlock["source"], string> = {
 };
 
 export function Packet() {
+  const id = useSearchParams().get("id");
+  // A fresh component per application, so edits and undo never carry over to another one.
+  return <PacketFor key={id ?? "session"} id={id} />;
+}
+
+function PacketFor({ id }: { id: string | null }) {
   const ready = useReady();
   const router = useRouter();
-  const params = useSearchParams();
-  const id = params.get("id");
   const apps = useApplications((s) => s.apps);
   const add = useApplications((s) => s.add);
   const update = useApplications((s) => s.update);
@@ -108,7 +112,7 @@ export function Packet() {
   // Edits live with the tab for a new packet, and on the application for a saved, unsent one.
   const edits: PacketEdits | null = useMemo(() => {
     if (frozen || !generated) return null;
-    if (app) return appEdits ?? { draft: app.draft ?? generated.draft, letter: generated.letter };
+    if (app) return appEdits ?? { draft: app.draft ?? generated.draft, letter: app.letter ?? generated.letter };
     return session.edits ?? { draft: generated.draft, letter: generated.letter };
   }, [frozen, generated, app, appEdits, session.edits]);
 
@@ -133,7 +137,7 @@ export function Packet() {
   const store = (next: PacketEdits) => {
     if (app) {
       setAppEdits(next);
-      update(app.id, (a) => ({ ...a, draft: next.draft }));
+      update(app.id, (a) => ({ ...a, draft: next.draft, letter: next.letter }));
     } else session.setEdits(next);
   };
 
@@ -472,7 +476,7 @@ export function Packet() {
             <span className="label-quiet">Send</span>
             <QuickSend {...actions} />
           </div>
-          {app && <HistoryTile app={app} />}
+          {app && <HistoryTile key={app.id} app={app} />}
         </aside>
       </div>
     </div>

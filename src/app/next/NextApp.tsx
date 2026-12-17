@@ -5,6 +5,8 @@ import { fromLink } from "@/lib/engine/incoming";
 import { useNarrow } from "@/ui/DocEditor";
 import { TabBar, TabIcon, type Tab } from "@/ui/TabBar";
 import { ThemePicker, useTheme } from "@/ui/ThemePicker";
+import { useOwner } from "@/app-state/owner";
+import { AdminPanel } from "@/ui/AdminPanel";
 import { startOpportunity, useApplications, useOpen, useReady } from "@/app-state/store";
 import { JobsScreen, OpportunityScreen } from "./Jobs";
 import { LibraryScreen } from "./Library";
@@ -12,8 +14,9 @@ import { LetterScreen, ResumeScreen, usePacket } from "./Packet";
 
 /* The new interface on real data. Its screens follow the approved mockup (src/app/mockup). */
 
-export type Screen = "jobs" | "opportunity" | "resume" | "letter" | "library" | "theme";
-const SCREENS: Screen[] = ["jobs", "opportunity", "resume", "letter", "library", "theme"];
+export type Screen = "jobs" | "opportunity" | "resume" | "letter" | "library" | "theme" | "admin";
+// #admin is the owner's screen: reached by its address, with no tab.
+const SCREENS: Screen[] = ["jobs", "opportunity", "resume", "letter", "library", "theme", "admin"];
 
 const TABS: (Tab & { key: Screen; label: string })[] = [
   { key: "jobs", label: "Opportunities", short: "Jobs", icon: "opportunity", href: "#" },
@@ -22,7 +25,7 @@ const TABS: (Tab & { key: Screen; label: string })[] = [
   { key: "library", label: "Library", short: "Library", icon: "library", href: "#library" },
   { key: "theme", label: "Theme", short: "Theme", icon: "theme", href: "#theme" },
 ];
-const HREF: Record<Screen, string> = { jobs: "#", opportunity: "#opportunity", resume: "#resume", letter: "#letter", library: "#library", theme: "#theme" };
+const HREF: Record<Screen, string> = { jobs: "#", opportunity: "#opportunity", resume: "#resume", letter: "#letter", library: "#library", theme: "#theme", admin: "#admin" };
 const tabOf = (s: Screen): Screen => (s === "opportunity" ? "jobs" : s);
 
 function useScreen(): [Screen, (s: Screen) => void, (s: Screen) => void] {
@@ -78,6 +81,8 @@ export function NextApp() {
   const [prefilled, setPrefilled] = useState<string | null>(null);
   useIncoming(ready, show, setPrefilled);
   const packet = usePacket(app);
+  const owner = useOwner();
+  useEffect(() => useOwner.getState().load(), []);
 
   const link = (s: Screen) => ({
     href: HREF[s],
@@ -107,6 +112,11 @@ export function NextApp() {
             ))}
           </nav>
           <div className="bar__end">
+            {owner.state.kind === "open" && (
+              <a className="bar__theme" {...link("admin")}>
+                <span>Owner</span>
+              </a>
+            )}
             <a className="bar__theme" {...link("theme")}>
               <TabIcon name="theme" />
               <span>Theme</span>
@@ -138,6 +148,21 @@ export function NextApp() {
             </div>
           </>
         )}
+        <div className="screen" hidden={screen !== "admin"}>
+          {screen === "admin" && (
+            <AdminPanel
+              key={owner.state.kind}
+              state={owner.state}
+              note="Your key stays in this browser and goes only to Anthropic. A review sends the posting and the document's text, nothing else from your library."
+              onSetup={(v) => owner.setUp(v.email, v.passphrase)}
+              onUnlock={(v) => owner.signIn(v.email, v.passphrase)}
+              onLoadModels={owner.loadModels}
+              onSaveKey={(v) => owner.saveKey(v.key, v.model, v.remember)}
+              onSignOut={owner.signOut}
+              onForget={owner.forget}
+            />
+          )}
+        </div>
         <div className="screen" hidden={screen !== "theme"}>
           <div className="container themes">
             <h1>Theme</h1>

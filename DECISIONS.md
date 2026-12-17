@@ -12,6 +12,11 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 - **The model dropdown is filled from Anthropic's model list for that key,** not a list built into the app, so it stays current and only offers models the key can use.
 - **A saved key is encrypted with the passphrase** (as approved in the architecture). Not saved, it's kept in memory and forgotten on sign-out or when the tab closes.
 - **Claude's suggestions use the existing flows:** notes on lines like the scan's, and its wording first under Replace. Accepting one changes this resume only, never the library.
+- **The owner screen is built for real** after the owner approved the revised mockup.
+- **One new dependency: Anthropic's official SDK** (`@anthropic-ai/sdk`), for the models list and the review, instead of hand-written requests. It runs in the browser with the owner's own key and gives typed errors for a bad key, a rate limit and no connection. This is an exception to "No new dependencies", limited to the owner's review.
+- **Sign-in lasts for the tab.** Reloading or closing the tab signs out; the saved key needs the passphrase again.
+- **The review sends the posting and the document's lines only,** never the library, contact details or the key's owner email. Claude's reply is read as JSON and only notes on lines that exist are kept.
+- **No model is chosen by the app.** The owner picks one from Anthropic's list; the app names none.
 - **No write debounce.** Edits save when committed (not on each keystroke), so each change is one IndexedDB write. The 300 ms debounce in the architecture isn't needed.
 
 - **Milestone 3 architecture approved,** with option A for the admin sign-in: a local lock. The API key is encrypted on the device with the passphrase, and the browser calls Anthropic directly.

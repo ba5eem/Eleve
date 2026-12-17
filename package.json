@@ -17,6 +17,7 @@
     "ios:golden": "node --experimental-strip-types ios/engine/golden.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "docx": "^9.16.2",

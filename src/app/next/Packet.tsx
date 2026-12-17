@@ -8,6 +8,7 @@ import { resumeLineFlags, scanLetter } from "@/lib/engine/scan";
 import { analyzeText } from "@/lib/ats-text";
 import { toPlainText } from "@/lib/export/text";
 import { generatePacket } from "@/lib/generate-client";
+import { reviewDoc, useCanReview } from "@/app-state/owner";
 import { BulletList, DocEditor, type RenderItem } from "@/ui/DocEditor";
 import type { Doc } from "@/ui/doc";
 import type { DownloadFormat, ScanResult } from "@/ui/scan";
@@ -125,6 +126,7 @@ export function ResumeScreen({ app, packet, active, onDragging, onJobs, onLibrar
 function ResumeEditor({ app, generated, active, onDragging }: { app: Application; generated: Generated; active: boolean; onDragging: (d: boolean) => void }) {
   const library = useCareer((s) => s.library);
   const save = useSave(app.id);
+  const canReview = useCanReview();
   // The draft the editor started from; changes are applied on top of the latest saved one.
   const base = app.draft ?? generated.draft;
   const baseRef = useRef(base);
@@ -169,6 +171,7 @@ function ResumeEditor({ app, generated, active, onDragging }: { app: Application
       active={active}
       onDragging={onDragging}
       onChange={onChange}
+      review={canReview ? (d) => reviewDoc("resume", app.job.posting, d) : undefined}
     />
   );
 }
@@ -257,6 +260,7 @@ export function LetterScreen({ app, packet, active, onDragging, onJobs, onLibrar
 function LetterEditor({ app, generated, active, onDragging }: { app: Application; generated: Generated; active: boolean; onDragging: (d: boolean) => void }) {
   const library = useCareer((s) => s.library);
   const save = useSave(app.id);
+  const canReview = useCanReview();
   const base = app.letter ?? generated.letter;
   const baseRef = useRef(base);
   baseRef.current = base;
@@ -319,6 +323,7 @@ function LetterEditor({ app, generated, active, onDragging }: { app: Application
       active={active}
       onDragging={onDragging}
       onChange={onChange}
+      review={canReview ? (d) => reviewDoc("letter", app.job.posting, d) : undefined}
     />
   );
 }

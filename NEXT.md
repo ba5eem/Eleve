@@ -1,8 +1,8 @@
 # Next
 
-**Waiting on the owner:**
+**Waiting on the owner: Milestone 4 sign-off.**
 
-1. Try Milestone 4 on real data at `/next/`: import your library (or type it in), paste a posting or use Open in Elevé, then edit, scan and download the resume and letter.
-2. Review the owner's screens in the mockup at `/mockup/#admin`, then Review with Claude on the Resume and Cover letter tabs. The review there is simulated.
+1. Try `/next/` on real data: import your library (or type it in), paste a posting or use Open in Elevé, then edit, scan and download the resume and letter.
+2. Open `/next/#admin`, set up your sign-in, paste your Claude API key, press Load models, choose a model and save. Then use Review with Claude on the Resume and Cover letter tabs. This one is real: it calls Anthropic with your key and is billed to your account.
 
-After approval: build the admin lock and Claude review for real at `/next/` (passphrase-encrypted key, direct calls to Anthropic, the one CSP change), then Milestone 4 is complete and goes to the owner for sign-off before Milestone 5.
+After sign-off: Milestone 5 (testing and polish). Not started without approval.

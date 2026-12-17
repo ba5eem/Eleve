@@ -7,14 +7,10 @@ name: iOS release tour
 # test summary as an artifact, for a person to review.
 #
 # Run it from the Actions tab before a release, and after layout changes
-# (Dynamic Type, iPad). It also runs when the UI tests or this file change.
+# (Dynamic Type, iPad). It only runs when started by hand.
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ios/EleveUITests/**
-      - .github/workflows/ios-release-tour.yml
 
 permissions:
   contents: read

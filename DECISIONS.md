@@ -4,6 +4,7 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
+- **iPhone tests run by hand, not on every PR** (owner's request: the macOS jobs slowed PRs down). CI/CD checks the web only; `ios-checks.yml` and the release tour run from the Actions tab, and TestFlight releases (`ios.yml`) still run the checks first.
 - **iPhone Resume and Letter (I2c):** a tap opens a line's options, and press and hold starts a drag, using the system's drag and drop. The web on phones uses press and hold for both; on iPhone a tap is the expected way to open something, and the system drag gives the lift, haptics and auto-scroll for free. Up for the owner's review.
 - **On iPhone, "Download" is "Share":** the scan card offers Share PDF, and Word or plain text, through the share sheet (Save to Files, Mail, Messages, AirDrop, Copy), as docs/IOS-PARITY.md section 3 item 4 recommended.
 - **The iPhone app will match the web app** in look and behaviour (owner's request). Plan approved: I0 findings, I1 foundation, I2 screens, I3 owner, I4 testing. Downloads use the share sheet and the API key goes in the Keychain; otherwise the same.

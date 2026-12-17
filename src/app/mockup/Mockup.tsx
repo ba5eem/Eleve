@@ -3,6 +3,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { BulletList, DocEditor, useNarrow, type RenderItem } from "@/ui/DocEditor";
 import type { Doc } from "@/ui/doc";
+import { AdminPanel, type AdminState } from "@/ui/AdminPanel";
+import type { ReviewNote } from "@/ui/scan";
 import { TabBar, TabIcon, type Tab } from "@/ui/TabBar";
 import { ThemePicker, useTheme } from "@/ui/ThemePicker";
 import { ALTERNATIVES, EDUCATION, GROUPS, LETTER, LETTER_ALTERNATIVES, OPPORTUNITY, PERSON, SAVED, SKILLS, SUMMARY, type Coverage } from "./data";
@@ -11,8 +13,8 @@ import { scanDoc } from "./scan";
 
 /* The mockup: the new flow on sample data. The reusable pieces live in src/ui. */
 
-type Screen = "jobs" | "opportunity" | "resume" | "letter" | "library" | "theme";
-const SCREENS: Screen[] = ["jobs", "opportunity", "resume", "letter", "library", "theme"];
+type Screen = "jobs" | "opportunity" | "resume" | "letter" | "library" | "theme" | "admin";
+const SCREENS: Screen[] = ["jobs", "opportunity", "resume", "letter", "library", "theme", "admin"];
 
 const TABS: (Tab & { key: Screen; label: string })[] = [
   { key: "jobs", label: "Opportunities", short: "Jobs", icon: "opportunity", href: "#" },
@@ -21,9 +23,25 @@ const TABS: (Tab & { key: Screen; label: string })[] = [
   { key: "library", label: "Library", short: "Library", icon: "library", href: "#library" },
   { key: "theme", label: "Theme", short: "Theme", icon: "theme", href: "#theme" },
 ];
-const HREF: Record<Screen, string> = { jobs: "#", opportunity: "#opportunity", resume: "#resume", letter: "#letter", library: "#library", theme: "#theme" };
-/** Which tab is lit for a screen: an opened opportunity belongs to Opportunities. */
-const tabOf = (s: Screen): Screen => (s === "opportunity" ? "jobs" : s);
+const HREF: Record<Screen, string> = { jobs: "#", opportunity: "#opportunity", resume: "#resume", letter: "#letter", library: "#library", theme: "#theme", admin: "#admin" };
+/** Which tab is lit for a screen: an opened opportunity belongs to Opportunities; the owner's screen has no tab. */
+const tabOf = (s: Screen): Screen => (s === "opportunity" ? "jobs" : s === "admin" ? "theme" : s);
+
+/* The owner's Claude review, simulated: fixed notes on sample lines, after a pause. */
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function mockReview(kind: "resume" | "letter", doc: Doc): Promise<ReviewNote[]> {
+  await wait(1600);
+  const has = (id: string) => id in doc.singles || doc.groups.some((g) => g.bullets.some((b) => b.id === id));
+  const notes: ReviewNote[] =
+    kind === "resume"
+      ? [
+          { id: "summary", note: "It switches to the first person halfway. Keep it in one voice and lead with the platform work this posting asks for.", suggestion: "Backend engineer with 8 years building Node.js and TypeScript services on AWS. Makes PostgreSQL fast and pipelines dependable, and has led platform work at two companies through growth from thousands to millions of users." },
+          { id: "b9", note: "\"Helped set up\" undersells it, and there's no result.", suggestion: "Set up the studio's first automated test and deploy pipeline, taking releases from a manual afternoon to a 12-minute run." },
+          { id: "b4", note: "Strong for a staff role; for this one, move it below the AWS and PostgreSQL lines." },
+        ]
+      : [{ id: "p1", note: "The opening could be any letter. Name the platform team and why its work interests you.", suggestion: "Lumen Health's platform team keeps appointments and billing running for clinics every day, and that is the kind of backend work I have spent eight years on." }];
+  return notes.filter((n) => has(n.id));
+}
 
 const RESUME: Doc = { singles: { summary: SUMMARY.text, skills: SKILLS.text }, groups: GROUPS };
 const LETTER_DOC: Doc = { singles: {}, groups: [{ id: "letter", kind: "letter", title: "", org: "Letter", dates: "", bullets: LETTER.paragraphs }] };
@@ -52,6 +70,8 @@ export function Mockup() {
   const [theme, setTheme] = useTheme("eleve.mockup.theme");
   const [dragging, setDragging] = useState(false);
   const narrow = useNarrow();
+  const [admin, setAdmin] = useState<AdminState>({ kind: "setup" });
+  const owner = admin.kind === "open";
   const link = (s: Screen) => ({
     href: HREF[s],
     "aria-current": tabOf(screen) === s ? ("page" as const) : undefined,
@@ -76,6 +96,11 @@ export function Mockup() {
           </nav>
           <div className="bar__end">
             <span className="tag tag--out bar__note">Mockup with sample data</span>
+            {owner && (
+              <a className="bar__theme" {...link("admin")}>
+                <span>Owner</span>
+              </a>
+            )}
             <a className="bar__theme" {...link("theme")}>
               <TabIcon name="theme" />
               <span>Theme</span>
@@ -103,6 +128,7 @@ export function Mockup() {
             movedMessage={(d, g, i, n) => `Moved to ${d.groups[g].org}, line ${i + 1} of ${n}.`}
             renderBody={(d, item) => <ResumeBody doc={d} renderItem={item} />}
             onDownload={NOT_YET}
+            review={owner ? (d) => mockReview("resume", d) : undefined}
             active={screen === "resume"}
             onDragging={setDragging}
           />
@@ -121,12 +147,33 @@ export function Mockup() {
             movedMessage={(_d, _g, i, n) => `Moved to paragraph ${i + 1} of ${n}.`}
             renderBody={(d, item) => <LetterBody doc={d} renderItem={item} />}
             onDownload={NOT_YET}
+            review={owner ? (d) => mockReview("letter", d) : undefined}
             active={screen === "letter"}
             onDragging={setDragging}
           />
         </div>
         <div className="screen" hidden={screen !== "library"}>
           <LibraryScreen active={screen === "library"} narrow={narrow} />
+        </div>
+        <div className="screen" hidden={screen !== "admin"}>
+          <AdminPanel
+            key={admin.kind}
+            state={admin}
+            note="Mockup: nothing is saved or sent. Any email and passphrase work; the review is simulated with fixed notes."
+            onSetup={async (v) => {
+              await wait(500);
+              setAdmin({ kind: "open", email: v.email, keyEnd: v.key.slice(-4), model: v.model });
+              return null;
+            }}
+            onUnlock={async (v) => {
+              await wait(500);
+              if (v.passphrase === "wrong") return "That passphrase doesn't unlock the key on this device.";
+              setAdmin({ kind: "open", email: v.email, keyEnd: "x7Qa", model: "(as set up)" });
+              return null;
+            }}
+            onSignOut={() => setAdmin((a) => ({ kind: "locked", email: a.kind === "open" ? a.email : "" }))}
+            onForget={() => setAdmin({ kind: "setup" })}
+          />
         </div>
         <div className="screen" hidden={screen !== "theme"}>
           <div className="container themes">

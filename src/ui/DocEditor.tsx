@@ -6,7 +6,7 @@ import { EditLine } from "./EditLine";
 import { docMenu, ItemMenu, ItemSheet } from "./menus";
 import { ReplacePanel } from "./ReplacePanel";
 import { ScanCard } from "./ScanCard";
-import type { DownloadFormat, ScanResult } from "./scan";
+import type { DownloadFormat, ReviewNote, ScanResult } from "./scan";
 
 type Mode = { kind: "idle" } | { kind: "menu"; id: string } | { kind: "edit"; id: string } | { kind: "replace"; id: string; pick: string | null };
 
@@ -63,6 +63,8 @@ export interface DocEditorProps {
   onDownload: (format: DownloadFormat) => string | Promise<string>;
   /** Formats offered beside PDF, e.g. Word and plain text. */
   formats?: DownloadFormat[];
+  /** Owner only: have Claude review the document. Rejects with a message to show. */
+  review?: (doc: Doc) => Promise<ReviewNote[]>;
   /** False while the screen is hidden: keyboard shortcuts and open menus stand down. */
   active: boolean;
   onDragging: (d: boolean) => void;
@@ -75,7 +77,7 @@ export interface DocEditorProps {
  * options, edit inline, replace from the library with a preview, drag or
  * use Alt plus arrows to move, undo anything, and scan it.
  */
-export function DocEditor({ id: docId, initial, alts, noun, what, title, currentLabel, plain = false, scan: scanFn, movedMessage, renderBody, onDownload, active, onDragging, onChange, formats }: DocEditorProps) {
+export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, title, currentLabel, plain = false, scan: scanFn, movedMessage, renderBody, onDownload, active, onDragging, onChange, formats, review }: DocEditorProps) {
   const [doc, setDoc] = useState<Doc>(initial);
   const [history, setHistory] = useState<Doc[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "idle" });
@@ -88,6 +90,18 @@ export function DocEditor({ id: docId, initial, alts, noun, what, title, current
   const narrow = useNarrow();
   const [scanning, setScanning] = useState(false);
   const [scan, setScan] = useState<ScanResult | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewed, setReviewed] = useState<{ snapshot: Doc; notes: ReviewNote[] } | null>(null);
+  // Claude's suggestion for a line comes first in its Replace list, while the line is as Claude read it.
+  const alts = useMemo((): Alts => {
+    if (!reviewed) return libraryAlts;
+    const out: Alts = { ...libraryAlts };
+    for (const n of reviewed.notes) {
+      if (!n.suggestion || textOf(doc, n.id) !== textOf(reviewed.snapshot, n.id)) continue;
+      out[n.id] = [{ id: `claude:${n.id}`, text: n.suggestion, source: "Claude", matches: [], fit: "Suggested by Claude" }, ...(libraryAlts[n.id] ?? [])];
+    }
+    return out;
+  }, [libraryAlts, reviewed, doc]);
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -507,8 +521,33 @@ export function DocEditor({ id: docId, initial, alts, noun, what, title, current
 
   const flagOf = (id: string, text: string): { notes: string[]; stale: boolean } | null => {
     const f = scan?.flags.find((x) => x.id === id);
-    if (!f || !scan) return null;
-    return { notes: f.notes, stale: textOf(scan.snapshot, id) !== text };
+    const c = reviewed?.notes.find((x) => x.id === id);
+    const claude = c && reviewed && textOf(reviewed.snapshot, id) === text ? [`Claude: ${c.note}${c.suggestion ? " Its wording is first under Replace." : ""}`] : [];
+    if ((!f || !scan) && !claude.length) return null;
+    return { notes: [...(f && scan ? f.notes : []), ...claude], stale: !!f && !!scan && textOf(scan.snapshot, id) !== text && !claude.length };
+  };
+
+  const runReview = () => {
+    if (!review || reviewing) return;
+    setMode({ kind: "idle" });
+    setReviewing(true);
+    setAnnounce("Claude is reading it.");
+    const snapshot = docRef.current;
+    review(snapshot).then(
+      (notes) => {
+        setReviewing(false);
+        setReviewed({ snapshot, notes });
+        const text = notes.length ? `Claude marked ${notes.length} ${notes.length === 1 ? noun : `${noun}s`}. Its wordings are first under Replace.` : "Claude has nothing to change.";
+        setToast({ text, undo: false });
+        setAnnounce(text);
+      },
+      (e: unknown) => {
+        setReviewing(false);
+        const text = e instanceof Error ? e.message : "Claude couldn't review this. Try again.";
+        setToast({ text, undo: false });
+        setAnnounce(text);
+      },
+    );
   };
   const stale = !!scan && JSON.stringify(scan.snapshot) !== JSON.stringify(doc);
 
@@ -597,7 +636,7 @@ export function DocEditor({ id: docId, initial, alts, noun, what, title, current
             <span className="hint-touch">Press and hold any {noun} to change it or move it.</span>
           </p>
         </div>
-        <ScanCard noun={noun} what={what} scanning={scanning} result={scan} stale={stale} doc={doc} onRun={runScan} onJump={jumpTo} formats={formats} onDownload={(f) => void Promise.resolve(onDownload(f)).then((text) => text && setToast({ text, undo: false }), () => setToast({ text: "That download didn't work. Try again, or another format.", undo: false }))} />
+        <ScanCard noun={noun} what={what} scanning={scanning} result={scan} stale={stale} doc={doc} onRun={runScan} onJump={jumpTo} formats={formats} review={review ? { busy: reviewing, onRun: runReview } : undefined} onDownload={(f) => void Promise.resolve(onDownload(f)).then((text) => text && setToast({ text, undo: false }), () => setToast({ text: "That download didn't work. Try again, or another format.", undo: false }))} />
         <p id={`ev-help-${docId}`} className="visually-hidden">
           Press Enter for options. Alt plus arrow keys moves the {noun}.
         </p>

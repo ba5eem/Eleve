@@ -20,3 +20,10 @@ export type DownloadFormat = "pdf" | "docx" | "txt";
 export const FORMAT_LABEL: Record<DownloadFormat, string> = { pdf: "PDF", docx: "Word", txt: "plain text" };
 
 export const gradeOf = (score: number) => (score >= 90 ? "Strong" : score >= 75 ? "Good" : "Needs work");
+
+/** What a Claude review returns: a note per line it would change, with its suggested wording. */
+export interface ReviewNote {
+  id: string;
+  note: string;
+  suggestion?: string;
+}

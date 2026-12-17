@@ -16,6 +16,7 @@ export function ScanCard({
   onJump,
   onDownload,
   formats = [],
+  review,
 }: {
   /** "line" or "paragraph". */
   noun: string;
@@ -29,7 +30,14 @@ export function ScanCard({
   onJump: (id: string) => void;
   onDownload: (format: DownloadFormat) => void;
   formats?: DownloadFormat[];
+  /** Owner only: the Review with Claude action. */
+  review?: { busy: boolean; onRun: () => void };
 }) {
+  const reviewButton = review && (
+    <button className="btn" onClick={review.onRun} disabled={review.busy} aria-busy={review.busy}>
+      {review.busy ? "Claude is reading…" : "Review with Claude"}
+    </button>
+  );
   if (scanning) {
     return (
       <section className="scan is-running" aria-label="ATS scan" aria-busy="true">
@@ -56,6 +64,7 @@ export function ScanCard({
           <button className="btn btn--primary btn--lg" onClick={onRun}>
             Run ATS scan
           </button>
+          {reviewButton}
         </div>
       </section>
     );
@@ -113,6 +122,7 @@ export function ScanCard({
         <button className={`btn${stale ? "" : " btn--primary"}`} onClick={() => onDownload("pdf")}>
           Download PDF
         </button>
+        {reviewButton}
         {formats.length > 0 && (
           <p className="scan__formats">
             Also as{" "}

@@ -24,7 +24,7 @@ export interface Alternative {
   /** Which part of the posting it supports. */
   matches: string[];
   /** How the system rates it for this posting. */
-  fit: "Strong match" | "Good match" | "Some overlap";
+  fit: "Strong match" | "Good match" | "Some overlap" | "Suggested by Claude";
 }
 
 /**

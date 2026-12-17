@@ -546,3 +546,18 @@ html, body { overflow-x: clip; }
   .ev .scan__actions { flex-wrap: wrap; }
   .ev .scan__formats { flex-basis: 100%; }
 }
+
+/* ---- The owner's screen ---- */
+.ev .admin { max-width: calc(var(--doc-width) + var(--gutter) * 2); padding-block: var(--space-xl) var(--space-3xl); }
+.ev .admin h1 { font-size: var(--text-2xl); margin-bottom: var(--space-sm); }
+.ev .admin .lib__lead { margin-bottom: var(--space-lg); }
+.ev .admin__form { max-width: 560px; }
+.ev .admin__form .dialog__problem { margin-top: var(--space-md); }
+.ev .admin__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-md); max-width: 560px; }
+.ev .admin__facts div { padding: var(--space-sm) var(--space-md); background: var(--color-paper-2); border-radius: var(--radius-control); }
+.ev .admin__facts dt { font-size: var(--text-sm); color: var(--color-muted); }
+.ev .admin__facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.ev .admin__privacy { color: var(--color-ink-2); max-width: 60ch; }
+.ev .admin__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-lg); }
+.ev .admin__note { margin-top: var(--space-xl); color: var(--color-muted); font-size: var(--text-sm); }
+@media (max-width: 40rem) { .ev .admin__facts { grid-template-columns: minmax(0, 1fr); } }

@@ -8,6 +8,8 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 - **An untouched resume follows the library.** The engine's pick is shown until your first change; from then the resume is saved with the opportunity and library edits only change what's offered to swap in.
 - **Importing into a library that has content merges.** New lines are added, lines already there are skipped, nothing is overwritten, and undo restores the library as it was. No separate replace option, so an import can't wipe your edits.
 - **Line notes are kept to what's worth acting on:** weak openings ("Helped", "Worked on", "Served as"), first person in the summary, blanks to fill, and required or preferred skills missing from the page. A line without a number is counted once in the page checks, not marked on every line, because a real library marked almost every line.
+- **No model ID is built in.** The owner enters it at setup, so the app doesn't go stale when models change.
+- **Claude's suggestions use the existing flows:** notes on lines like the scan's, and its wording first under Replace. Accepting one changes this resume only, never the library.
 - **No write debounce.** Edits save when committed (not on each keystroke), so each change is one IndexedDB write. The 300 ms debounce in the architecture isn't needed.
 
 - **Milestone 3 architecture approved,** with option A for the admin sign-in: a local lock. The API key is encrypted on the device with the passphrase, and the browser calls Anthropic directly.

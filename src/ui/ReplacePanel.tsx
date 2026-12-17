@@ -56,7 +56,7 @@ export function ReplacePanel({
       <div className="replace__body">
         <p className="replace__label">{where}</p>
         <div className="replace__current">{current}</div>
-        <p className="replace__label">From your library, closest to this job first</p>
+        <p className="replace__label">{alts[0]?.fit === "Suggested by Claude" ? "Claude's wording, then your library, closest to this job first" : "From your library, closest to this job first"}</p>
         {alts.length === 0 ? (
           <p className="replace__none">Your library has nothing else for this {noun} yet.</p>
         ) : (

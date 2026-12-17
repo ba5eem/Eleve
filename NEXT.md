@@ -1,9 +1,8 @@
 # Next
 
-Milestone 4 is in progress at `/next/`. Done: opportunities (paste and Borderless), the library (import and typing it in), the resume and the cover letter on real data, with the ATS scan and downloads. See ROADMAP.md.
+**Waiting on the owner:**
 
-Next, in order:
+1. Try Milestone 4 on real data at `/next/`: import your library (or type it in), paste a posting or use Open in Elevé, then edit, scan and download the resume and letter.
+2. Review the owner's screens in the mockup at `/mockup/#admin`, then Review with Claude on the Resume and Cover letter tabs. The review there is simulated.
 
-1. Admin lock and Claude review: mock the screens first and show the owner.
-
-Then the owner reviews Milestone 4 before Milestone 5 (testing and polish).
+After approval: build the admin lock and Claude review for real at `/next/` (passphrase-encrypted key, direct calls to Anthropic, the one CSP change), then Milestone 4 is complete and goes to the owner for sign-off before Milestone 5.

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/instrument-sans";
-import "./mockup.css";
+import "@/ui/tokens.css";
+import "@/ui/components.css";
 import { Mockup } from "./Mockup";
 
 export const metadata: Metadata = {

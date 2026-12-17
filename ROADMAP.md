@@ -5,9 +5,9 @@ The interface is being rebuilt from scratch on top of the existing engine. Backg
 | Milestone | State |
 | --- | --- |
 | 0. Repository inspection and planning | Done (findings below) |
-| 1. Interactive mockup | **Done, waiting for review** at `/mockup/` |
-| 2. Design refinement | Not started (needs approval of 1) |
-| 3. Application architecture | Not started |
+| 1. Interactive mockup | Done, approved 2026-12-17 |
+| 2. Design refinement | **Done, waiting for review** |
+| 3. Application architecture | Not started (needs approval of 2) |
 | 4. Core implementation | Not started |
 | 5. Testing and polish | Not started |
 
@@ -53,3 +53,12 @@ At `/mockup/` (source: `src/app/mockup/`). Fictional data, no engine, no saving.
 - **Seven themes** (Night Shift, the default, Departures, Blueprint, Island Dusk, Terminal, Paper, Glacier), each card shown in its own colours. The choice is kept in the browser. The resume and letter always stay white paper.
 - **Phones get a floating tab bar** (Job, Resume, Letter, Theme) in the style of the owner's Nouri app: icons, and the open tab gets a soft highlight and its name. Wide screens keep tabs in the top bar.
 - The scan in the mockup is a set of simple rules on the sample text. The real scan comes from the engine's ATS checks in a later milestone.
+
+## Milestone 2: design refinement
+
+- **Feedback incorporated:** the ATS scan, the cover letter, the seven themes and the phone tab bar (Milestone 1, revision 1).
+- **Reusable components:** the mockup was split into a design system in `src/ui/` (tokens, component styles, document model, editor, menus, edit, replace, scan card, tab bar, theme picker). The mockup now only supplies sample data, the page layouts and the simulated scan rules. Milestone 4 builds on the same pieces with real data.
+- **Visual and interaction refinements:** screens and scan results fade in; buttons don't wrap; the scan card on phones shows its actions first and leaves the notes on the page; the replace panel uses one edge instead of a border plus a shadow.
+- **Responsive behaviour** checked at seven widths (320 to 1440px): no sideways scrolling on any screen.
+- **Accessibility:** axe (WCAG 2 A and AA plus best practice) is clean on every screen in all seven themes, including scan results. Paper and Glacier's status colours were darkened to pass.
+- **Design system documented** in [docs/DESIGN.md](docs/DESIGN.md).

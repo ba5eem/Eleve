@@ -4,6 +4,11 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
+- **The scan replaces "Download PDF" as the main action** on the resume and the letter. Download is offered with Re-scan once a scan has run. Owner's request.
+- **The cover letter uses the resume's flow,** with paragraphs as the movable lines. Owner's request.
+- **Themes replace the "Ink" direction:** seven owner-named themes, Night Shift by default. The documents stay white in every theme, because that is what gets sent.
+- **Phone navigation is a floating bottom tab bar** (as in the owner's Nouri app); wide screens keep top tabs.
+
 - **Rebuild the interface, keep the engine.** The engine (parsing, matching, scoring, ATS checks, library model, exports, storage) is tested and works; the problems were in the interface. Owner approved.
 - **Build the new UI beside the old one,** at a new route, and remove the old routes only after the new screens replace them.
 - **Mockup on fictional data** (Alex Rivera, Lumen Health), with no engine or storage, so the flow and interactions can be judged first.

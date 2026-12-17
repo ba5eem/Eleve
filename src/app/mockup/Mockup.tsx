@@ -5,26 +5,39 @@ import {
   ALTERNATIVES,
   EDUCATION,
   GROUPS,
+  LETTER,
+  LETTER_ALTERNATIVES,
   OPPORTUNITY,
   PERSON,
+  SCAN_TERMS,
   SKILLS,
   SUMMARY,
+  THEMES,
   type Alternative,
   type Coverage,
   type Group,
 } from "./data";
 
 /* ------------------------------------------------------------------ */
-/* Document model                                                      */
+/* Document model: the resume and the letter share it                  */
 /* ------------------------------------------------------------------ */
 
+/** Lines that stay in place (summary, skills) and groups of lines that can move. */
 interface Doc {
-  summary: string;
-  skills: string;
+  singles: Record<string, string>;
   groups: Group[];
 }
 
-const INITIAL: Doc = { summary: SUMMARY.text, skills: SKILLS.text, groups: GROUPS };
+type Kind = "resume" | "letter";
+type Alts = Record<string, Alternative[]>;
+
+const INITIAL: Record<Kind, Doc> = {
+  resume: { singles: { summary: SUMMARY.text, skills: SKILLS.text }, groups: GROUPS },
+  letter: { singles: {}, groups: [{ id: "letter", kind: "letter", title: "", org: "Letter", dates: "", bullets: LETTER.paragraphs }] },
+};
+const ALTS: Record<Kind, Alts> = { resume: ALTERNATIVES, letter: LETTER_ALTERNATIVES };
+const NOUN: Record<Kind, string> = { resume: "line", letter: "paragraph" };
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 type Loc = { group: number; index: number };
 
@@ -37,15 +50,13 @@ function findBullet(doc: Doc, id: string): Loc | null {
 }
 
 function textOf(doc: Doc, id: string): string {
-  if (id === "summary") return doc.summary;
-  if (id === "skills") return doc.skills;
+  if (id in doc.singles) return doc.singles[id];
   const at = findBullet(doc, id);
   return at ? doc.groups[at.group].bullets[at.index].text : "";
 }
 
 function setText(doc: Doc, id: string, text: string): Doc {
-  if (id === "summary") return { ...doc, summary: text };
-  if (id === "skills") return { ...doc, skills: text };
+  if (id in doc.singles) return { ...doc, singles: { ...doc.singles, [id]: text } };
   return {
     ...doc,
     groups: doc.groups.map((g) => ({ ...g, bullets: g.bullets.map((b) => (b.id === id ? { ...b, text } : b)) })),
@@ -67,60 +78,317 @@ function moveBullet(doc: Doc, id: string, to: number, index: number): Doc {
   return { ...doc, groups };
 }
 
-const groupName = (g: Group) => (g.kind === "project" ? g.org : g.org);
+/* ------------------------------------------------------------------ */
+/* The simulated ATS scan. Deterministic rules on the current text;    */
+/* the real scan comes from the engine in a later milestone.           */
+/* ------------------------------------------------------------------ */
+
+type CheckStatus = "pass" | "warn" | "fail";
+interface Check {
+  label: string;
+  status: CheckStatus;
+  detail: string;
+}
+interface ScanResult {
+  score: number;
+  /** Notes per flagged line, by line id, in document order. */
+  flags: { id: string; notes: string[] }[];
+  checks: Check[];
+  /** The document as it was scanned, to tell when a line changed since. */
+  snapshot: Doc;
+}
+
+const WEAK_VERB = /^(helped|worked|responsible|assisted|participated|involved)\b/i;
+const hasTerm = (text: string, term: string) => text.toLowerCase().includes(term.toLowerCase());
+
+function scanDoc(kind: Kind, doc: Doc): ScanResult {
+  const flags = new Map<string, string[]>();
+  let score = 100;
+  const flag = (id: string, note: string, cost: number) => {
+    flags.set(id, [...(flags.get(id) ?? []), note]);
+    score -= cost;
+  };
+  const checks: Check[] = [];
+  const lines = doc.groups.flatMap((g) => g.bullets);
+  const all = [...Object.values(doc.singles), ...lines.map((b) => b.text)].join(" ");
+
+  if (kind === "resume") {
+    const summary = doc.singles.summary;
+    if (/\bI('ve|'m|'d)?\b/.test(summary)) flag("summary", "Uses “I”. Resumes usually leave it out: start with what you do.", 4);
+    let weak = 0;
+    let numbered = 0;
+    for (const b of lines) {
+      const verb = b.text.match(WEAK_VERB);
+      if (verb) {
+        weak++;
+        flag(b.id, `Starts with “${verb[0]}”. Lead with what you did.`, 4);
+      }
+      if (/\d/.test(b.text)) numbered++;
+      else flag(b.id, "No result shown. Say what changed, with a number if you have one.", 4);
+    }
+    const missing = SCAN_TERMS.required.filter((t) => !hasTerm(all, t));
+    for (const t of missing) flag("skills", `${t} is required in the posting and isn't on the page. Add it where it's true.`, 6);
+    const missingPlus = SCAN_TERMS.preferred.filter((t) => !hasTerm(all, t));
+    for (const t of missingPlus) flag("skills", `The posting lists ${t} as a plus. Add it only if you've used it.`, 3);
+    const foundPlus = SCAN_TERMS.preferred.filter((t) => hasTerm(all, t));
+
+    checks.push(
+      missing.length
+        ? { label: "Required terms", status: "fail", detail: `Missing ${missing.join(", ")}.` }
+        : { label: "Required terms", status: "pass", detail: `All ${SCAN_TERMS.required.length} found: ${SCAN_TERMS.required.join(", ")}.` },
+      missingPlus.length
+        ? { label: "Nice-to-have terms", status: "warn", detail: `${foundPlus.length ? `${foundPlus.join(", ")} found. ` : ""}${missingPlus.join(", ")} missing.` }
+        : { label: "Nice-to-have terms", status: "pass", detail: `${SCAN_TERMS.preferred.join(", ")} found.` },
+      { label: "Results with numbers", status: numbered === lines.length ? "pass" : "warn", detail: `${numbered} of ${lines.length} experience lines show a number.` },
+      { label: "Strong opening verbs", status: weak ? "warn" : "pass", detail: weak ? `${weak} ${weak === 1 ? "line starts" : "lines start"} with a weak verb.` : "Every line starts with what you did." },
+      { label: "Summary voice", status: flags.has("summary") ? "warn" : "pass", detail: flags.has("summary") ? "Written in the first person." : "No first person." },
+      { label: "Contact details", status: "pass", detail: "Name, email and phone are plain text at the top." },
+      { label: "Section headings", status: "pass", detail: "Summary, Experience, Projects, Skills and Education, which every ATS knows." },
+      { label: "Layout", status: "pass", detail: "One column, no tables or images, so the text reads in order." },
+    );
+  } else {
+    const first = lines[0];
+    const last = lines[lines.length - 1];
+    const stock = !!first && /^(i am writing|i'm writing|to whom|i would like to apply|please accept)/i.test(first.text);
+    if (stock) flag(first.id, `A stock opening. Start with why this team, and name ${OPPORTUNITY.company}.`, 8);
+    const asks = !!last && /\b(talk|discuss|conversation|walk through|chat|meet)\b/i.test(last.text);
+    if (last && !asks) flag(last.id, "The letter ends without asking for a next step. Offer to talk.", 4);
+    for (const b of lines) {
+      const words = b.text.split(/\s+/).length;
+      if (words > 90) flag(b.id, `${words} words. Split it, or cut it to the strongest point.`, 3);
+    }
+    const named = lines.some((b) => hasTerm(b.text, OPPORTUNITY.company));
+    if (!named) score -= 6;
+    const numbered = lines.some((b) => /\d/.test(b.text));
+    if (!numbered) score -= 4;
+    const words = lines.reduce((n, b) => n + b.text.split(/\s+/).length, 0);
+    const lengthOk = words >= 150 && words <= 400;
+    if (!lengthOk) score -= 3;
+    const terms = SCAN_TERMS.required.filter((t) => hasTerm(all, t));
+    checks.push(
+      { label: "Opening", status: stock ? "warn" : "pass", detail: stock ? "Opens with a stock line." : "Opens with this job, not a formula." },
+      { label: "Company named", status: named ? "pass" : "fail", detail: named ? `${OPPORTUNITY.company} is named in the letter.` : `${OPPORTUNITY.company} isn't named outside the greeting.` },
+      { label: "A result with a number", status: numbered ? "pass" : "warn", detail: numbered ? "At least one claim is backed by a number." : "No numbers back up your claims." },
+      { label: "Posting terms", status: terms.length >= 2 ? "pass" : "warn", detail: `${terms.length} of ${SCAN_TERMS.required.length} required terms: ${terms.join(", ") || "none"}.` },
+      { label: "Length", status: lengthOk ? "pass" : "warn", detail: `${words} words. Most letters land between 150 and 400.` },
+      { label: "Closing", status: asks ? "pass" : "warn", detail: asks ? "Ends by asking for a conversation." : "Ends without a next step." },
+    );
+  }
+  // Order flags as they appear on the page.
+  const order = [...(kind === "resume" ? ["summary"] : []), ...lines.map((b) => b.id), ...(kind === "resume" ? ["skills"] : [])];
+  return {
+    score: Math.max(0, score),
+    flags: order.filter((id) => flags.has(id)).map((id) => ({ id, notes: flags.get(id)! })),
+    checks,
+    snapshot: doc,
+  };
+}
+
+const gradeOf = (score: number) => (score >= 90 ? "Strong" : score >= 75 ? "Good" : "Needs work");
 
 /* ------------------------------------------------------------------ */
-/* Shell                                                               */
+/* Shell: themes, top tabs on wide screens, a tab bar on phones        */
 /* ------------------------------------------------------------------ */
 
-type Screen = "opportunity" | "resume";
+type Screen = "opportunity" | "resume" | "letter" | "theme";
+const SCREENS: Screen[] = ["opportunity", "resume", "letter", "theme"];
+const THEME_KEY = "eleve.mockup.theme";
 
 function useScreen(): [Screen, (s: Screen) => void] {
   const [screen, setScreen] = useState<Screen>("opportunity");
   useEffect(() => {
-    const read = () => setScreen(location.hash === "#resume" ? "resume" : "opportunity");
+    const read = () => {
+      const h = location.hash.slice(1) as Screen;
+      setScreen(SCREENS.includes(h) ? h : "opportunity");
+    };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
   const go = useCallback((s: Screen) => {
-    location.hash = s === "resume" ? "resume" : "";
+    location.hash = s === "opportunity" ? "" : s;
     window.scrollTo({ top: 0 });
   }, []);
   return [screen, go];
 }
 
+function useTheme(): [string, (id: string) => void] {
+  const [theme, setTheme] = useState("night-shift");
+  useEffect(() => {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved && THEMES.some((t) => t.id === saved)) setTheme(saved);
+  }, []);
+  const choose = useCallback((id: string) => {
+    setTheme(id);
+    try {
+      localStorage.setItem(THEME_KEY, id);
+    } catch {
+      /* private mode: the choice lasts for this visit */
+    }
+  }, []);
+  return [theme, choose];
+}
+
+const TABS: { screen: Screen; label: string; short: string }[] = [
+  { screen: "opportunity", label: "Opportunity", short: "Job" },
+  { screen: "resume", label: "Resume", short: "Resume" },
+  { screen: "letter", label: "Cover letter", short: "Letter" },
+  { screen: "theme", label: "Theme", short: "Theme" },
+];
+
+function TabIcon({ screen }: { screen: Screen }) {
+  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  switch (screen) {
+    case "opportunity":
+      return (
+        <svg {...common} aria-hidden="true">
+          <rect x="3" y="7" width="18" height="13" rx="2" />
+          <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" />
+        </svg>
+      );
+    case "resume":
+      return (
+        <svg {...common} aria-hidden="true">
+          <path d="M6 3h9l4 4v14H6z" />
+          <path d="M9 12h7M9 16h7M9 8h3" />
+        </svg>
+      );
+    case "letter":
+      return (
+        <svg {...common} aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="m4 7 8 6 8-6" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...common} aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" />
+        </svg>
+      );
+  }
+}
+
 export function Mockup() {
   const [screen, go] = useScreen();
+  const [theme, setTheme] = useTheme();
   const [dragging, setDragging] = useState(false);
+  const link = (s: Screen) => ({
+    href: s === "opportunity" ? "#" : `#${s}`,
+    "aria-current": screen === s ? ("page" as const) : undefined,
+    onClick: (e: React.MouseEvent) => {
+      e.preventDefault();
+      go(s);
+    },
+  });
   return (
-    <div data-theme="ink" className={`mk${dragging ? " is-dragging" : ""}`}>
+    <div data-theme={theme} className={`mk${dragging ? " is-dragging" : ""}`}>
       <header className="bar">
         <div className="container bar__in">
-          <a className="wordmark" href="#" onClick={(e) => (e.preventDefault(), go("opportunity"))}>
+          <a className="wordmark" {...link("opportunity")} aria-current={undefined}>
             Elevé
           </a>
-          <nav className="steps" aria-label="Steps">
-            <a href="#" aria-current={screen === "opportunity" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("opportunity"))}>
-              Opportunity
-            </a>
-            <a href="#resume" aria-current={screen === "resume" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("resume"))}>
-              Resume
-            </a>
+          <nav className="steps" aria-label="Sections">
+            {TABS.filter((t) => t.screen !== "theme").map((t) => (
+              <a key={t.screen} {...link(t.screen)}>
+                {t.label}
+              </a>
+            ))}
           </nav>
           <div className="bar__end">
             <span className="tag tag--out bar__note">Mockup with sample data</span>
+            <a className="bar__theme" {...link("theme")}>
+              <TabIcon screen="theme" />
+              <span>Theme</span>
+            </a>
           </div>
         </div>
       </header>
-      <main>{screen === "opportunity" ? <OpportunityScreen onContinue={() => go("resume")} /> : <ResumeScreen onDragging={setDragging} />}</main>
+      <main>
+        <div hidden={screen !== "opportunity"}>
+          <OpportunityScreen onContinue={() => go("resume")} />
+        </div>
+        <div hidden={screen !== "resume"}>
+          <DocScreen kind="resume" active={screen === "resume"} onDragging={setDragging} />
+        </div>
+        <div hidden={screen !== "letter"}>
+          <DocScreen kind="letter" active={screen === "letter"} onDragging={setDragging} />
+        </div>
+        <div hidden={screen !== "theme"}>
+          <ThemeScreen theme={theme} onChoose={setTheme} />
+        </div>
+      </main>
       <footer className="container foot">
         Designed and built by <a href="https://cyclebyte.dev">cyclebyte</a>
       </footer>
+      <nav className="tabs" aria-label="Sections">
+        {TABS.map((t) => (
+          <a key={t.screen} className="tabs__tab" {...link(t.screen)}>
+            <span className="tabs__icon">
+              <TabIcon screen={t.screen} />
+            </span>
+            <span className={screen === t.screen ? "tabs__label" : "visually-hidden"}>{t.short}</span>
+          </a>
+        ))}
+      </nav>
     </div>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Themes                                                              */
+/* ------------------------------------------------------------------ */
+
+function ThemeScreen({ theme, onChoose }: { theme: string; onChoose: (id: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = THEMES[(i + step + THEMES.length) % THEMES.length];
+    onChoose(next.id);
+    ref.current?.querySelector<HTMLElement>(`[data-theme="${next.id}"]`)?.focus();
+  };
+  return (
+    <div className="container themes">
+      <h1>Theme</h1>
+      <p className="themes__lead">Pick how Elevé looks. Your resume and cover letter always print on white.</p>
+      <div ref={ref} className="themes__grid" role="radiogroup" aria-label="Theme">
+        {THEMES.map((t, i) => {
+          const on = t.id === theme;
+          return (
+            <button key={t.id} data-theme={t.id} role="radio" aria-checked={on} tabIndex={on ? 0 : -1} className="swatch-card" onClick={() => onChoose(t.id)} onKeyDown={(e) => onKey(e, i)}>
+              <span className="swatch-card__strip" aria-hidden="true">
+                {Array.from({ length: 9 }, (_, n) => (
+                  <span key={n} style={{ background: `var(--sw-${n + 1})` }} />
+                ))}
+              </span>
+              <span className="swatch-card__sample" aria-hidden="true">
+                <span className="swatch-card__title">{OPPORTUNITY.title}</span>
+                <span className="swatch-card__chips">
+                  <span className="tag tag--in">In your library</span>
+                  <span className="tag tag--warn">Flagged</span>
+                  <span className="tag tag--out">Not in library</span>
+                </span>
+              </span>
+              <span className="swatch-card__name">
+                {t.name}
+                {on && (
+                  <svg className="swatch-card__check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                    <circle cx="10" cy="10" r="10" fill="currentColor" />
+                    <path d="m5.5 10.2 3 3 6-6.4" fill="none" stroke="var(--color-accent-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </span>
+              <span className="swatch-card__note">{t.note}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 /* ------------------------------------------------------------------ */
 /* Screen 1: the opportunity                                           */
 /* ------------------------------------------------------------------ */
@@ -241,17 +509,11 @@ function OpportunityScreen({ onContinue }: { onContinue: () => void }) {
           </button>
         </div>
       </aside>
-      <div className="mobile-go">
-        <button className="btn btn--primary btn--lg btn--block" onClick={onContinue}>
-          View your resume
-        </button>
-      </div>
     </div>
   );
 }
-
 /* ------------------------------------------------------------------ */
-/* Screen 2: the resume                                                */
+/* Screens 2 and 3: the resume and the cover letter                    */
 /* ------------------------------------------------------------------ */
 
 type Mode =
@@ -289,8 +551,10 @@ function useNarrow(query = "(max-width: 40rem)") {
   return narrow;
 }
 
-function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
-  const [doc, setDoc] = useState<Doc>(INITIAL);
+function DocScreen({ kind, active, onDragging }: { kind: Kind; active: boolean; onDragging: (d: boolean) => void }) {
+  const alts = ALTS[kind];
+  const noun = NOUN[kind];
+  const [doc, setDoc] = useState<Doc>(INITIAL[kind]);
   const [history, setHistory] = useState<Doc[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "idle" });
   const [toast, setToast] = useState<{ text: string; undo: boolean } | null>(null);
@@ -300,6 +564,10 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
   const [lifted, setLifted] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const narrow = useNarrow();
+  const [scanning, setScanning] = useState(false);
+  const [scan, setScan] = useState<ScanResult | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
@@ -363,6 +631,7 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!activeRef.current) return;
       const typing = (e.target as HTMLElement)?.tagName === "TEXTAREA";
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && !typing) {
         e.preventDefault();
@@ -372,6 +641,10 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [undo]);
+
+  useEffect(() => {
+    if (!active) setMode({ kind: "idle" });
+  }, [active]);
 
   const focusItem = (id: string) => window.requestAnimationFrame(() => stageRef.current?.querySelector<HTMLElement>(`[data-item="${id}"]`)?.focus());
 
@@ -390,7 +663,8 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
     if (sameSpot) return;
     const g = docRef.current.groups[group];
     const count = g.bullets.filter((b) => b.id !== id).length + 1;
-    commit(moveBullet(docRef.current, id, group, index), `Moved to ${groupName(g)}, line ${index + 1} of ${count}.`, { flash: id });
+    const where = kind === "letter" ? `Moved to paragraph ${index + 1} of ${count}.` : `Moved to ${g.org}, line ${index + 1} of ${count}.`;
+    commit(moveBullet(docRef.current, id, group, index), where, { flash: id });
   };
 
   const nudge = (id: string, dir: -1 | 1) => {
@@ -636,7 +910,7 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
       case "remove": {
         if (!at) return;
         setMode({ kind: "idle" });
-        commit(removeBullet(docRef.current, id), "Line removed.");
+        commit(removeBullet(docRef.current, id), `${cap(noun)} removed.`);
         return;
       }
       default:
@@ -652,21 +926,56 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
   const saveEdit = (id: string, text: string) => {
     const clean = text.replace(/\s+/g, " ").trim();
     setMode({ kind: "idle" });
-    if (clean && clean !== textOf(docRef.current, id)) commit(setText(docRef.current, id, clean), "Line edited.", { flash: id });
+    if (clean && clean !== textOf(docRef.current, id)) commit(setText(docRef.current, id, clean), `${cap(noun)} edited.`, { flash: id });
     focusItem(id);
   };
 
   const confirmReplace = (id: string, alt: Alternative) => {
     setMode({ kind: "idle" });
-    commit(setText(docRef.current, id, alt.text), "Line replaced from your library.", { flash: id });
+    commit(setText(docRef.current, id, alt.text), `${cap(noun)} replaced from your library.`, { flash: id });
     focusItem(id);
   };
 
+  /* ---- the scan ---------------------------------------------------------- */
+
+  const runScan = () => {
+    if (scanning) return;
+    setMode({ kind: "idle" });
+    setScanning(true);
+    setAnnounce("Scanning.");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(() => {
+      const result = scanDoc(kind, docRef.current);
+      setScan(result);
+      setScanning(false);
+      const n = result.flags.length;
+      setAnnounce(`Scan done. Score ${result.score} of 100. ${n ? `${n} ${n === 1 ? noun : `${noun}s`} to look at.` : `Nothing to fix.`}`);
+    }, reduce ? 300 : 1400);
+  };
+
+  const jumpTo = (id: string) => {
+    const el = stageRef.current?.querySelector<HTMLElement>(`[data-item="${id}"]`);
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    el.focus({ preventScroll: true });
+    setFlash(id);
+    window.setTimeout(() => setFlash((f) => (f === id ? null : f)), 900);
+  };
+
+  const flagOf = (id: string, text: string): { notes: string[]; stale: boolean } | null => {
+    const f = scan?.flags.find((x) => x.id === id);
+    if (!f || !scan) return null;
+    return { notes: f.notes, stale: textOf(scan.snapshot, id) !== text };
+  };
+  const stale = !!scan && JSON.stringify(scan.snapshot) !== JSON.stringify(doc);
+
   /* ---- render helpers ---------------------------------------------------- */
 
-  const previewText = mode.kind === "replace" && mode.pick ? ALTERNATIVES[mode.id]?.find((a) => a.id === mode.pick)?.text : null;
+  const previewText = mode.kind === "replace" && mode.pick ? alts[mode.id]?.find((a) => a.id === mode.pick)?.text : null;
 
   const renderItem = (id: string, text: string, movable: boolean, bullet: boolean) => {
+    const flag = flagOf(id, text);
     if (mode.kind === "edit" && mode.id === id) {
       return <EditLine key={id} id={id} text={text} bullet={bullet} onSave={(t) => saveEdit(id, t)} onCancel={() => closeMode()} />;
     }
@@ -681,6 +990,8 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
       drag?.id === id && "is-ghost",
       isPreview && "is-preview",
       flash === id && "is-flash",
+      flag && !flag.stale && "is-flagged",
+      !bullet && kind === "letter" && "item--para",
     ]
       .filter(Boolean)
       .join(" ");
@@ -692,7 +1003,7 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
         tabIndex={0}
         aria-haspopup="menu"
         aria-expanded={mode.kind === "menu" && mode.id === id}
-        aria-describedby="mk-item-help"
+        aria-describedby={`mk-help-${kind}`}
         className={cls}
         onPointerDown={(e) => onItemPointerDown(e, id, movable)}
         onKeyDown={(e) => onItemKeyDown(e, id, movable)}
@@ -708,6 +1019,9 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
           </>
         ) : (
           text
+        )}
+        {flag && !isPreview && (
+          <span className={`item__note${flag.stale ? " is-stale" : ""}`}>{flag.stale ? "Changed since the scan. Re-scan to check it." : flag.notes.join(" ")}</span>
         )}
       </div>
     );
@@ -732,99 +1046,43 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
   }, [mode.kind]);
   const replaceId = mode.kind === "replace" ? mode.id : null;
 
+  const title = kind === "resume" ? `Your resume for ${OPPORTUNITY.company}` : `Your cover letter for ${OPPORTUNITY.company}`;
+
   return (
     <div className="desk">
       <div className="container">
         <div className="desk__head">
-          <div>
-            <h1>Your resume for {OPPORTUNITY.company}</h1>
-            <p>
-              <span className="hint-mouse">Click any line to change it, or drag it somewhere new.</span>
-              <span className="hint-touch">Press and hold any line to change it or move it.</span>
-            </p>
-          </div>
-          <button className="btn btn--primary" onClick={() => setToast({ text: "Download comes in a later milestone. This is a mockup.", undo: false })}>
-            Download PDF
-          </button>
+          <h1>{title}</h1>
+          <p>
+            <span className="hint-mouse">Click any {noun} to change it, or drag it somewhere new.</span>
+            <span className="hint-touch">Press and hold any {noun} to change it or move it.</span>
+          </p>
         </div>
-        <p id="mk-item-help" className="visually-hidden">
-          Press Enter for options. Alt plus arrow keys moves the line.
+        <ScanCard
+          kind={kind}
+          scanning={scanning}
+          result={scan}
+          stale={stale}
+          doc={doc}
+          onRun={runScan}
+          onJump={jumpTo}
+          onDownload={() => setToast({ text: "Download comes in a later milestone. This is a mockup.", undo: false })}
+        />
+        <p id={`mk-help-${kind}`} className="visually-hidden">
+          Press Enter for options. Alt plus arrow keys moves the {noun}.
         </p>
         <div className="stage" ref={stageRef} style={shift ? { transform: `translateX(${-shift}px)` } : undefined}>
-          <article className="doc" aria-label="Resume">
-            <div className="doc__name">{PERSON.name}</div>
-            <div className="doc__headline">{PERSON.headline}</div>
-            <div className="doc__contact">
-              {PERSON.contact.map((c) => (
-                <span key={c}>{c}</span>
-              ))}
-            </div>
-
-            <section className="doc__section">
-              <h2>Summary</h2>
-              {renderItem("summary", doc.summary, false, false)}
-            </section>
-
-            <section className="doc__section">
-              <h2>Experience</h2>
-              {doc.groups.map((g, gi) =>
-                g.kind === "role" ? (
-                  <div className="doc__group" key={g.id}>
-                    <div className="doc__role">
-                      <strong>{g.title}</strong>
-                      <span>{g.dates}</span>
-                    </div>
-                    <div className="doc__org">
-                      {g.org}
-                      {g.location ? `, ${g.location}` : ""}
-                    </div>
-                    <BulletList group={gi} empty={g.bullets.length === 0}>
-                      {g.bullets.map((b) => renderItem(b.id, b.text, true, true))}
-                    </BulletList>
-                  </div>
-                ) : null,
-              )}
-            </section>
-
-            <section className="doc__section">
-              <h2>Projects</h2>
-              {doc.groups.map((g, gi) =>
-                g.kind === "project" ? (
-                  <div className="doc__group" key={g.id}>
-                    <div className="doc__role">
-                      <strong>
-                        {g.org}, {g.title.toLowerCase()}
-                      </strong>
-                      <span>{g.dates}</span>
-                    </div>
-                    <BulletList group={gi} empty={g.bullets.length === 0}>
-                      {g.bullets.map((b) => renderItem(b.id, b.text, true, true))}
-                    </BulletList>
-                  </div>
-                ) : null,
-              )}
-            </section>
-
-            <section className="doc__section">
-              <h2>Skills</h2>
-              {renderItem("skills", doc.skills, false, false)}
-            </section>
-
-            <section className="doc__section">
-              <h2>Education</h2>
-              <div className="doc__edu">
-                <span style={{ color: "var(--color-ink)" }}>
-                  {EDUCATION.degree}, {EDUCATION.school}
-                </span>
-                <span>{EDUCATION.year}</span>
-              </div>
-            </section>
-          </article>
+          {kind === "resume" ? (
+            <ResumeBody doc={doc} renderItem={renderItem} />
+          ) : (
+            <LetterBody doc={doc} renderItem={renderItem} />
+          )}
 
           {menuId && !narrow && (
             <ItemMenu
               id={menuId}
               doc={doc}
+              alts={alts}
               stage={stageRef.current}
               onAction={(a) => act(a, menuId)}
               onClose={(focus) => closeMode(focus)}
@@ -833,11 +1091,14 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
         </div>
       </div>
 
-      {menuId && narrow && <ItemSheet id={menuId} doc={doc} onAction={(a) => act(a, menuId)} onClose={() => closeMode()} />}
+      {menuId && narrow && <ItemSheet id={menuId} doc={doc} alts={alts} noun={noun} onAction={(a) => act(a, menuId)} onClose={() => closeMode()} />}
 
       {replaceId && mode.kind === "replace" && (
         <ReplacePanel
           id={replaceId}
+          alts={alts[replaceId] ?? []}
+          noun={noun}
+          where={kind === "resume" ? "On your resume now" : "In your letter now"}
           current={textOf(doc, replaceId)}
           pick={mode.pick}
           onPick={(pick) => setMode({ kind: "replace", id: replaceId, pick })}
@@ -847,7 +1108,7 @@ function ResumeScreen({ onDragging }: { onDragging: (d: boolean) => void }) {
       )}
 
       {drag && (
-        <div ref={ghostRef} className="drag-ghost" style={{ width: drag.width, transform: `translate3d(${pointer.current.x - drag.offsetX}px, ${pointer.current.y - drag.offsetY}px, 0)` }} aria-hidden="true">
+        <div ref={ghostRef} className={`drag-ghost${kind === "letter" ? " drag-ghost--plain" : ""}`} style={{ width: drag.width, transform: `translate3d(${pointer.current.x - drag.offsetX}px, ${pointer.current.y - drag.offsetY}px, 0)` }} aria-hidden="true">
           {drag.text}
         </div>
       )}
@@ -878,6 +1139,219 @@ function BulletList({ group, empty, children }: { group: number; empty: boolean;
   );
 }
 
+type RenderItem = (id: string, text: string, movable: boolean, bullet: boolean) => React.ReactNode;
+
+function ResumeBody({ doc, renderItem }: { doc: Doc; renderItem: RenderItem }) {
+  return (
+    <article className="doc" aria-label="Resume">
+      <div className="doc__name">{PERSON.name}</div>
+      <div className="doc__headline">{PERSON.headline}</div>
+      <div className="doc__contact">
+        {PERSON.contact.map((c) => (
+          <span key={c}>{c}</span>
+        ))}
+      </div>
+
+      <section className="doc__section">
+        <h2>Summary</h2>
+        {renderItem("summary", doc.singles.summary, false, false)}
+      </section>
+
+      <section className="doc__section">
+        <h2>Experience</h2>
+        {doc.groups.map((g, gi) =>
+          g.kind === "role" ? (
+            <div className="doc__group" key={g.id}>
+              <div className="doc__role">
+                <strong>{g.title}</strong>
+                <span>{g.dates}</span>
+              </div>
+              <div className="doc__org">
+                {g.org}
+                {g.location ? `, ${g.location}` : ""}
+              </div>
+              <BulletList group={gi} empty={g.bullets.length === 0}>
+                {g.bullets.map((b) => renderItem(b.id, b.text, true, true))}
+              </BulletList>
+            </div>
+          ) : null,
+        )}
+      </section>
+
+      <section className="doc__section">
+        <h2>Projects</h2>
+        {doc.groups.map((g, gi) =>
+          g.kind === "project" ? (
+            <div className="doc__group" key={g.id}>
+              <div className="doc__role">
+                <strong>
+                  {g.org}, {g.title.toLowerCase()}
+                </strong>
+                <span>{g.dates}</span>
+              </div>
+              <BulletList group={gi} empty={g.bullets.length === 0}>
+                {g.bullets.map((b) => renderItem(b.id, b.text, true, true))}
+              </BulletList>
+            </div>
+          ) : null,
+        )}
+      </section>
+
+      <section className="doc__section">
+        <h2>Skills</h2>
+        {renderItem("skills", doc.singles.skills, false, false)}
+      </section>
+
+      <section className="doc__section">
+        <h2>Education</h2>
+        <div className="doc__edu">
+          <span className="doc__strong">
+            {EDUCATION.degree}, {EDUCATION.school}
+          </span>
+          <span>{EDUCATION.year}</span>
+        </div>
+      </section>
+    </article>
+  );
+}
+
+function LetterBody({ doc, renderItem }: { doc: Doc; renderItem: RenderItem }) {
+  const paras = doc.groups[0].bullets;
+  return (
+    <article className="doc doc--letter" aria-label="Cover letter">
+      <div className="doc__name">{PERSON.name}</div>
+      <div className="doc__contact">
+        {PERSON.contact.slice(0, 3).map((c) => (
+          <span key={c}>{c}</span>
+        ))}
+      </div>
+      <div className="doc__to">
+        <span>{OPPORTUNITY.company}</span>
+        <span>Re: {OPPORTUNITY.title}</span>
+      </div>
+      <p className="doc__greeting">{LETTER.greeting}</p>
+      <div data-drop={0}>
+        {paras.length ? paras.map((p) => renderItem(p.id, p.text, true, false)) : <div className="doc__empty">No paragraphs left. Undo, or add one from your library.</div>}
+      </div>
+      <p className="doc__signoff">
+        {LETTER.signoff}
+        <br />
+        {PERSON.name}
+      </p>
+    </article>
+  );
+}
+
+const STATUS_LABEL: Record<CheckStatus, string> = { pass: "Pass", warn: "Worth a look", fail: "Fix" };
+
+function ScanCard({
+  kind,
+  scanning,
+  result,
+  stale,
+  doc,
+  onRun,
+  onJump,
+  onDownload,
+}: {
+  kind: Kind;
+  scanning: boolean;
+  result: ScanResult | null;
+  stale: boolean;
+  doc: Doc;
+  onRun: () => void;
+  onJump: (id: string) => void;
+  onDownload: () => void;
+}) {
+  const noun = NOUN[kind];
+  const what = kind === "resume" ? "resume" : "cover letter";
+  if (scanning) {
+    return (
+      <section className="scan is-running" aria-label="ATS scan" aria-busy="true">
+        <div className="scan__intro">
+          <h2>Scanning your {what}</h2>
+          <p>Reading it the way an applicant tracking system does: plain text, top to bottom, matched against the posting.</p>
+        </div>
+        <div className="scan__progress" aria-hidden="true">
+          <span />
+        </div>
+      </section>
+    );
+  }
+  if (!result) {
+    return (
+      <section className="scan" aria-label="ATS scan">
+        <div className="scan__intro">
+          <h2>Ready when you are</h2>
+          <p>Run the ATS scan to see your {what} the way hiring software reads it: a score, and the {noun}s worth changing, marked on the page.</p>
+        </div>
+        <div className="scan__actions">
+          <button className="btn btn--primary btn--lg" onClick={onRun}>
+            Run ATS scan
+          </button>
+        </div>
+      </section>
+    );
+  }
+  const n = result.flags.length;
+  // A flag still counts while its line hasn't changed since the scan.
+  const open = result.flags.filter((f) => textOf(result.snapshot, f.id) === textOf(doc, f.id) && textOf(doc, f.id) !== "");
+  const grade = gradeOf(result.score);
+  return (
+    <section className="scan is-done" aria-label="ATS scan result">
+      <div className="scan__score">
+        <span className="scan__figure num">{result.score}</span>
+        <span className="scan__of">of 100</span>
+        <span className={`tag ${grade === "Strong" ? "tag--good" : grade === "Good" ? "tag--in" : "tag--warn"}`}>{grade}</span>
+      </div>
+      <div className="scan__body">
+        <h2>
+          {n === 0 ? "Nothing to fix. This reads cleanly." : stale ? `You've made changes since this scan` : `${n} ${n === 1 ? noun : `${noun}s`} to look at`}
+        </h2>
+        <p>
+          {n === 0
+            ? "Download it, or keep editing and scan again."
+            : stale
+              ? `${open.length} of the ${n} marked ${n === 1 ? noun : `${noun}s`} ${open.length === 1 ? "is" : "are"} unchanged. Re-scan to update the score.`
+              : `They're marked on the page. Change them the same way as any ${noun}: ${kind === "resume" ? "edit, replace from your library, move or remove" : "edit, replace, move or remove"}.`}
+        </p>
+        {open.length > 0 && (
+          <ul className="scan__flags">
+            {open.map((f) => (
+              <li key={f.id}>
+                <button className="scan__flag" onClick={() => onJump(f.id)}>
+                  <span className="scan__flag-text">{textOf(doc, f.id)}</span>
+                  <span className="scan__flag-note">{f.notes[0]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <details className="scan__checks">
+          <summary>All {result.checks.length} checks</summary>
+          <ul>
+            {result.checks.map((c) => (
+              <li key={c.label}>
+                <span className={`tag ${c.status === "pass" ? "tag--good" : c.status === "warn" ? "tag--warn" : "tag--bad"}`}>{STATUS_LABEL[c.status]}</span>
+                <span>
+                  <strong>{c.label}.</strong> {c.detail}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
+      <div className="scan__actions">
+        <button className={`btn${stale ? " btn--primary" : ""}`} onClick={onRun}>
+          Re-scan
+        </button>
+        <button className={`btn${stale ? "" : " btn--primary"}`} onClick={onDownload}>
+          Download PDF
+        </button>
+      </div>
+    </section>
+  );
+}
 /* ------------------------------------------------------------------ */
 /* Menu, sheet, edit, replace                                          */
 /* ------------------------------------------------------------------ */
@@ -889,12 +1363,12 @@ interface MenuEntry {
   disabled?: boolean;
 }
 
-function menuEntries(doc: Doc, id: string): { main: MenuEntry[]; moveTo: MenuEntry[]; remove: MenuEntry | null } {
+function menuEntries(doc: Doc, id: string, alts: Alts): { main: MenuEntry[]; moveTo: MenuEntry[]; remove: MenuEntry | null } {
   const at = findBullet(doc, id);
-  const alts = ALTERNATIVES[id] ?? [];
+  const options = alts[id] ?? [];
   const main: MenuEntry[] = [
     { action: "edit", label: "Edit" },
-    { action: "replace", label: alts.length ? `Replace from library` : "No other lines to swap in", hint: alts.length ? String(alts.length) : undefined, disabled: !alts.length },
+    { action: "replace", label: options.length ? `Replace from library` : "Nothing in your library to swap in", hint: options.length ? String(options.length) : undefined, disabled: !options.length },
   ];
   if (!at) return { main, moveTo: [], remove: null };
   const last = doc.groups.length - 1;
@@ -903,7 +1377,7 @@ function menuEntries(doc: Doc, id: string): { main: MenuEntry[]; moveTo: MenuEnt
     { action: "up", label: "Move up", hint: "Alt ↑", disabled: at.group === 0 && at.index === 0 },
     { action: "down", label: "Move down", hint: "Alt ↓", disabled: at.group === last && at.index === groupLen - 1 },
   );
-  const moveTo = doc.groups.map((g, i) => ({ action: `to:${i}`, label: g.org })).filter((_, i) => i !== at.group);
+  const moveTo = doc.groups.length < 2 ? [] : doc.groups.map((g, i) => ({ action: `to:${i}`, label: g.org })).filter((_, i) => i !== at.group);
   return { main, moveTo, remove: { action: "remove", label: "Remove" } };
 }
 
@@ -950,8 +1424,8 @@ function useMenuKeys(ref: React.RefObject<HTMLElement | null>, onCloseProp: (foc
   }, [ref]);
 }
 
-function MenuItems({ doc, id, onAction }: { doc: Doc; id: string; onAction: (a: string) => void }) {
-  const { main, moveTo, remove } = menuEntries(doc, id);
+function MenuItems({ doc, id, alts, onAction }: { doc: Doc; id: string; alts: Alts; onAction: (a: string) => void }) {
+  const { main, moveTo, remove } = menuEntries(doc, id, alts);
   const btn = (m: MenuEntry, cls = "") => (
     <button key={m.action} role="menuitem" className={cls} aria-disabled={m.disabled || undefined} tabIndex={-1} onClick={() => !m.disabled && onAction(m.action)}>
       <span>{m.label}</span>
@@ -980,7 +1454,7 @@ function MenuItems({ doc, id, onAction }: { doc: Doc; id: string; onAction: (a: 
   );
 }
 
-function ItemMenu({ id, doc, stage, onAction, onClose }: { id: string; doc: Doc; stage: HTMLElement | null; onAction: (a: string) => void; onClose: (focus: boolean) => void }) {
+function ItemMenu({ id, doc, alts, stage, onAction, onClose }: { id: string; doc: Doc; alts: Alts; stage: HTMLElement | null; onAction: (a: string) => void; onClose: (focus: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   useLayoutEffect(() => {
@@ -1009,24 +1483,24 @@ function ItemMenu({ id, doc, stage, onAction, onClose }: { id: string; doc: Doc;
   const text = textOf(doc, id);
   return (
     <div ref={ref} className="menu" role="menu" aria-label={`Options for: ${text.slice(0, 60)}`} style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}>
-      <MenuItems doc={doc} id={id} onAction={onAction} />
+      <MenuItems doc={doc} id={id} alts={alts} onAction={onAction} />
     </div>
   );
 }
 
-function ItemSheet({ id, doc, onAction, onClose }: { id: string; doc: Doc; onAction: (a: string) => void; onClose: () => void }) {
+function ItemSheet({ id, doc, alts, noun, onAction, onClose }: { id: string; doc: Doc; alts: Alts; noun: string; onAction: (a: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useMenuKeys(ref, () => onClose());
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div ref={ref} className="sheet menu-sheet" role="menu" aria-label="Line options">
+      <div ref={ref} className="sheet menu-sheet" role="menu" aria-label={`${cap(noun)} options`}>
         <div className="sheet__grip" aria-hidden="true" />
         <div className="sheet__quote">{textOf(doc, id)}</div>
         <div className="menu" style={{ position: "static", width: "auto", boxShadow: "none", border: 0, padding: 0, animation: "none" }}>
-          <MenuItems doc={doc} id={id} onAction={onAction} />
+          <MenuItems doc={doc} id={id} alts={alts} onAction={onAction} />
         </div>
-        <button className="btn btn--block" style={{ marginTop: 8 }} onClick={onClose}>
+        <button className="btn btn--block" style={{ marginTop: "var(--space-xs)" }} onClick={onClose}>
           Cancel
         </button>
       </div>
@@ -1086,6 +1560,9 @@ function EditLine({ id, text, bullet, onSave, onCancel }: { id: string; text: st
 
 function ReplacePanel({
   id,
+  alts,
+  noun,
+  where,
   current,
   pick,
   onPick,
@@ -1093,13 +1570,15 @@ function ReplacePanel({
   onClose,
 }: {
   id: string;
+  alts: Alternative[];
+  noun: string;
+  where: string;
   current: string;
   pick: string | null;
   onPick: (id: string) => void;
   onConfirm: (alt: Alternative) => void;
   onClose: () => void;
 }) {
-  const alts = ALTERNATIVES[id] ?? [];
   const chosen = alts.find((a) => a.id === pick) ?? null;
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -1123,17 +1602,17 @@ function ReplacePanel({
   return (
     <div ref={ref} className="replace" role="dialog" aria-modal="false" aria-labelledby="mk-replace-title">
       <div className="replace__head">
-        <h2 id="mk-replace-title">Replace this line</h2>
+        <h2 id="mk-replace-title">Replace this {noun}</h2>
         <button className="btn btn--quiet" onClick={onClose}>
           Close
         </button>
       </div>
       <div className="replace__body">
-        <p className="replace__label">On your resume now</p>
+        <p className="replace__label">{where}</p>
         <div className="replace__current">{current}</div>
         <p className="replace__label">From your library, closest to this job first</p>
         {alts.length === 0 ? (
-          <p className="replace__none">Your library has no other lines for this role yet.</p>
+          <p className="replace__none">Your library has nothing else for this {noun} yet.</p>
         ) : (
           <div className="alts" role="radiogroup" aria-label="Alternatives">
             {alts.map((a, i) => (
@@ -1174,7 +1653,7 @@ function ReplacePanel({
           Keep current
         </button>
         <button className="btn btn--primary" disabled={!chosen} onClick={() => chosen && onConfirm(chosen)}>
-          Use this line
+          Use this {noun}
         </button>
       </div>
     </div>

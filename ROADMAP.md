@@ -45,3 +45,11 @@ At `/mockup/` (source: `src/app/mockup/`). Fictional data, no engine, no saving.
 
 - Screen 1, the opportunity: the full posting, the key facts, the posting's skills underlined, each requirement marked by whether the library backs it, and one action.
 - Screen 2, the resume: a finished document. Click a line (long-press on a phone) for its options: edit, replace from the library (with a preview in the document before confirming), move up or down, move to another role, remove. Drag lines to reorder them or move them to another role, with mouse or finger. Keyboard: Enter for options, Alt plus arrow keys to move. Every change can be undone.
+
+**Revision 1 (owner feedback, 2026-12-17):**
+
+- The resume's "Download PDF" is now **Run ATS scan**: a score out of 100, a grade, the lines worth changing marked on the page with a note, and all checks behind a disclosure. Fix lines with the same flow (edit, replace, move, remove), then **Re-scan** or **Download PDF**. A line changed since the scan says so until the next scan.
+- Screen 3, the **cover letter**: the same document flow for paragraphs (edit, replace from the library with preview, drag or Alt plus arrows to reorder, remove, undo) and its own scan (stock opening, company named, a number, length, a closing that asks for a talk).
+- **Seven themes** (Night Shift, the default, Departures, Blueprint, Island Dusk, Terminal, Paper, Glacier), each card shown in its own colours. The choice is kept in the browser. The resume and letter always stay white paper.
+- **Phones get a floating tab bar** (Job, Resume, Letter, Theme) in the style of the owner's Nouri app: icons, and the open tab gets a soft highlight and its name. Wide screens keep tabs in the top bar.
+- The scan in the mockup is a set of simple rules on the sample text. The real scan comes from the engine's ATS checks in a later milestone.

@@ -50,7 +50,7 @@ export interface Bullet {
 
 export interface Group {
   id: string;
-  kind: "role" | "project";
+  kind: "role" | "project" | "letter";
   title: string;
   org: string;
   dates: string;
@@ -122,7 +122,7 @@ export const GROUPS: Group[] = [
     location: "Austin, TX",
     bullets: [
       { id: "b8", text: "Built Node.js and React web apps for 12 clients, from first sketch to launch." },
-      { id: "b9", text: "Set up the studio's first automated test and deploy pipeline." },
+      { id: "b9", text: "Helped set up the studio's first automated test and deploy pipeline." },
     ],
   },
   {
@@ -168,7 +168,9 @@ export const ALTERNATIVES: Record<string, Alternative[]> = {
   b8: [
     { id: "a13", text: "Delivered an appointment booking app for a dental group with 9 offices.", source: "Copperline Studio", matches: ["Healthcare"], fit: "Some overlap" },
   ],
-  b9: [],
+  b9: [
+    { id: "a18", text: "Set up the studio's first CI pipeline, cutting release prep from a day to 20 minutes.", source: "Copperline Studio, saved wording", matches: ["CI/CD"], fit: "Strong match" },
+  ],
   b10: [
     { id: "a14", text: "Gave a talk on safe PostgreSQL migrations at Austin Node.js, later published on the project blog.", source: "pg-safe-migrate", matches: ["PostgreSQL", "Node.js"], fit: "Good match" },
   ],
@@ -180,3 +182,57 @@ export const ALTERNATIVES: Record<string, Alternative[]> = {
     { id: "a17", text: "Node.js, TypeScript, PostgreSQL, AWS, Docker, ECS, Terraform, GitHub Actions, React, Kafka", source: "Skills ordered for this posting", matches: ["Required skills first"], fit: "Strong match" },
   ],
 };
+
+/* ------------------------------------------------------------------ */
+/* Cover letter                                                        */
+/* ------------------------------------------------------------------ */
+
+export const LETTER = {
+  greeting: "Dear Lumen Health platform team,",
+  signoff: "Best regards,",
+  paragraphs: [
+    { id: "p1", text: "I am writing to apply for the Senior Software Engineer, Platform role. I have spent eight years building backend services and I think I would be a good fit for your team." },
+    { id: "p2", text: "At Northwind Logistics I led the move of 14 Node.js services from EC2 to containers on AWS ECS, which cut hosting cost 38% and deploy time from 40 minutes to 6. I also brought the shipment tracking API from 900 ms to 120 ms at p95 by reworking its PostgreSQL schema and queries." },
+    { id: "p3", text: "Your clinics depend on appointments and billing being fast and correct every day. That is the kind of work I like most: making the services underneath a product quieter, cheaper and safer to change." },
+    { id: "p4", text: "I would welcome the chance to talk about how I could help the platform team. Thank you for your time." },
+  ] as Bullet[],
+};
+
+export const LETTER_ALTERNATIVES: Record<string, Alternative[]> = {
+  p1: [
+    { id: "l1", text: "Lumen Health's platform team is moving services to containers and speeding up delivery, which is exactly the work I've led for the last three years at Northwind Logistics.", source: "Opening, written for this posting", matches: ["containers", "CI/CD"], fit: "Strong match" },
+    { id: "l2", text: "I'm a backend engineer with eight years of Node.js, TypeScript and PostgreSQL on AWS, and I'd like to bring that to the platform team at Lumen Health.", source: "Your saved openings", matches: ["Node.js", "PostgreSQL", "AWS"], fit: "Good match" },
+  ],
+  p2: [
+    { id: "l3", text: "At Brightpath Learning I built the TypeScript pipeline that processed 2M events a day and wrote the migration tooling behind 60+ zero-downtime PostgreSQL changes.", source: "From your Brightpath Learning lines", matches: ["TypeScript", "PostgreSQL"], fit: "Good match" },
+  ],
+  p3: [
+    { id: "l4", text: "Healthcare software has to be dependable before it is clever. I'd bring the same care I gave Northwind's tracking API, where a slow page meant a missed delivery, to the services your clinics rely on.", source: "Why this company, written for this posting", matches: ["Lumen Health"], fit: "Strong match" },
+  ],
+  p4: [
+    { id: "l5", text: "I'd be glad to walk through the ECS migration or the PostgreSQL work in more detail. Thank you for considering me.", source: "Your saved closings", matches: ["AWS", "PostgreSQL"], fit: "Good match" },
+  ],
+};
+
+/** The posting's terms an ATS would look for, for the simulated scan. */
+export const SCAN_TERMS = {
+  required: ["Node.js", "TypeScript", "PostgreSQL", "AWS", "CI/CD"],
+  preferred: ["Kubernetes", "React"],
+};
+
+export interface Theme {
+  id: string;
+  name: string;
+  note: string;
+}
+
+/** The themes to choose from. Their colours, swatches included, live in mockup.css. */
+export const THEMES: Theme[] = [
+  { id: "night-shift", name: "Night Shift", note: "The original: deep navy, built for long sessions" },
+  { id: "departures", name: "Departures", note: "An airport board at night: black and flap-board amber" },
+  { id: "blueprint", name: "Blueprint", note: "Cobalt drafting paper with chalk-white lines" },
+  { id: "island-dusk", name: "Island Dusk", note: "Plum sky, coral and mango, the hour after sunset" },
+  { id: "terminal", name: "Terminal", note: "Green phosphor, monospace everything" },
+  { id: "paper", name: "Paper", note: "Light. Warm newsprint and black ink" },
+  { id: "glacier", name: "Glacier", note: "Light. White ice, slate ink, deep-water blue" },
+];

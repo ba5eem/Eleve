@@ -5,8 +5,9 @@ import type { CareerLibrary } from "@/lib/engine/career";
 import { saveBlob } from "@/lib/export";
 import { FormDialog } from "@/ui/FormDialog";
 import { EditLine } from "@/ui/EditLine";
-import { ImportPanel } from "@/ui/ImportPanel";
-import { ItemMenu, ItemSheet } from "@/ui/menus";
+import { ImportPanel, type ImportKind } from "@/ui/ImportPanel";
+import { extractText } from "@/lib/extract-text";
+import { ItemMenu, ItemSheet, MenuButton, type MenuSection } from "@/ui/menus";
 import { useApplications, useCareer, useOpen } from "@/app-state/store";
 import { eraseEverything, useErased } from "@/app-state/erase";
 import {
@@ -25,6 +26,7 @@ import {
   menuLabel,
   PART_LABEL,
   readLibraryFile,
+  readResumeText,
   restoreFile,
   saveLibraryForm,
   STATUS_LABEL,
@@ -40,6 +42,16 @@ import {
 
 const STATUS_CLS: Record<Status, string> = { ready: "tag tag--good", review: "tag tag--warn", planned: "tag tag--out" };
 
+/** Import: a resume (PDF or Word), or a career library file (JSON). */
+const IMPORT_MENU: MenuSection[] = [
+  {
+    entries: [
+      { action: "resume", label: "A resume (PDF or Word)" },
+      { action: "json", label: "A career library file (JSON)" },
+    ],
+  },
+];
+
 export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boolean }) {
   const library = useCareer((s) => s.library);
   const replaceLibrary = useCareer((s) => s.replaceLibrary);
@@ -51,7 +63,7 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
   const [filter, setFilter] = useState<Filter>("all");
   const [menu, setMenu] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<ImportKind | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [erasing, setErasing] = useState(false);
   const restoreRef = useRef<HTMLInputElement>(null);
@@ -256,9 +268,12 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
           <p className="lib__lead">Everything Elevé can put on a resume or letter. Only items marked Ready are used.</p>
         </div>
         <div className="lib__actions">
-          <button className={`btn${empty ? " btn--primary" : ""}`} onClick={() => setImporting(true)}>
-            Import JSON
-          </button>
+          <MenuButton
+            label="Import"
+            className={`btn${empty ? " btn--primary" : ""}`}
+            sections={IMPORT_MENU}
+            onAction={(a) => setImporting(a === "resume" ? "resume" : "json")}
+          />
           <button className={`btn${empty ? "" : " btn--primary"}`} onClick={() => setForm({ kind: "role" })}>
             Add a role
           </button>
@@ -267,7 +282,7 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
 
       {empty && (
         <p className="lib__lead">
-          Start by importing a career library file, or type it in below. The <a href="/next/library-format/">format guide</a> shows how to write a file, with a{" "}
+          Start by importing your resume (PDF or Word) or a career library file, or type it in below. The <a href="/next/library-format/">format guide</a> shows how to write a file, with a{" "}
           <a href="/schema/career-library-1.0.json">JSON schema</a> to check it against.
         </p>
       )}
@@ -460,16 +475,17 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
       {erasing && <FormDialog title="Erase everything?" lead={ERASE_CONFIRM} fields={[]} submit="Erase everything" onClose={() => setErasing(false)} onSubmit={erase} />}
       {importing && (
         <ImportPanel
-          read={(text) => {
-            const r = readLibraryFile(text);
+          kind={importing}
+          read={async (file) => {
+            const r = importing === "resume" ? readResumeText(await extractText(file)) : readLibraryFile(await file.text());
             parsed.current = r.library;
             return r.preview;
           }}
           guideHref="/next/library-format/"
           schemaHref="/schema/career-library-1.0.json"
-          onClose={() => setImporting(false)}
+          onClose={() => setImporting(null)}
           onImport={() => {
-            setImporting(false);
+            setImporting(null);
             const incoming = parsed.current;
             parsed.current = null;
             if (!incoming) return;

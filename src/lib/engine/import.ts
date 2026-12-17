@@ -215,7 +215,9 @@ export function parseResumeText(raw: string, origin: Origin = "import"): ParseRe
           pendingTitle = null;
           break;
         }
-        if (isBullet || text.split(/\s+/).length > 12) {
+        // A bullet, a long line, or a sentence (PDF and Word files often lose the bullet marks;
+        // titles don't end in a full stop).
+        if (isBullet || text.split(/\s+/).length > 12 || (/[.!]$/.test(text) && text.split(/\s+/).length >= 4)) {
           if (pendingTitle) {
             startRole(pendingTitle);
             pendingTitle = null;

@@ -111,6 +111,8 @@ public final class LibraryModel {
     public private(set) var form: (spec: EvFormSpec, raw: RawJSON)?
     public private(set) var importPreview: LibImportPreview?
     private var importRead: RawJSON?
+    /// The import is a resume (PDF or Word), not a career library file.
+    public private(set) var importingResume = false
     private var history: [RawJSON] = []
 
     init(store: AppStore) { self.store = store }
@@ -234,9 +236,25 @@ public final class LibraryModel {
     // MARK: Import, backup, restore, erase
 
     public func readImport(_ text: String) async {
+        importingResume = false
         guard let out = try? await store.engine.call("readLibraryFile", [.value(text)]) else { return }
         importRead = try? await store.engine.call("__pick", [.raw(out), "library"])
         importPreview = try? await store.engine.call("__pick", [.raw(out), "preview"]).decode(LibImportPreview.self)
+    }
+
+    /// Read a resume's text (from a PDF or Word file) for the same preview (`readResumeText`).
+    public func readResume(_ text: String) async {
+        importingResume = true
+        guard let out = try? await store.engine.call("readResumeText", [.value(text)]) else { return resumeProblem("That file couldn't be read.") }
+        importRead = try? await store.engine.call("__pick", [.raw(out), "library"])
+        importPreview = try? await store.engine.call("__pick", [.raw(out), "preview"]).decode(LibImportPreview.self)
+    }
+
+    /// Show why a resume file couldn't be read, in the import sheet.
+    public func resumeProblem(_ message: String) {
+        importingResume = true
+        importRead = nil
+        importPreview = LibImportPreview(ok: false, format: "", counts: [], statuses: [:], notes: [], problem: message)
     }
 
     public func cancelImport() {

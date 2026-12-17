@@ -9,6 +9,7 @@ import {
 } from "../lib/engine/career.ts";
 import type { Application } from "../lib/engine/application.ts";
 import { contentImportNote, isContentLibrary, libraryFromContentLibrary } from "../lib/engine/content-library.ts";
+import { parseResumeText } from "../lib/engine/import.ts";
 import { backupProblem, makeBackup, mergeApplications, readBackup, restoreMessage } from "../lib/engine/backup.ts";
 import {
   addAchievement,
@@ -374,6 +375,40 @@ export function readLibraryFile(text: string): { preview: ImportPreview; library
       ],
       statuses: r.statuses,
       notes: contentImportNote(r),
+    },
+  };
+}
+
+/**
+ * Read a resume's text (from a PDF or Word file, read on the device) for the
+ * import preview: its roles and lines, skills, education and summary. Nothing
+ * is saved until Import is pressed; the result imports like a library file.
+ */
+export function readResumeText(text: string): { preview: ImportPreview; library: CareerLibrary | null } {
+  const fail = (problem: string) => ({ preview: { ok: false, format: "", counts: [], statuses: {}, notes: [], problem }, library: null });
+  if (text.trim().split(/\s+/).length < 30) return fail("Elevé couldn't read much text from it. If it's a scanned image, save it as a PDF with real text, or type your library in instead.");
+  const { library: lib, unplaced } = parseResumeText(text);
+  const lines = [...lib.roles.flatMap((x) => x.achievements), ...lib.projects.flatMap((x) => x.achievements), ...lib.loose];
+  if (!lib.roles.length && !lines.length && !lib.skills.length) return fail("Elevé couldn't find roles, lines or skills in it. Resumes with headings like Experience, Skills and Education read best.");
+  const statuses: Record<string, number> = {};
+  for (const a of lines) statuses[statusFrom(a.tags)] = (statuses[statusFrom(a.tags)] ?? 0) + 1;
+  const notes = ["Read from the resume's text: check the roles, dates and lines in your library after importing."];
+  if (unplaced.length) notes.push(`${unplaced.length} ${unplaced.length === 1 ? "line" : "lines"} had no clear place and ${unplaced.length === 1 ? "was" : "were"} left out, for example: “${unplaced[0].slice(0, 80)}”.`);
+  return {
+    library: lib,
+    preview: {
+      ok: true,
+      format: "a resume, read on this device",
+      counts: [
+        { label: "roles", n: lib.roles.length },
+        { label: "resume lines", n: lines.length },
+        { label: "projects", n: lib.projects.length },
+        { label: "summaries and headlines", n: lib.summaries.length + lib.headlines.length },
+        { label: "skills", n: lib.skills.length },
+        { label: "education and certifications", n: lib.credentials.length },
+      ],
+      statuses,
+      notes,
     },
   };
 }

@@ -18,19 +18,40 @@ export interface ImportPreview {
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
+/** What is being imported: a career library file, or a resume. */
+export type ImportKind = "json" | "resume";
+
+const COPY: Record<ImportKind, { title: string; lead: string; choose: string; accept: string }> = {
+  json: {
+    title: "Import your library",
+    lead: "Choose a JSON file in the Elevé career content library format. You'll see what it holds before anything is saved, and it never leaves this device.",
+    choose: "Choose a JSON file",
+    accept: "application/json,.json",
+  },
+  resume: {
+    title: "Import a resume",
+    lead: "Choose your resume as a PDF or Word file (.docx). Elevé reads its roles, lines, skills and education on this device; nothing is uploaded. You'll see what it found before anything is saved.",
+    choose: "Choose a resume",
+    accept: ".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain",
+  },
+};
+
 /**
- * Import a career library from a JSON file: choose a file, see what it holds,
- * then import or cancel. Nothing is saved until "Import".
+ * Import a career library from a JSON file, or a resume from a PDF or Word
+ * file: choose a file, see what it holds, then import or cancel. Nothing is
+ * saved until "Import".
  */
 export function ImportPanel({
+  kind = "json",
   read,
   onImport,
   onClose,
   guideHref,
   schemaHref,
 }: {
-  /** Turn the file's text into a preview. Pure: it must not save anything. */
-  read: (text: string) => ImportPreview;
+  kind?: ImportKind;
+  /** Turn the file into a preview. Pure: it must not save anything. Throw to say why it can't be read. */
+  read: (file: File) => ImportPreview | Promise<ImportPreview>;
   onImport: (preview: ImportPreview) => void;
   onClose: () => void;
   guideHref?: string;
@@ -55,9 +76,8 @@ export function ImportPanel({
     if (!f) return;
     setBusy(true);
     try {
-      if (f.size > MAX_BYTES) throw new Error(`${f.name} is ${(f.size / 1048576).toFixed(1)} MB. The limit is 5 MB.`);
-      const text = await f.text();
-      setFile({ name: f.name, preview: read(text) });
+      if (kind === "json" && f.size > MAX_BYTES) throw new Error(`${f.name} is ${(f.size / 1048576).toFixed(1)} MB. The limit is 5 MB.`);
+      setFile({ name: f.name, preview: await read(f) });
     } catch (err) {
       setFile({ name: f.name, preview: { ok: false, format: "", counts: [], statuses: {}, notes: [], problem: err instanceof Error ? err.message : "Couldn't read this file." } });
     } finally {
@@ -71,7 +91,7 @@ export function ImportPanel({
       <div className="scrim" onClick={onClose} />
       <div ref={ref} className="dialog" role="dialog" aria-modal="true" aria-labelledby="ev-import-title">
         <div className="replace__head">
-          <h2 id="ev-import-title">Import your library</h2>
+          <h2 id="ev-import-title">{COPY[kind].title}</h2>
           <button className="btn btn--quiet" onClick={onClose}>
             Close
           </button>
@@ -79,7 +99,7 @@ export function ImportPanel({
         <div className="replace__body">
           {!p ? (
             <>
-              <p className="dialog__lead">Choose a JSON file in the Elevé career content library format. You&apos;ll see what it holds before anything is saved, and it never leaves this device.</p>
+              <p className="dialog__lead">{COPY[kind].lead}</p>
               <div
                 className={`drop${over ? " is-over" : ""}`}
                 onDragOver={(e) => {
@@ -94,10 +114,10 @@ export function ImportPanel({
                 }}
               >
                 <button className="btn btn--primary btn--lg" disabled={busy} onClick={() => inputRef.current?.click()}>
-                  {busy ? "Reading…" : "Choose a JSON file"}
+                  {busy ? "Reading…" : COPY[kind].choose}
                 </button>
                 <span className="drop__hint">or drop it here</span>
-                <input ref={inputRef} type="file" accept="application/json,.json" hidden onChange={(e) => take(e.target.files?.[0])} />
+                <input ref={inputRef} type="file" accept={COPY[kind].accept} hidden onChange={(e) => take(e.target.files?.[0])} />
               </div>
             </>
           ) : !p.ok ? (
@@ -131,9 +151,11 @@ export function ImportPanel({
               ))}
             </>
           )}
-          <p className="dialog__links">
-            How to write a file: {guideHref ? <a href={guideHref}>the format guide</a> : "the format guide"} and {schemaHref ? <a href={schemaHref}>the JSON Schema</a> : "the JSON Schema"}.
-          </p>
+          {kind === "json" && (
+            <p className="dialog__links">
+              How to write a file: {guideHref ? <a href={guideHref}>the format guide</a> : "the format guide"} and {schemaHref ? <a href={schemaHref}>the JSON Schema</a> : "the JSON Schema"}.
+            </p>
+          )}
         </div>
         <div className="replace__foot">
           {p && (

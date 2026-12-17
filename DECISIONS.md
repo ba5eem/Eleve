@@ -4,6 +4,8 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
+- **Import a resume, not just JSON (owner's request), on the web and the iPhone:** the Library's Import button is a dropdown: "A resume (PDF or Word)" or "A career library file (JSON)". The resume is read on the device (pdf.js and mammoth on the web; PDFKit and the bundled Word reader on the iPhone), then `readResumeText` in `src/app-state/library.ts` shows the same preview as a JSON file before anything is saved, and imports the same way (as-is into an empty library, else merged). The resume reader now takes a sentence that lost its bullet mark (common in PDF and Word text) as a line, not a new role.
+
 - **iPhone Settings (owner's request):** a gear at the top right of the bar opens Settings: **Sign in**, **Theme** and **Erase everything**. Theme is no longer a tab, so the tab bar has four tabs. "Owner" is now **Sign in** everywhere people see it (web included), because anyone can add their own Claude API key. Erase everything also removes the sign-in and API key, from Settings and from the Library alike. The web matches (owner's request): a gear at the right of the top bar, on every width, opens Settings (`#settings`), which leads to Sign in (`#signin`; the old `#admin` address still works) and Theme (`#theme`), each with a link back. The web's tab bar also drops Theme.
 - **iPhone sign-in (I3):** the record is the web's, in the Keychain on this device only. "Remove the key from this browser" reads "Remove the sign-in and key from this phone" on iPhone, because that is what it does (on the web too).
 

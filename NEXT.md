@@ -1,5 +1,7 @@
 # Next
 
+**Import a resume is built, on the web and the iPhone:** Library, Import, then "A resume (PDF or Word)" or "A career library file (JSON)". Waiting on an Xcode build; try it with your own resume on both.
+
 **Web Settings gear is built** (same as the iPhone): the gear at the top right opens Settings with Sign in, Theme and Erase everything; Theme is no longer a tab or a top-bar link. Erase everything now also removes the sign-in and API key, from Settings and the Library.
 
 **iPhone I3 is built (Xcode build passed).** Tap the gear at the top right for Settings (Sign in, Theme, Erase everything). Under **Sign in**: set up a sign-in, paste a Claude API key, Load models, choose one, Save. Then Review with Claude shows on the Resume and Cover letter scan cards; Claude's notes show under the lines and its wordings come first under Replace. New tests: `OwnerTests` in EleveCoreTests (opens a sign-in the web sealed) and `NextTour.testSettingsAndSignIn` (Settings, set up a sign-in, reach the key step, sign out, start over; no network).

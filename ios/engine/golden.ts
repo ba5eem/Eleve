@@ -21,6 +21,7 @@ import { toPlainText } from "../../src/lib/export/text.ts";
 import type { CareerLibrary } from "../../src/lib/engine/career.ts";
 import { draftToDoc, letterToDoc, resumeAlts, letterAlts } from "../../src/app-state/adapt.ts";
 import { resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc } from "../../src/app-state/editor.ts";
+import { opportunityView, savedList, pasteProblem, sameOpportunity, highlight } from "../../src/app-state/opportunity.ts";
 import { moveBullet as docMoveBullet, removeBullet as docRemoveBullet, setText as docSetText } from "../../src/ui/doc.ts";
 import { packetEdit, packetEdits, packetGenerate, packetSave, packetView } from "./packet.ts";
 
@@ -41,7 +42,7 @@ interface Case {
   expected: string;
 }
 const cases: Case[] = [];
-const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText } as unknown as Record<string, (...a: unknown[]) => unknown>;
+const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText, opportunityView, savedList, pasteProblem, sameOpportunity, highlight } as unknown as Record<string, (...a: unknown[]) => unknown>;
 
 /** Run one engine call the way Swift will (JSON in, JSON out) and record it. */
 function run<T>(name: string, fn: keyof typeof fns & string, ...args: unknown[]): T {
@@ -100,6 +101,10 @@ for (const [key, posting] of Object.entries(postings)) {
   type Doc = { singles: Record<string, string>; groups: { id: string; bullets: { id: string }[] }[] };
   const g = run<{ draft: unknown; letter: unknown }>(`${key}: editor generate`, "generate", posting, lib, { id: `ed-${key}`, now: NOW });
   const app = run<Application>(`${key}: editor application`, "createApplication", posting, `ed-app-${key}`);
+  run(`${key}: opportunity before the pick`, "opportunityView", app, null);
+  run(`${key}: opportunity`, "opportunityView", app, g);
+  run(`${key}: saved list`, "savedList", [app, { ...app, id: "other", updatedAt: app.updatedAt + 1, job: { ...app.job, url: "https://www.Example.com/jobs/1" }, scans: { resume: 92 } }]);
+  run(`${key}: same opportunity`, "sameOpportunity", [app], ` ${posting} `, "");
   const doc = run<Doc>(`${key}: resume document`, "draftToDoc", g.draft);
   run(`${key}: resume alternatives`, "resumeAlts", g.draft, g, lib);
   run(`${key}: resume scan`, "scanResumeDoc", doc, g.draft, g, lib, app);

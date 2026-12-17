@@ -1,21 +1,14 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { analyze, appLabel, type Application } from "@/lib/engine/application";
+import { appLabel, type Application } from "@/lib/engine/application";
 import { isLibraryEmpty } from "@/lib/engine/career";
-import type { RequirementScore } from "@/lib/engine/score";
 import { startOpportunity, useApplications, useCareer, useOpen } from "@/app-state/store";
+import { COVERAGE_LABEL, opportunityView, pasteProblem, savedList, type Ask, type Segment } from "@/app-state/opportunity";
 import type { Packet } from "./Packet";
 
 /* Opportunities: paste a posting, or open a saved one. Then what Elevé read from it. */
 
-const sourceOf = (a: Application) => {
-  try {
-    return a.job.url ? new URL(a.job.url).hostname.replace(/^www\./, "") : "Pasted";
-  } catch {
-    return "Pasted";
-  }
-};
 const dayOf = (at: number) => {
   const d = new Date(at);
   const today = new Date();
@@ -36,7 +29,7 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
   }, [prefill]);
   const score = (label: string, n: number | undefined) =>
     n === undefined ? <span className="tag tag--out">{label} not scanned</span> : <span className={`tag ${n >= 90 ? "tag--good" : "tag--in"}`}>{`${label} ${n}`}</span>;
-  const sorted = [...apps].sort((a, b) => b.updatedAt - a.updatedAt);
+  const sorted = savedList(apps);
   // Remove one, with Undo while the toast shows. Its resume, letter and scores go with it.
   const [removed, setRemoved] = useState<Application | null>(null);
   useEffect(() => {
@@ -44,9 +37,11 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
     const t = window.setTimeout(() => setRemoved(null), 8000);
     return () => window.clearTimeout(t);
   }, [removed]);
-  const remove = (a: Application) => {
-    useApplications.getState().remove(a.id);
-    if (useOpen.getState().id === a.id) useOpen.getState().open(null);
+  const remove = (id: string) => {
+    const a = useApplications.getState().apps.find((x) => x.id === id);
+    if (!a) return;
+    useApplications.getState().remove(id);
+    if (useOpen.getState().id === id) useOpen.getState().open(null);
     setRemoved(a);
   };
   const undo = () => {
@@ -76,10 +71,10 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
         className="paste"
         onSubmit={(e) => {
           e.preventDefault();
-          const posting = text.trim();
-          if (posting.length < 40) return setNote(posting ? "That's too short to be a posting. Paste the whole thing." : "Paste a posting first.");
+          const problem = pasteProblem(text);
+          if (problem) return setNote(problem);
           setText("");
-          onOpen(startOpportunity(posting));
+          onOpen(startOpportunity(text.trim()));
         }}
       >
         <label htmlFor="ev-paste">Paste a job posting</label>
@@ -98,17 +93,17 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
             {sorted.map((a) => (
               <li key={a.id} className="jobs__item">
                 <button className="job" aria-current={a.id === openId ? "true" : undefined} onClick={() => onOpen(a.id)}>
-                  <span className="job__title">{a.job.title || appLabel(a)}</span>
-                  <span className="job__company">{a.job.company || "Company not found in the posting"}</span>
+                  <span className="job__title">{a.title}</span>
+                  <span className="job__company">{a.company || "Company not found in the posting"}</span>
                   <span className="job__meta">
                     <span>
-                      {sourceOf(a)}, {dayOf(a.createdAt)}
+                      {a.source}, {dayOf(a.createdAt)}
                     </span>
-                    {score("Resume", a.scans?.resume)}
-                    {score("Letter", a.scans?.letter)}
+                    {score("Resume", a.resume ?? undefined)}
+                    {score("Letter", a.letter ?? undefined)}
                   </span>
                 </button>
-                <button type="button" className="btn btn--quiet jobs__remove" aria-label={`Remove ${a.job.title || appLabel(a)}${a.job.company ? ` at ${a.job.company}` : ""}`} onClick={() => remove(a)}>
+                <button type="button" className="btn btn--quiet jobs__remove" aria-label={`Remove ${a.title}${a.company ? ` at ${a.company}` : ""}`} onClick={() => remove(a.id)}>
                   Remove
                 </button>
               </li>
@@ -128,27 +123,16 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
   );
 }
 
-type Coverage = "covered" | "partly" | "gap";
-const COVERAGE: Record<Coverage, { label: string; cls: string }> = {
-  covered: { label: "In your library", cls: "tag tag--in" },
-  partly: { label: "Partly", cls: "tag tag--out" },
-  gap: { label: "Not in your library", cls: "tag tag--out" },
-};
-const coverageOf = (r: RequirementScore): Coverage => (r.status === "shown" ? "covered" : r.status === "missing" ? "gap" : "partly");
-
-function Highlight({ text, terms }: { text: string; terms: string[] }) {
-  const re = useMemo(() => (terms.length ? new RegExp(`(${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})`, "gi") : null), [terms]);
-  if (!re) return <>{text}</>;
-  const lower = new Set(terms.map((t) => t.toLowerCase()));
+function Highlight({ text }: { text: Segment[] }) {
   return (
     <>
-      {text.split(re).map((p, i) =>
-        lower.has(p.toLowerCase()) ? (
+      {text.map((p, i) =>
+        p.term ? (
           <span key={i} className="term">
-            {p}
+            {p.text}
           </span>
         ) : (
-          <Fragment key={i}>{p}</Fragment>
+          <Fragment key={i}>{p.text}</Fragment>
         ),
       )}
     </>
@@ -157,7 +141,8 @@ function Highlight({ text, terms }: { text: string; terms: string[] }) {
 
 export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }: { app: Application | null; packet: Packet; onContinue: () => void; onBack: () => void; onLibrary: () => void }) {
   const empty = useCareer((s) => isLibraryEmpty(s.library));
-  const job = useMemo(() => (app ? analyze(app) : null), [app?.job.posting, app?.job.title, app?.job.company, app?.ignored]); // eslint-disable-line react-hooks/exhaustive-deps
+  const g = packet.generated;
+  const view = useMemo(() => (app ? opportunityView(app, g) : null), [app?.job.posting, app?.job.title, app?.job.company, app?.job.url, app?.ignored, g]); // eslint-disable-line react-hooks/exhaustive-deps
   const back = (
     <a
       className="back"
@@ -170,7 +155,7 @@ export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }
       All opportunities
     </a>
   );
-  if (!app || !job)
+  if (!app || !view)
     return (
       <div className="container jobs">
         {back}
@@ -178,21 +163,15 @@ export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }
         <p className="lib__lead">Paste a posting, or open a saved one.</p>
       </div>
     );
-  const g = packet.generated;
-  const reqs = g?.score.requirements ?? [];
-  const terms = [...job.requiredSkills, ...job.preferredSkills];
-  const asks = reqs.filter((r) => r.kind !== "responsibility");
-  const doing = reqs.filter((r) => r.kind === "responsibility");
-  const n = (c: Coverage) => asks.filter((r) => coverageOf(r) === c).length;
-  const lines = g ? [...g.draft.roles, ...g.draft.projects].filter((o) => o.include).reduce((k, o) => k + o.bullets.length, 0) : 0;
-  const list = (rs: RequirementScore[]) => (
+  const ready = view.ready;
+  const list = (rs: Ask[]) => (
     <ul className="reqs">
       {rs.map((r) => (
         <li key={r.id}>
           <span>
-            <Highlight text={r.text} terms={terms} />
+            <Highlight text={r.text} />
           </span>
-          <span className={COVERAGE[coverageOf(r)].cls}>{COVERAGE[coverageOf(r)].label}</span>
+          <span className={r.coverage === "covered" ? "tag tag--in" : "tag tag--out"}>{COVERAGE_LABEL[r.coverage]}</span>
         </li>
       ))}
     </ul>
@@ -201,44 +180,44 @@ export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }
     <div className="container opp">
       <article className="opp__main">
         {back}
-        {job.company && <p className="opp__company">{job.company}</p>}
-        <h1>{job.title || "Untitled posting"}</h1>
-        {app.job.url && (
+        {view.company && <p className="opp__company">{view.company}</p>}
+        <h1>{view.title}</h1>
+        {view.url && (
           <p className="opp__link">
-            <a href={app.job.url} target="_blank" rel="noopener noreferrer">
+            <a href={view.url} target="_blank" rel="noopener noreferrer">
               The original posting
             </a>
           </p>
         )}
-        {doing.length > 0 && (
+        {view.doing.length > 0 && (
           <section>
             <h2>What you&apos;ll do</h2>
             <ul className="list-dot">
-              {doing.map((d) => (
+              {view.doing.map((d) => (
                 <li key={d.id}>
-                  <Highlight text={d.text} terms={terms} />
+                  <Highlight text={d.text} />
                 </li>
               ))}
             </ul>
           </section>
         )}
-        {asks.some((r) => r.kind === "required") && (
+        {view.required.length > 0 && (
           <section>
             <h2>What they&apos;re looking for</h2>
-            {list(asks.filter((r) => r.kind === "required"))}
+            {list(view.required)}
           </section>
         )}
-        {asks.some((r) => r.kind === "preferred") && (
+        {view.preferred.length > 0 && (
           <section>
             <h2>Nice to have</h2>
-            {list(asks.filter((r) => r.kind === "preferred"))}
+            {list(view.preferred)}
           </section>
         )}
-        {!reqs.length && g && <p className="lib__lead">Elevé didn&apos;t find a list of requirements in this posting. The resume is built from its keywords instead.</p>}
+        {ready?.noRequirements && <p className="lib__lead">Elevé didn&apos;t find a list of requirements in this posting. The resume is built from its keywords instead.</p>}
         <details className="opp__posting">
           <summary>The posting as pasted</summary>
           <p className="opp__lead">
-            {app.job.posting}
+            {view.posting}
           </p>
         </details>
       </article>
@@ -253,7 +232,7 @@ export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }
               </button>
             </div>
           </>
-        ) : !g ? (
+        ) : !ready ? (
           <>
             <h2>Reading the posting</h2>
             <p>{packet.error ?? "Choosing lines from your library."}</p>
@@ -262,24 +241,24 @@ export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }
           <>
             <h2>Your resume is ready</h2>
             <p className="read__figure num">
-              {n("covered")} <span>of {asks.length} asks backed by your library</span>
+              {ready.covered} <span>of {ready.asks} asks backed by your library</span>
             </p>
             <ul className="read__rows">
               <li>
                 <span>Backed by your experience</span>
-                <span className="num">{n("covered")}</span>
+                <span className="num">{ready.covered}</span>
               </li>
               <li>
                 <span>Partly backed</span>
-                <span className="num">{n("partly")}</span>
+                <span className="num">{ready.partly}</span>
               </li>
               <li>
                 <span>Not in your library</span>
-                <span className="num">{n("gap")}</span>
+                <span className="num">{ready.gap}</span>
               </li>
             </ul>
             <p>
-              Elevé chose {lines} {lines === 1 ? "line" : "lines"} from your library and put the closest matches first. Nothing was invented.
+              Elevé chose {ready.lines} {ready.lines === 1 ? "line" : "lines"} from your library and put the closest matches first. Nothing was invented.
             </p>
             <div style={{ marginTop: "var(--space-lg)" }}>
               <button className="btn btn--primary btn--lg btn--block" onClick={onContinue}>

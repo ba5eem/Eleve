@@ -16,7 +16,7 @@ let package = Package(
     targets: [
         .target(name: "EleveEngine", resources: [.copy("Resources/engine.js"), .copy("Resources/docx.js")]),
         .target(name: "EleveCore", dependencies: ["EleveEngine"]),
-        .target(name: "EleveUI", dependencies: ["EleveCore"], resources: [.copy("Resources/BricolageGrotesque.ttf"), .copy("Resources/InstrumentSans.ttf"), .copy("Resources/OFL-bricolagegrotesque.txt"), .copy("Resources/OFL-instrumentsans.txt")]),
+        .target(name: "EleveUI", dependencies: ["EleveCore", "EleveEngine"], resources: [.copy("Resources/BricolageGrotesque.ttf"), .copy("Resources/InstrumentSans.ttf"), .copy("Resources/OFL-bricolagegrotesque.txt"), .copy("Resources/OFL-instrumentsans.txt")]),
         .testTarget(name: "EleveEngineTests", dependencies: ["EleveEngine"], resources: [.copy("Golden")]),
         .testTarget(name: "EleveCoreTests", dependencies: ["EleveCore"]),
     ]

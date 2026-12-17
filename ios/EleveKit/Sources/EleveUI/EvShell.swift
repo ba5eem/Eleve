@@ -94,27 +94,35 @@ public struct EvShell<Content: View>: View {
     @Binding var screen: EvScreen
     let alert: EvAlertBanner?
     let onWordmarkHold: (() -> Void)?
+    let onSelect: ((EvScreen) -> Void)?
     let content: (EvScreen) -> Content
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
-    public init(screen: Binding<EvScreen>, alert: EvAlertBanner? = nil, onWordmarkHold: (() -> Void)? = nil, @ViewBuilder content: @escaping (EvScreen) -> Content) {
+    /// `onSelect` runs on every tap of a tab or the wordmark, also on the tab already open.
+    public init(screen: Binding<EvScreen>, alert: EvAlertBanner? = nil, onWordmarkHold: (() -> Void)? = nil, onSelect: ((EvScreen) -> Void)? = nil, @ViewBuilder content: @escaping (EvScreen) -> Content) {
         _screen = screen
         self.alert = alert
         self.onWordmarkHold = onWordmarkHold
+        self.onSelect = onSelect
         self.content = content
     }
 
     private var theme: EvThemeID { EvThemeID(rawValue: themeRaw) ?? .standard }
 
+    private func select(_ next: EvScreen) {
+        screen = next
+        onSelect?(next)
+    }
+
     public var body: some View {
         let ev = theme.palette
-        let tab = Binding(get: { screen.rawValue }, set: { screen = EvScreen(rawValue: $0) ?? .jobs })
+        let tab = Binding(get: { screen.rawValue }, set: { select(EvScreen(rawValue: $0) ?? .jobs) })
         VStack(spacing: 0) {
             HStack {
                 Text("Elevé")
                     .evDisplay(EvText.xl)
                     .foregroundStyle(ev.ink)
-                    .onTapGesture { screen = .jobs }
+                    .onTapGesture { select(.jobs) }
                     .onLongPressGesture { onWordmarkHold?() }
                     .accessibilityAddTraits(.isHeader)
                 Spacer()

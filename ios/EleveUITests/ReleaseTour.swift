@@ -127,7 +127,7 @@ final class NextTour: XCTestCase {
             shot("shell-\(theme)", ["-nextTheme", theme, "-nextScreen", "jobs"], marker: "Opportunities")
         }
         shot("theme-screen", ["-nextTheme", "night-shift", "-nextScreen", "theme"], marker: "Pick how Elevé looks", scroll: 3)
-        shot("alert-and-toast", ["-nextTheme", "paper", "-nextScreen", "library", "-nextAlert", "-nextToast"], marker: "Download a backup")
+        shot("alert", ["-nextTheme", "paper", "-nextScreen", "library", "-nextAlert"], marker: "Download a backup")
     }
 
     func testTabsAndThemeChoice() {
@@ -142,5 +142,42 @@ final class NextTour: XCTestCase {
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
         paper.tap()
         XCTAssertTrue(paper.isSelected)
+    }
+
+    /// Paste a posting, read what Elevé found, go back, remove it and undo.
+    func testOpportunity() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        let box = app.textViews["Paste a job posting"]
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        app.buttons["Read posting"].tap()
+        XCTAssertTrue(app.staticTexts["Paste a posting first."].waitForExistence(timeout: 5))
+        box.tap()
+        box.typeText("Senior Backend Engineer at Northwind Labs\n\nWhat you'll do:\n- Build and run APIs used by millions\n\nRequirements:\n- 5+ years with Node.js and PostgreSQL\n- Experience leading projects\n\nNice to have:\n- Kubernetes")
+        app.buttons["Read posting"].tap()
+        XCTAssertTrue(app.staticTexts["Your resume is ready"].waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 0.5)
+        for page in 1...3 {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = "opportunity-\(page)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            app.swipeUp()
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        app.buttons["Jobs"].tap()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 10))
+        let list = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        list.name = "opportunities-saved"
+        list.lifetime = .keepAlways
+        add(list)
+        let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch
+        XCTAssertTrue(remove.exists)
+        remove.tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Saved"].exists)
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 10))
     }
 }

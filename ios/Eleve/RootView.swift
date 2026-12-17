@@ -57,7 +57,7 @@ struct RootView: View {
 /// The new design (docs/IOS-PARITY.md), while it's being built: debug builds
 /// open it by default; `-classic` opens the old screens (the journey tests use
 /// it). `-nextScreen theme` opens a tab, `-nextTheme paper` picks a theme,
-/// `-nextAlert` shows the storage alert and `-nextToast` a toast with Undo.
+/// `-nextAlert` shows the storage alert.
 enum NextLaunch {
     static var on: Bool { !ProcessInfo.processInfo.arguments.contains("-classic") }
 
@@ -71,8 +71,7 @@ enum NextLaunch {
 }
 
 struct NextRoot: View {
-    @State private var screen = NextLaunch.value("-nextScreen").flatMap(EvScreen.init(rawValue:)) ?? .jobs
-    @State private var toast = NextLaunch.flag("-nextToast")
+    @Environment(AppStore.self) private var store
 
     init() {
         if let theme = NextLaunch.value("-nextTheme"), EvThemeID(rawValue: theme) != nil {
@@ -81,21 +80,13 @@ struct NextRoot: View {
     }
 
     var body: some View {
-        EvShell(
-            screen: $screen,
+        NextApp(
+            store: store,
+            screen: NextLaunch.value("-nextScreen").flatMap(EvScreen.init(rawValue:)) ?? .jobs,
             alert: NextLaunch.flag("-nextAlert")
                 ? EvAlertBanner("Elevé couldn't save your last change. Download a backup so nothing is lost, then try again.", actions: [("Download a backup", {}), ("Dismiss", {})])
                 : nil
-        ) { screen in
-            EvComingSoon(screen)
-        }
-        .overlay(alignment: .bottom) {
-            if toast {
-                EvToast("Removed Senior Engineer at Example Co, with its resume and letter.") { toast = false }
-                    .padding(.horizontal, EvSpace.gutter)
-                    .padding(.bottom, 96)
-            }
-        }
+        )
     }
 }
 #endif

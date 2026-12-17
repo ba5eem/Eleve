@@ -1,0 +1,192 @@
+import SwiftUI
+import EleveCore
+import EleveEngine
+
+/*
+ * The new screens' state, as on the web (src/app/next/NextApp.tsx and
+ * src/app-state/store.ts): which tab is showing, the opportunity being worked
+ * on, and the engine's pick for it. What the screens show comes from the
+ * shared code in src/app-state/opportunity.ts, run in engine.js.
+ */
+
+/// One row of the saved list (`SavedItem` in opportunity.ts).
+public struct NextSavedItem: Decodable, Sendable, Hashable, Identifiable {
+    public let id: String
+    public let title: String
+    public let company: String
+    public let source: String
+    public let createdAt: Double
+    public let updatedAt: Double
+    public let resume: Int?
+    public let letter: Int?
+}
+
+/// Text in pieces, with the posting's skills marked.
+public struct NextSegment: Decodable, Sendable, Hashable {
+    public let text: String
+    public let term: Bool
+}
+
+public enum NextCoverage: String, Decodable, Sendable {
+    case covered, partly, gap
+
+    public var label: String {
+        switch self {
+        case .covered: "In your library"
+        case .partly: "Partly"
+        case .gap: "Not in your library"
+        }
+    }
+}
+
+/// What the Opportunity screen shows (`OpportunityView` in opportunity.ts).
+public struct NextOpportunity: Decodable, Sendable, Hashable {
+    public struct Doing: Decodable, Sendable, Hashable { public let id: String; public let text: [NextSegment] }
+    public struct Ask: Decodable, Sendable, Hashable { public let id: String; public let text: [NextSegment]; public let coverage: NextCoverage }
+    public struct Ready: Decodable, Sendable, Hashable {
+        public let asks, covered, partly, gap, lines: Int
+        public let noRequirements: Bool
+    }
+
+    public let title: String
+    public let company: String
+    public let url: String
+    public let posting: String
+    public let doing: [Doing]
+    public let required: [Ask]
+    public let preferred: [Ask]
+    public let ready: Ready?
+}
+
+/// The fields of a saved application that generation needs.
+private struct AppJob: Decodable {
+    struct Job: Decodable { let title: String; let company: String; let url: String; let posting: String }
+    let id: String
+    let job: Job
+    let ignored: [String]?
+}
+
+private struct GenerateOptions: Encodable, Sendable {
+    let id: String
+    let title: String
+    let company: String
+    let url: String
+    let ignored: [String]
+}
+
+@MainActor @Observable
+public final class NextModel {
+    public enum Toast: Equatable {
+        case removed(label: String, raw: RawJSON)
+        case note(String)
+    }
+
+    public let store: AppStore
+    public var screen: EvScreen = .jobs
+    /// On the Jobs tab: the open opportunity instead of the list.
+    public var showingOpportunity = false
+    public private(set) var openID: String?
+    public private(set) var saved: [NextSavedItem] = []
+    public private(set) var libraryEmpty = true
+    public private(set) var opportunity: NextOpportunity?
+    /// The engine's pick for the open opportunity (`Generated`), for the resume and letter.
+    public private(set) var generated: RawJSON?
+    public private(set) var busy = false
+    public private(set) var error: String?
+    public var toast: Toast?
+
+    private static let openKey = "eleve.next.open"
+    private var generation = 0
+
+    public init(store: AppStore) {
+        self.store = store
+        openID = UserDefaults.standard.string(forKey: Self.openKey)
+    }
+
+    /// The open application, if it still exists.
+    public var openApp: AppRecord? { openID.flatMap { store.application($0) } }
+
+    /// Read the list and the library again, after anything changed.
+    public func refresh() async {
+        let list = RawJSON("[" + store.applications.map(\.raw.text).joined(separator: ",") + "]")
+        saved = (try? await store.engine.call("savedList", [.raw(list)], as: [NextSavedItem].self)) ?? []
+        libraryEmpty = (try? await store.engine.call("isLibraryEmpty", [.raw(store.library)], as: Bool.self)) ?? true
+        if openID != nil, openApp == nil { setOpen(nil) }
+    }
+
+    private func setOpen(_ id: String?) {
+        openID = id
+        if let id { UserDefaults.standard.set(id, forKey: Self.openKey) } else { UserDefaults.standard.removeObject(forKey: Self.openKey) }
+        generated = nil
+        opportunity = nil
+        error = nil
+    }
+
+    /// Why a paste can't be read yet, or nil.
+    public func pasteProblem(_ text: String) async -> String? {
+        (try? await store.engine.call("pasteProblem", [.value(text)], as: String?.self)) ?? nil
+    }
+
+    /// Read a pasted posting (or open the saved one with the same text) and show it.
+    public func start(posting: String, url: String = "", title: String = "", company: String = "") async {
+        do {
+            let id = try await store.startOpportunity(posting: posting.trimmingCharacters(in: .whitespacesAndNewlines), url: url, title: title, company: company)
+            await refresh()
+            await open(id)
+        } catch {
+            toast = .note("Elevé couldn't save this posting. Try again.")
+        }
+    }
+
+    /// Open a saved opportunity.
+    public func open(_ id: String) async {
+        if id != openID { setOpen(id) }
+        screen = .jobs
+        showingOpportunity = true
+        await pick()
+    }
+
+    /// Run the engine's pick for the open opportunity and the library as it is now.
+    public func pick() async {
+        guard let app = openApp, let fields = try? app.raw.decode(AppJob.self) else { return }
+        generation += 1
+        let mine = generation
+        busy = true
+        error = nil
+        opportunity = try? await store.engine.call("opportunityView", [.raw(app.raw), .raw(.null)], as: NextOpportunity.self)
+        do {
+            let options = GenerateOptions(id: fields.id, title: fields.job.title, company: fields.job.company, url: fields.job.url, ignored: fields.ignored ?? [])
+            let out = try await store.engine.call("generate", [.value(fields.job.posting), .raw(store.library), .value(options)])
+            let view = try await store.engine.call("opportunityView", [.raw(app.raw), .raw(out)], as: NextOpportunity.self)
+            guard mine == generation else { return }
+            generated = out
+            opportunity = view
+        } catch {
+            guard mine == generation else { return }
+            self.error = "Elevé couldn't read this posting. Try pasting it again."
+        }
+        busy = false
+    }
+
+    /// Remove an opportunity, with Undo while the toast shows.
+    public func remove(_ id: String) async {
+        guard let app = store.application(id) else { return }
+        do {
+            try await store.deleteApplication(id)
+        } catch {
+            toast = .note("Elevé couldn't remove it. Try again.")
+            return
+        }
+        if openID == id { setOpen(nil) }
+        let label = saved.first { $0.id == id }?.title ?? app.summary.label
+        await refresh()
+        toast = .removed(label: label, raw: app.raw)
+    }
+
+    public func undoRemove() async {
+        guard case .removed(_, let raw) = toast else { return }
+        toast = nil
+        try? await store.putApplication(raw)
+        await refresh()
+    }
+}

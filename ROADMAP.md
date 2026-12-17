@@ -116,12 +116,14 @@ Fixed so far:
 Approved by the owner: the iPhone app (SwiftUI, `ios/`) should look and act exactly like the new web app. Same milestone rules, each ending with the owner's approval. The engine stays shared.
 
 - **I0, findings (done, waiting on the owner):** [docs/IOS-PARITY.md](docs/IOS-PARITY.md) compares the apps screen by screen, lists what the iPhone keeps, rebuilds or removes, and asks about the things only one app has.
-- **I1, foundation (built, awaiting approval):** design tokens and seven themes in SwiftUI; the web's document model, adapter, line notes and ATS checks bundled into `engine.js`; the tab bar, Theme screen and storage alert; shared components; CI screenshots.
+- **I1, foundation (approved):** design tokens and seven themes in SwiftUI; the web's document model, adapter, line notes and ATS checks bundled into `engine.js`; the tab bar, Theme screen and storage alert; shared components; CI screenshots.
   - `Palettes.swift` is generated from `src/ui/tokens.css` by `npm run ios:engine`; CI fails if it is stale.
   - `src/app-state/editor.ts` holds the editor rules both apps use (document to draft, scans). The web Packet screen now calls it; the iPhone calls the same code in `engine.js`. 117 golden cases cover it.
   - `EleveUI`: `Ev.swift` (palette, themes, spacing, type), `EvComponents.swift` (icons, tags, buttons, toast, tab bar, theme cards), `EvShell.swift` (top bar, alert, Theme screen, the frame).
   - Debug builds open the new shell by default (`-classic` for the old screens, which the journey tests use); the `NextTour` UI test screenshots it in all seven themes.
-- **I2, screens:** Opportunities and Library, then Resume and Letter (editing, Replace, drag, scan, share sheet).
+- **I2, screens (in progress):** Opportunities and Library, then Resume and Letter (editing, Replace, drag, scan, share sheet).
+  - **I2a, Opportunities (built):** paste with the 40-character rule and the duplicate check, the saved list with source, date and scan scores, Remove with Undo, and the Opportunity screen (what you'll do, asks with In your library / Partly / Not in, the posting, What Elevé found). What both apps show comes from `src/app-state/opportunity.ts`; the web's Jobs screen now uses it too. 129 golden cases.
+  - I2b, Library (with Save a backup, Restore and Erase everything on both apps). I2c, Resume and Letter.
 - **I3, owner:** sign-in, Keychain key, model list, Review with Claude.
 - **I4, testing and polish:** UI journeys, VoiceOver, Dynamic Type, iPad, side by side with the web.
 

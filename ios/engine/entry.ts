@@ -23,6 +23,7 @@ import * as exportHtml from "../../src/lib/export/html.ts";
 import * as packet from "./packet.ts";
 import * as adapt from "../../src/app-state/adapt.ts";
 import * as editor from "../../src/app-state/editor.ts";
+import * as opportunity from "../../src/app-state/opportunity.ts";
 import * as doc from "../../src/ui/doc.ts";
 import * as lineScan from "../../src/lib/engine/scan.ts";
 import { analyzeText } from "../../src/lib/ats-text.ts";
@@ -34,7 +35,7 @@ import "./polyfills.ts";
 
 type Fn = (...args: unknown[]) => unknown;
 const api: Record<string, Fn> = {};
-const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml, packet, adapt, editor, lineScan };
+const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml, packet, adapt, editor, lineScan, opportunity };
 for (const [moduleName, mod] of Object.entries(modules)) {
   for (const [name, value] of Object.entries(mod)) {
     if (typeof value !== "function") continue;

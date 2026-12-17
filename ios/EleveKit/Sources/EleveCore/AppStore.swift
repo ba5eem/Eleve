@@ -188,6 +188,30 @@ public final class AppStore {
         }
     }
 
+    /// Save an application as given: an edit from the new screens, or one put back by Undo.
+    public func putApplication(_ raw: RawJSON) async throws {
+        try await serializedThrowing { [self] in
+            try await saveApplication(raw)
+            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
+        }
+    }
+
+    /// Start an opportunity from a posting, as the web does: one already saved
+    /// with the same link or text is opened instead. Returns its id.
+    public func startOpportunity(posting: String, url: String = "", title: String = "", company: String = "") async throws -> String {
+        let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
+        let same = try await engine.call("sameOpportunity", [.raw(list), .value(posting), .value(url)])
+        if !same.isNull, let id = try? same.decode(ApplicationSummary.self).id { return id }
+        return try await serializedThrowing { [self] in
+            var raw = try await engine.call("createApplication", [.value(posting)])
+            for (key, value) in [("url", url), ("title", title), ("company", company)] where !value.isEmpty {
+                raw = try await engine.call("__setIn", [.raw(raw), .value(["job", key]), .value(value)])
+            }
+            try await saveApplication(raw)
+            return try AppRecord(raw: raw).id
+        }
+    }
+
     public func deleteApplication(_ id: String) async throws {
         try await serializedThrowing { [self] in
             await takeSnapshot("bulk-delete")

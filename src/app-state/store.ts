@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { onExternalChange, readRaw, revisionedStorage } from "@/lib/idb-storage";
 import { createStores } from "@/lib/state/stores";
 import { createApplication, type Application } from "@/lib/engine/application";
+import { sameOpportunity } from "@/app-state/opportunity";
 
 /**
  * The new interface's data, kept apart from the current app's until cutover
@@ -45,7 +46,7 @@ export const useOpen = create<{ id: string | null; open: (id: string | null) => 
 /** Start an opportunity from a pasted posting or a Borderless link. One already saved with the same link or text is opened instead. */
 export function startOpportunity(posting: string, job: Partial<Application["job"]> = {}): string {
   const { apps, add } = useApplications.getState();
-  const same = apps.find((a) => (job.url && a.job.url === job.url) || a.job.posting.trim() === posting.trim());
+  const same = sameOpportunity(apps, posting, job.url);
   if (same) return same.id;
   const app = createApplication(posting);
   add({ ...app, job: { ...app.job, title: job.title || app.job.title, company: job.company || app.job.company, url: job.url || app.job.url } });

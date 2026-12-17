@@ -188,6 +188,49 @@ public final class AppStore {
         }
     }
 
+    /// Save the career library as given: an edit from the new Library screen, or Undo.
+    public func putLibrary(_ raw: RawJSON) async throws {
+        try await serializedThrowing { [self] in
+            guard raw != library else { return }
+            try await saveLibrary(raw)
+        }
+    }
+
+    /// Save what a restored backup gives (src/app-state/library.ts `restoreFile`):
+    /// the merged library and the applications that are new or newer.
+    public func applyRestore(library lib: RawJSON, changed: [RawJSON]) async throws {
+        try await serializedThrowing { [self] in
+            await takeSnapshot("restore")
+            if lib != library { try await saveLibrary(lib) }
+            for app in changed { try await saveApplication(app) }
+            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
+        }
+    }
+
+    /// Save an application as given: an edit from the new screens, or one put back by Undo.
+    public func putApplication(_ raw: RawJSON) async throws {
+        try await serializedThrowing { [self] in
+            try await saveApplication(raw)
+            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
+        }
+    }
+
+    /// Start an opportunity from a posting, as the web does: one already saved
+    /// with the same link or text is opened instead. Returns its id.
+    public func startOpportunity(posting: String, url: String = "", title: String = "", company: String = "") async throws -> String {
+        let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
+        let same = try await engine.call("sameOpportunity", [.raw(list), .value(posting), .value(url)])
+        if !same.isNull, let id = try? same.decode(ApplicationSummary.self).id { return id }
+        return try await serializedThrowing { [self] in
+            var raw = try await engine.call("createApplication", [.value(posting)])
+            for (key, value) in [("url", url), ("title", title), ("company", company)] where !value.isEmpty {
+                raw = try await engine.call("__setIn", [.raw(raw), .value(["job", key]), .value(value)])
+            }
+            try await saveApplication(raw)
+            return try AppRecord(raw: raw).id
+        }
+    }
+
     public func deleteApplication(_ id: String) async throws {
         try await serializedThrowing { [self] in
             await takeSnapshot("bulk-delete")
@@ -318,7 +361,8 @@ public final class AppStore {
         return record
     }
 
-    private func elements(of list: RawJSON) async throws -> [RawJSON] {
+    /// The elements of a JSON list, each as its own JSON.
+    public func elements(of list: RawJSON) async throws -> [RawJSON] {
         let count = try await engine.call("__length", [.raw(list)], as: Int.self)
         var out: [RawJSON] = []
         for i in 0..<count { out.append(try await engine.call("__pick", [.raw(list), .value(i)])) }

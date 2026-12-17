@@ -14,7 +14,7 @@ final class JourneyTests: XCTestCase {
     }
 
     private func launch(_ args: String...) {
-        app.launchArguments = args
+        app.launchArguments = ["-classic"] + args
         app.launch()
     }
 
@@ -59,6 +59,14 @@ final class JourneyTests: XCTestCase {
     private func expectText(_ text: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
         let match = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(match.waitForExistence(timeout: timeout), "Nothing shows “\(text)”", file: file, line: line)
+    }
+
+    /// Tap the button above the keyboard that puts it away, if the keyboard is up.
+    private func hideKeyboard() {
+        let hide = app.buttons["HideKeyboard"].firstMatch
+        guard hide.waitForExistence(timeout: 3) else { return }
+        hide.tap()
+        _ = hide.waitForNonExistence(timeout: 5)
     }
 
     /// Wait for Generate on Home and tap it.
@@ -107,6 +115,32 @@ final class JourneyTests: XCTestCase {
         expectText("Undid: Hid")
     }
 
+    /// When the resume is done, Send shows the ATS scan's score, and tapping it shows the checks.
+    func testSendShowsTheATSScan() {
+        launch("-resetData", "-demo", "-demoSample", "-demoStage", "send")
+        let summary = app.buttons["ScanSummary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 20), "Send shows no ATS scan")
+        XCTAssertTrue(summary.label.hasPrefix("ATS scan "), summary.label)
+        reveal(summary)
+        summary.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ScanScore"].firstMatch.waitForExistence(timeout: 10))
+        expectText("Keyword match with the job posting")
+    }
+
+    /// The keyboard has a button that puts it away.
+    func testKeyboardCanBeHidden() {
+        launch("-resetData", "-demoSample")
+        let posting = app.textViews["Posting"].firstMatch
+        XCTAssertTrue(posting.waitForExistence(timeout: 10))
+        posting.tap()
+        // The bar above the keyboard shows even when the simulator uses the Mac's keyboard.
+        let hide = app.buttons["HideKeyboard"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 5), "No button to hide the keyboard")
+        hide.tap()
+        XCTAssertTrue(hide.waitForNonExistence(timeout: 5), "Typing didn't end")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard stayed up")
+    }
+
     /// No career information yet: Generate asks for experience first, and the posting waits.
     func testFirstTimeUserAddsExperienceBeforeGenerating() {
         launch("-resetData", "-demoPrefill")
@@ -122,7 +156,11 @@ final class JourneyTests: XCTestCase {
         let company = app.textFields["Company, e.g. Summit Freight"]
         company.tap()
         company.typeText("Harbor Labs")
+        // Put the keyboard away first: the bar above it can cover the
+        // achievements field, and the tap would land on the bar instead.
+        hideKeyboard()
         let bullets = app.textFields["Reduced month-end reporting time from 3 days to 4 hours"]
+        XCTAssertTrue(bullets.waitForExistence(timeout: 10), "No achievements field")
         bullets.tap()
         bullets.typeText("Moved 40 services to Kubernetes with Terraform, cutting deploy time by 60%")
         // The form's own Add: on iPad the library's Add buttons stay on screen behind the sheet.
@@ -244,7 +282,7 @@ final class JourneyTests: XCTestCase {
             ("Saved", ["-demo", "-demoSample", "-demoRoute", "applications"]),
         ]
         for (marker, args) in screens {
-            app.launchArguments = ["-resetData"] + args
+            app.launchArguments = ["-classic", "-resetData"] + args
             app.launch()
             expectText(marker)
             for button in app.buttons.allElementsBoundByIndex where button.exists && button.isHittable {

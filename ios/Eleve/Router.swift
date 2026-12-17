@@ -18,6 +18,8 @@ enum Route: Hashable {
     case library
     /// The career library with the import sheet open.
     case importResume
+    /// The career library with the backup picker open, to bring a library over from the web app.
+    case restoreBackup
     case applications
 }
 

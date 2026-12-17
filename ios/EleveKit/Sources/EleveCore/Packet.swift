@@ -124,10 +124,32 @@ public struct PacketView: Decodable, Sendable {
         public let reasons: [Reason]
     }
 
+    /// One check of the ATS scan: pass, warn or fail, and what to do about it.
+    public struct ScanCheck: Decodable, Sendable, Hashable, Identifiable {
+        public let id: String
+        public let category: String
+        public let label: String
+        /// "pass", "warn" or "fail".
+        public let status: String
+        public let detail: String
+        public let tip: String?
+    }
+
+    /// The web ATS scanner's report for the resume as it will be sent, run on
+    /// its plain text against the posting. Checks come worst first.
+    public struct Scan: Decodable, Sendable, Hashable {
+        public let score: Int
+        public let grade: String
+        public let keywordScore: Int?
+        public let missingKeywords: [String]
+        public let checks: [ScanCheck]
+    }
+
     /// Set when the packet was sent: it shows exactly as it left.
     public let frozen: Frozen?
     public let job: Job
     public let score: Score
+    public let scan: Scan
     public let matched: Matched?
     /// The letter as plain text, as it is copied, emailed and saved.
     public let letter: String

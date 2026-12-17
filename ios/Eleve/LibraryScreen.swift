@@ -8,6 +8,7 @@ import EleveUI
 /// application. Edits here never change applications already made.
 struct LibraryScreen: View {
     var startImport = false
+    var startRestore = false
     @Environment(AppStore.self) private var store
     @State private var view: LibraryView?
     @State private var importing = false
@@ -44,7 +45,10 @@ struct LibraryScreen: View {
             }
         }
         .task(id: store.revision) { view = try? await store.libraryView() }
-        .onAppear { if startImport, !importing, view == nil { importing = true } }
+        .onAppear {
+            if startImport, !importing, view == nil { importing = true }
+            if startRestore, !restoring, view == nil { restoring = true }
+        }
         .sheet(isPresented: $importing) { ImportSheet { note = $0 } }
         .sheet(item: $roleForm) { RoleFormSheet(role: $0.role, act: act) }
         .sheet(item: $shareURL) { ShareSheet(url: $0).presentationDetents([.medium, .large]) }
@@ -102,6 +106,9 @@ struct LibraryScreen: View {
                             .scaledFont(size: 15).foregroundStyle(Theme.muted)
                         Button("Import my resume") { importing = true }.buttonStyle(.elevePrimary)
                         Button("Add a role myself") { roleForm = RoleFormItem(role: nil) }.buttonStyle(.eleveSoft)
+                        Button("Restore a backup from the web app") { restoring = true }.buttonStyle(.eleveSoft)
+                        Text("Already imported your resume on the web? You don't need to do it again: bring it over with a backup file. See Backup below.")
+                            .scaledFont(size: 13).foregroundStyle(Theme.muted)
                     }
                     .card()
                 }
@@ -337,7 +344,14 @@ struct LibraryScreen: View {
     }
 
     private var backup: some View {
-        section("Backup", hint: "Everything lives on this \(ThisDevice.name). Save a backup to keep it safe or move it to the web app.") {
+        section("Backup", hint: "Everything lives on this \(ThisDevice.name), with no account, so the web app and this \(ThisDevice.name) don't sync on their own. A backup file moves your library and applications either way.") {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("From the web app to this \(ThisDevice.name)").scaledFont(size: 15, weight: .semibold)
+                Text("1. On the web, open Career library and choose Save a backup.\n2. Get the file onto this \(ThisDevice.name): AirDrop it, email it to yourself, or save it to iCloud Drive.\n3. Tap Restore from a backup and pick the file. Nothing here is removed.")
+                    .scaledFont(size: 14).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .washed(padding: 12)
             HStack(spacing: 8) {
                 Button("Save a backup") {
                     act {
@@ -349,7 +363,7 @@ struct LibraryScreen: View {
                     }
                 }
                 .buttonStyle(.eleveSoft)
-                Button("Restore") { restoring = true }.buttonStyle(.eleveSoft)
+                Button("Restore from a backup") { restoring = true }.buttonStyle(.eleveSoft)
             }
         }
     }
@@ -455,6 +469,7 @@ struct RoleFormSheet: View {
                 }
             }
             .navigationTitle(role == nil ? "Add a role" : "Edit role")
+            .keyboardDoneButton()
             .navigationBarTitleDisplayMode(.inline)
             // Typed text isn't thrown away by a stray swipe or, on iPad, a tap outside the sheet.
             .interactiveDismissDisabled(!bullets.isEmpty || !fields.title.isEmpty || !fields.company.isEmpty)
@@ -498,6 +513,7 @@ struct ImportSheet: View {
                 if let (p, incoming) = preview { result(p, incoming) } else { start }
             }
             .navigationTitle("Import your resume")
+            .keyboardDoneButton()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, UTType("org.openxmlformats.wordprocessingml.document") ?? .data, .plainText, UTType("net.daringfireball.markdown") ?? .plainText]) { result in

@@ -19,6 +19,14 @@ import { sampleLibrary, SAMPLE_POSTING, PLATFORM_POSTING, LOW_MATCH_POSTING } fr
 import { toHtml } from "../../src/lib/export/html.ts";
 import { toPlainText } from "../../src/lib/export/text.ts";
 import type { CareerLibrary } from "../../src/lib/engine/career.ts";
+import { draftToDoc, letterToDoc, resumeAlts, letterAlts } from "../../src/app-state/adapt.ts";
+import { resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc } from "../../src/app-state/editor.ts";
+import { opportunityView, savedList, pasteProblem, sameOpportunity, highlight } from "../../src/app-state/opportunity.ts";
+import { emptyLibrary } from "../../src/lib/engine/career.ts";
+import { libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, importLibrary, backupFile, restoreFile, emptyNote } from "../../src/app-state/library.ts";
+import { docMenu } from "../../src/ui/doc-menu.ts";
+import { docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc } from "../../src/app-state/documents.ts";
+import { moveBullet as docMoveBullet, removeBullet as docRemoveBullet, setText as docSetText } from "../../src/ui/doc.ts";
 import { packetEdit, packetEdits, packetGenerate, packetSave, packetView } from "./packet.ts";
 
 export const NOW = Date.UTC(2026, 11, 1, 12);
@@ -38,7 +46,7 @@ interface Case {
   expected: string;
 }
 const cases: Case[] = [];
-const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave } as unknown as Record<string, (...a: unknown[]) => unknown>;
+const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText, opportunityView, savedList, pasteProblem, sameOpportunity, highlight, libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, importLibrary, backupFile, restoreFile, emptyNote, emptyLibrary, docMenu, docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc } as unknown as Record<string, (...a: unknown[]) => unknown>;
 
 /** Run one engine call the way Swift will (JSON in, JSON out) and record it. */
 function run<T>(name: string, fn: keyof typeof fns & string, ...args: unknown[]): T {
@@ -89,6 +97,103 @@ for (const [key, posting] of Object.entries(postings)) {
     run(`${key}: packet view after an edit`, "packetView", generated, edited, lib, posting, null, edits, "Removed a line");
     const saved = run(`${key}: packet save`, "packetSave", generated, edited, lib, posting, "example.com/jobs/1", null, "applied", "pdf");
     run(`${key}: sent packet view`, "packetView", null, null, lib, posting, saved, null, null);
+  }
+}
+
+// The Opportunities screens (src/app-state/opportunity.ts).
+run("paste: empty", "pasteProblem", "  ");
+run("paste: short", "pasteProblem", "Engineer wanted");
+run("paste: fine", "pasteProblem", "x".repeat(40));
+run("highlight: terms", "highlight", "Build APIs in Node.js and node streams; c++ too", ["Node.js", "C++", "node"]);
+
+// The Library screen (src/app-state/library.ts).
+{
+  const v = run<{ roles: { id: string; lines: { id: string }[] }[]; skills: { name: string }[]; credentials: { id: string }[] }>("library: view", "libraryView", lib);
+  run("library: view of an empty library", "libraryView", run("library: empty", "emptyLibrary"));
+  run("library: filters", "libraryFilters", v);
+  run("library: empty note", "emptyNote", "review");
+  const role = v.roles[0];
+  const line = role.lines[0].id;
+  for (const id of [line, `group:role:${role.id}`, `skill:${v.skills[0].name}`, ...(v.credentials[0] ? [`cred:${v.credentials[0].id}`] : [])]) {
+    run(`library: menu for ${id}`, "libraryMenu", v, id);
+    run(`library: label for ${id}`, "menuLabel", v, id);
+  }
+  run("library: mark a line for review", "libraryAction", lib, line, "status:review");
+  if (v.roles[1]) run("library: move a line", "libraryAction", lib, line, `to:${v.roles[1].id}`);
+  run("library: remove a line", "libraryAction", lib, line, "remove");
+  run("library: remove a role", "libraryAction", lib, `group:role:${role.id}`, "remove");
+  run("library: open a role's form", "libraryAction", lib, `group:role:${role.id}`, "details");
+  run("library: mark a skill planned", "libraryAction", lib, `skill:${v.skills[0].name}`, "status:planned");
+  run("library: edit a line", "editLibraryLine", lib, line, "  Rewrote   the billing service. ");
+  run("library: add a line", "addLibraryLine", lib, `role:${role.id}`, "Mentored two new engineers.");
+  run("library: add a summary", "addLibraryLine", lib, "summary", "Backend engineer who ships.");
+  run("library: add skills", "addLibrarySkills", lib, "Go, Terraform , ");
+  run("library: role form", "libraryForm", lib, { kind: "role", id: role.id });
+  run("library: new role", "saveLibraryForm", lib, { kind: "role" }, { title: "Engineer", company: "Initech", start: "2015", end: "", location: "" });
+  run("library: profile", "saveLibraryForm", lib, { kind: "profile" }, { name: "Sam Example", email: "sam@example.com", phone: "", location: "Cebu", links: "a.example\nb.example" });
+  const file = JSON.stringify({ library_type: "eleve_career_content_library", schema_version: "1.0.0", profile: { name: "Sam Example" }, employment_history: [{ id: "j1", organization: "Northwind", title: "Senior Engineer", start: "2021", end: null, status: "ready", accomplishment_ids: ["a1"] }], accomplishments: [{ id: "a1", employment_id: "j1", status: "ready", content: { resume_bullets: [{ id: "b1", text: "Cut API latency by 40%." }] } }], technical_skills: ["Node.js"] });
+  const read = run<{ library: unknown }>("library: read a file", "readLibraryFile", file);
+  run("library: read a bad file", "readLibraryFile", "{nope");
+  run("library: import into empty", "importLibrary", run("library: empty again", "emptyLibrary"), read.library);
+  run("library: import and merge", "importLibrary", lib, read.library);
+  const appA = run<Application>("library: app for backup", "createApplication", postings.sample, "bk-1");
+  const b = run<{ text: string }>("library: backup", "backupFile", lib, [appA], NOW);
+  run("library: restore", "restoreFile", run("library: empty for restore", "emptyLibrary"), [], b.text);
+  run("library: restore a bad file", "restoreFile", lib, [], "[]");
+}
+
+// The web editor's rules, which the iPhone runs too: document, alternatives, edits and scans.
+for (const [key, posting] of Object.entries(postings)) {
+  type Doc = { singles: Record<string, string>; groups: { id: string; bullets: { id: string }[] }[] };
+  const g = run<{ draft: unknown; letter: unknown }>(`${key}: editor generate`, "generate", posting, lib, { id: `ed-${key}`, now: NOW });
+  const app = run<Application>(`${key}: editor application`, "createApplication", posting, `ed-app-${key}`);
+  run(`${key}: opportunity before the pick`, "opportunityView", app, null);
+  run(`${key}: opportunity`, "opportunityView", app, g);
+  run(`${key}: saved list`, "savedList", [app, { ...app, id: "other", updatedAt: app.updatedAt + 1, job: { ...app.job, url: "https://www.Example.com/jobs/1" }, scans: { resume: 92 } }]);
+  run(`${key}: same opportunity`, "sameOpportunity", [app], ` ${posting} `, "");
+  const doc = run<Doc>(`${key}: resume document`, "draftToDoc", g.draft);
+  run(`${key}: resume alternatives`, "resumeAlts", g.draft, g, lib);
+  run(`${key}: resume scan`, "scanResumeDoc", doc, g.draft, g, lib, app);
+  const from = doc.groups.find((x) => x.bullets.length);
+  const to = doc.groups.findIndex((x) => x !== from);
+  if (from && to >= 0) {
+    const moved = run<Doc>(`${key}: move a line to another group`, "docMoveBullet", doc, from.bullets[0].id, to, 0);
+    run(`${key}: draft after a move`, "resumeFromDoc", moved, g.draft, g);
+    const removed = run<Doc>(`${key}: remove a line`, "docRemoveBullet", moved, from.bullets[0].id);
+    run(`${key}: scan after edits`, "scanResumeDoc", run<Doc>(`${key}: reword the summary`, "docSetText", removed, "summary", "I helped with things."), g.draft, g, lib, app);
+  }
+  const letter = run<Doc>(`${key}: letter document`, "letterToDoc", g.letter);
+  run(`${key}: letter alternatives`, "letterAlts", g.letter, g);
+  run(`${key}: letter scan`, "scanLetterDoc", letter, g.letter, g, app);
+  run(`${key}: letter after an edit`, "letterFromDoc", letter, g.letter, g);
+}
+
+// The Resume and Cover letter screens (src/app-state/documents.ts and src/ui/doc-menu.ts).
+for (const [key, posting] of Object.entries(postings)) {
+  type Doc = { singles: Record<string, string>; groups: { id: string; bullets: { id: string; text: string }[] }[] };
+  type Scan = { flags: { id: string }[] };
+  const g = run<unknown>(`${key}: documents generate`, "generate", posting, lib, { id: `dc-${key}`, now: NOW });
+  const app = run<Application>(`${key}: documents application`, "createApplication", posting, `dc-app-${key}`);
+  for (const kind of ["resume", "letter"]) {
+    const doc = run<Doc>(`${key} ${kind}: start`, "startDoc", kind, app, g);
+    const page = run<{ alts: unknown; noun: string }>(`${key} ${kind}: page`, "docPage", kind, app, g, lib);
+    const gi = doc.groups.findIndex((x) => x.bullets.length > 1);
+    const line = doc.groups[gi]?.bullets[0];
+    if (line) {
+      run(`${key} ${kind}: menu`, "docMenu", doc, line.id, page.alts);
+      for (const action of ["down", "up", "remove", "edit", "replace", "to:0", "to:1"]) run(`${key} ${kind}: ${action}`, "itemAction", kind, doc, line.id, action);
+      run(`${key} ${kind}: drop`, "dropItem", kind, doc, line.id, gi, 1);
+      run(`${key} ${kind}: replace`, "replaceItem", kind, doc, line.id, "Led the move to a new billing platform.");
+      const edited = run<{ doc: Doc }>(`${key} ${kind}: edit`, "editItem", kind, doc, line.id, "  Shipped   it for {company}. ");
+      const saved = run<Application>(`${key} ${kind}: save`, "saveDoc", kind, app, g, edited.doc);
+      run(`${key} ${kind}: page after a save`, "docPage", kind, saved, g, lib);
+      run(`${key} ${kind}: export after a save`, "exportDoc", kind, saved, g, lib);
+      const scanned = run<{ scan: Scan }>(`${key} ${kind}: scan`, "scanDoc", kind, app, g, lib, doc);
+      run(`${key} ${kind}: scan card`, "scanCard", page.noun, scanned.scan, doc);
+      run(`${key} ${kind}: scan card after an edit`, "scanCard", page.noun, scanned.scan, edited.doc);
+      run(`${key} ${kind}: scan announcement`, "scanAnnouncement", page.noun, scanned.scan);
+    }
+    run(`${key} ${kind}: export`, "exportDoc", kind, app, g, lib);
   }
 }
 

@@ -203,6 +203,8 @@ export interface Application {
   extras?: Extra[];
   /** The user's own notes about this job (contacts, dates, salary talk). */
   notes?: string;
+  /** The last ATS scan score of the resume and of the letter, 0-100. */
+  scans?: { resume?: number; letter?: number };
   /** Exactly what was sent, frozen when the user copied, downloaded, emailed or shared it. */
   sent?: SentPacket;
 }

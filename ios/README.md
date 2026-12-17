@@ -56,7 +56,10 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
 - `Eleve.xcodeproj` and `Eleve/` are the app, the same one step as the web
   app: Home is the paste screen (`HomeView`); Generate opens the packet
   (`PacketScreen`) with its five stages, Posting, Match, Resume, Letter and
-  Send, the fit and the send options on one screen. The resume and letter are
+  Send, the fit, the ATS scan and the send options on one screen. The ATS scan
+  is the web scanner's (`analyzeText`, as on /scan) run on the resume's plain
+  text against the posting, so the score shows before sending and updates
+  with each edit. The resume and letter are
   edited on the document (`PacketEditors`): tap a line for the other lines
   from that role, ranked for this job, or to reword, move or remove it, with
   undo and a note of how the fit moved. Sending (PDFs, Word, email, copy)

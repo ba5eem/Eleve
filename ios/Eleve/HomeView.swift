@@ -233,6 +233,11 @@ struct HomeView: View {
                     .buttonStyle(.eleveSoft)
             }
             .padding(.top, 4)
+            Button("Set up on the web? Restore its backup") { router.push(.restoreBackup) }
+                .scaledFont(size: 14, weight: .semibold)
+                .foregroundStyle(Theme.accent)
+                .frame(minHeight: 44)
+                .accessibilityHint("Brings over a career library saved as a backup file from the web app")
             Button("Try the sample profile") {
                 Task {
                     do { try await store.useSampleLibrary() } catch { note = String(describing: error) }

@@ -1,0 +1,104 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: custom (by request: seven owner-named themes; Ink dealt 1/3 for the first mockup, seed premium-resume-tailoring-tool-47d5·d19ce97a·2026-12-17·r0)
+ * nav: top tabs on wide screens, a floating bottom tab bar on phones · signature: the resume and letter as paper documents you change in place, scanned like an ATS reads them · states: full, scanning, scanned, stale scan, editing, replacing, dragging, empty section, undo
+ * axes: owner themes, light and dark · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H3 E3 S3 R3 V3 · weakest: the scan bar competes with the document title on phones, so it sits under the title and folds its checks behind a disclosure */
+/* waive 22 · neutrals follow the owner's named themes */
+/* waive 24b · the documents' inner spacing follows print metrics (bullet indent, line padding), not the 4px UI scale */
+/* waive fonts · Instrument Sans (self-hosted already) and the system monospace for Terminal; nothing is fetched from a font CDN in a privacy-first app */
+
+/* Shared scale and the paper documents. Tokens are scoped so they don't collide with the current app's Tailwind theme. */
+[data-theme] {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.125rem; --text-xl: 1.35rem; --text-2xl: 1.62rem; --text-3xl: 2.05rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-scan: 1400ms;
+  --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-modal: 400; --z-toast: 500;
+  --font-display: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
+  --font-doc: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 12px; --radius-control: 10px; --radius-item: 6px; --radius-pill: 999px; --rule-hair: 1px;
+  --shadow-card: 0 20px 40px rgb(0 0 0 / 0.28);
+  --shadow-lift: 0 14px 32px rgb(0 0 0 / 0.3);
+  --color-scrim: rgb(0 0 0 / 0.45);
+  --tracking-display: -0.025em; --display-weight: 680;
+  --container: 1200px; --gutter: 40px;
+  --doc-width: 780px;
+  /* The documents print on white in every theme. */
+  --doc-paper: #ffffff; --doc-ink: #16181d; --doc-ink-2: #33373d; --doc-muted: #5d636c; --doc-rule: #dcdfe3; --doc-hover: #f3f4f6;
+  --doc-press: #e9ebee; --doc-warn: #7a4600; --doc-warn-soft: #fdf1dc; --doc-warn-line: #d99a2b;
+}
+[data-theme="night-shift"] {
+  color-scheme: dark;
+  --color-paper: #0e1621; --color-paper-2: #131d2a; --color-paper-3: #1b2737;
+  --color-ink: #e7ecf2; --color-ink-2: #c3ccd8; --color-muted: #8e9bad;
+  --color-rule: #263447; --color-rule-2: #1c2938;
+  --color-accent: #5aa9ff; --color-accent-ink: #0b1320; --color-accent-soft: #173352; --color-accent-soft-ink: #b4d8ff;
+  --color-focus: #5aa9ff; --color-good: #6fe0c4; --color-warn: #e8b85a; --color-warn-soft: #3a2f17;
+  --doc-mark: #1f6fb8; --doc-mark-soft: #e3f0fd;
+  --sw-1: #1c2a3a; --sw-2: #22374a; --sw-3: #2b4a5c; --sw-4: #355d63; --sw-5: #4a7a66; --sw-6: #6a9466; --sw-7: #93ad66; --sw-8: #c4c063; --sw-9: #f0c95a;
+}
+[data-theme="departures"] {
+  color-scheme: dark;
+  --color-paper: #0c0c0b; --color-paper-2: #151512; --color-paper-3: #1f1e1a;
+  --color-ink: #f3efe4; --color-ink-2: #d8d1c0; --color-muted: #a39b88;
+  --color-rule: #2d2b25; --color-rule-2: #201f1b;
+  --color-accent: #f2b632; --color-accent-ink: #14110a; --color-accent-soft: #3a2d0e; --color-accent-soft-ink: #f7d27a;
+  --color-focus: #f2b632; --color-good: #8fd49a; --color-warn: #ff9f4a; --color-warn-soft: #3d2713;
+  --doc-mark: #8a5a00; --doc-mark-soft: #fdf1d6;
+  --sw-1: #1d1b16; --sw-2: #2c2614; --sw-3: #3f3313; --sw-4: #574313; --sw-5: #705512; --sw-6: #8b6913; --sw-7: #a67e17; --sw-8: #c8981f; --sw-9: #f2b632;
+}
+[data-theme="blueprint"] {
+  color-scheme: dark;
+  --color-paper: #1c3578; --color-paper-2: #223d86; --color-paper-3: #2b4997;
+  --color-ink: #f4f7ff; --color-ink-2: #d6e0f6; --color-muted: #aebce0;
+  --color-rule: #3d5bab; --color-rule-2: #2d4a92;
+  --color-accent: #a8d8ff; --color-accent-ink: #10245a; --color-accent-soft: #2f5aa6; --color-accent-soft-ink: #eaf5ff;
+  --color-focus: #a8d8ff; --color-good: #9ee6c8; --color-warn: #ffd27a; --color-warn-soft: #4a4560;
+  --doc-mark: #2556b0; --doc-mark-soft: #e5eefb;
+  --sw-1: #27449a; --sw-2: #2f52ab; --sw-3: #3963b9; --sw-4: #4776c4; --sw-5: #5a8ccf; --sw-6: #73a3da; --sw-7: #93bce5; --sw-8: #bcd7f0; --sw-9: #f4f8ff;
+}
+[data-theme="island-dusk"] {
+  color-scheme: dark;
+  --color-paper: #221829; --color-paper-2: #2b1f34; --color-paper-3: #36283f;
+  --color-ink: #f6ebef; --color-ink-2: #e0cad4; --color-muted: #b09aa8;
+  --color-rule: #47354f; --color-rule-2: #352841;
+  --color-accent: #f2836b; --color-accent-ink: #21140f; --color-accent-soft: #4c2b36; --color-accent-soft-ink: #ffc6b8;
+  --color-focus: #f2836b; --color-good: #8fd8b4; --color-warn: #f2b36b; --color-warn-soft: #46301c;
+  --doc-mark: #b8473a; --doc-mark-soft: #fde9e4;
+  --sw-1: #3a2640; --sw-2: #4b2c4b; --sw-3: #5e3253; --sw-4: #753a5a; --sw-5: #8f465e; --sw-6: #ab5a62; --sw-7: #c8736a; --sw-8: #df9370; --sw-9: #f2b36b;
+}
+[data-theme="terminal"] {
+  color-scheme: dark;
+  --color-paper: #0a0f0a; --color-paper-2: #0f170f; --color-paper-3: #152015;
+  --color-ink: #b9f5a8; --color-ink-2: #98d98a; --color-muted: #6aa560;
+  --color-rule: #21401f; --color-rule-2: #182c17;
+  --color-accent: #7ee06e; --color-accent-ink: #071007; --color-accent-soft: #183d15; --color-accent-soft-ink: #ccffbd;
+  --color-focus: #7ee06e; --color-good: #7ee06e; --color-warn: #e6e05a; --color-warn-soft: #33331a;
+  --doc-mark: #2d7a22; --doc-mark-soft: #e7f7e1;
+  --sw-1: #132013; --sw-2: #173117; --sw-3: #1d421c; --sw-4: #245423; --sw-5: #2d6a2b; --sw-6: #3a8534; --sw-7: #4fa043; --sw-8: #6cc056; --sw-9: #d8f56e;
+  --font-body: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --font-display: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --tracking-display: 0;
+}
+[data-theme="paper"] {
+  color-scheme: light;
+  --color-paper: #f4efe2; --color-paper-2: #ebe5d4; --color-paper-3: #e2dbc6;
+  --color-ink: #1b1a17; --color-ink-2: #34322c; --color-muted: #5f5a4e;
+  --color-rule: #d6cfba; --color-rule-2: #e4ddca;
+  --color-accent: #2b4c9b; --color-accent-ink: #f7f3e8; --color-accent-soft: #dbe1ef; --color-accent-soft-ink: #1d3570;
+  --color-focus: #2b4c9b; --color-good: #2f5a46; --color-warn: #6b4606; --color-warn-soft: #f6e6c6;
+  --doc-mark: #2b4c9b; --doc-mark-soft: #e4e9f5;
+  --sw-1: #e3ddcd; --sw-2: #c9d2c6; --sw-3: #a9c2b8; --sw-4: #8bb0a5; --sw-5: #709c8f; --sw-6: #5a8878; --sw-7: #477362; --sw-8: #365e4f; --sw-9: #284a3d;
+  --shadow-card: 0 20px 40px rgb(0 0 0 / 0.14); --shadow-lift: 0 14px 32px rgb(0 0 0 / 0.2); --color-scrim: rgb(0 0 0 / 0.28);
+}
+[data-theme="glacier"] {
+  color-scheme: light;
+  --color-paper: #fbfcfd; --color-paper-2: #eef3f7; --color-paper-3: #e2eaf1;
+  --color-ink: #1d2733; --color-ink-2: #34404e; --color-muted: #566373;
+  --color-rule: #d3dde7; --color-rule-2: #e5ecf2;
+  --color-accent: #1f4e8c; --color-accent-ink: #fbfcfd; --color-accent-soft: #dde8f5; --color-accent-soft-ink: #163a68;
+  --color-focus: #1f4e8c; --color-good: #22596a; --color-warn: #6b4606; --color-warn-soft: #f7ead0;
+  --doc-mark: #1f4e8c; --doc-mark-soft: #e3edf8;
+  --sw-1: #e5e8ea; --sw-2: #c4dbe3; --sw-3: #a3cbd8; --sw-4: #85b8cc; --sw-5: #6aa3bd; --sw-6: #558cab; --sw-7: #43749a; --sw-8: #335d86; --sw-9: #244870;
+  --shadow-card: 0 20px 40px rgb(0 0 0 / 0.14); --shadow-lift: 0 14px 32px rgb(0 0 0 / 0.2); --color-scrim: rgb(0 0 0 / 0.28);
+}
+.ev { --color-veil: color-mix(in srgb, var(--color-paper) 30%, transparent); --color-veil-hover: color-mix(in srgb, var(--color-paper) 12%, transparent); }
+@media (max-width: 60rem) { [data-theme] { --gutter: 24px; } }
+@media (max-width: 40rem) { [data-theme] { --gutter: 16px; } }

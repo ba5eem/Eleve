@@ -12,6 +12,7 @@ import * as job from "../../src/lib/engine/job.ts";
 import * as libraryOps from "../../src/lib/engine/library-ops.ts";
 import * as score from "../../src/lib/engine/score.ts";
 import { contactLine, toPlainText } from "../../src/lib/export/text.ts";
+import { analyzeText } from "../../src/lib/ats-text.ts";
 import { fileBaseName } from "../../src/lib/resume.ts";
 import type { Resume } from "../../src/lib/types.ts";
 
@@ -90,6 +91,29 @@ function jobView(j: job.JobProfile, seniority: generator.Seniority | null) {
   };
 }
 
+/**
+ * The web ATS scanner's report (src/components/site/Scanner.tsx) for the
+ * resume as it will be sent: its plain text, as a parser sees it, against the
+ * posting. Checks are ordered worst first, so the fixes lead.
+ */
+function scanView(resume: Resume, posting: string, title: string, company: string) {
+  const r = analyzeText(toPlainText(resume), posting, title);
+  const rank = { fail: 0, warn: 1, pass: 2 } as const;
+  return {
+    score: r.score,
+    grade: r.grade,
+    keywordScore: r.keywordScore,
+    // The company's own name is in every posting and says nothing about the person.
+    missingKeywords: (r.keywords ?? [])
+      .filter((k) => !k.matched && k.term.toLowerCase() !== company.trim().toLowerCase())
+      .slice(0, 12)
+      .map((k) => k.term),
+    checks: [...r.checks]
+      .sort((a, b) => rank[a.status] - rank[b.status])
+      .map((c) => ({ id: c.id, category: c.category, label: c.label, status: c.status, detail: c.detail, tip: c.tip ?? null })),
+  };
+}
+
 function alt(a: generator.Alternative) {
   return { id: a.id, text: a.text, of: a.of ?? null, why: a.reasons[0] ?? "" };
 }
@@ -147,6 +171,7 @@ export function packetView(generated: Generated | null, edits: Edits | null, lib
       frozen: { at: app.sent.at, via: app.sent.via },
       job: jobView(j, null),
       score: scoreView(s),
+      scan: scanView(app.sent.resume, app.job.posting, j.title, j.company),
       matched: null,
       resume: app.sent.resume,
       resumeText: toPlainText(app.sent.resume),
@@ -167,6 +192,7 @@ export function packetView(generated: Generated | null, edits: Edits | null, lib
     frozen: null,
     job: jobView(generated.job, generated.seniority),
     score: scoreView(built.score),
+    scan: scanView(built.resume, posting, generated.job.title, generated.job.company),
     matched: { skills: generated.matched.skills, related: generated.matched.related.map((r) => `${r.skill} (via ${r.via})`), missing: generated.matched.missing },
     resume: built.resume,
     resumeText: toPlainText(built.resume),

@@ -368,7 +368,7 @@ export function CareerLibraryPage() {
           })}
         </Section>
 
-        <Section id="data" title="Backup and data" tone="bg-st-send" hint="Everything lives on this device. Save a backup file to move it to another browser or keep it safe.">
+        <Section id="data" title="Backup and data" tone="bg-st-send" hint="Everything lives on this device. Save a backup file to keep it safe, or to move it to another browser or the iPhone app (in the app: Career library, Backup, Restore from a backup).">
           <StorageProtection />
           <p className="mb-3 text-sm">{lastBackup ? `Last backup ${timeAgo(lastBackup)}.` : "No backup yet."}</p>
           <div className="flex flex-wrap gap-2">

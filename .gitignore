@@ -9,3 +9,4 @@ public/pdf.worker.*mjs
 public/fonts/
 public/docx-reader.js
 public/generate-worker.js
+AGENTS.md

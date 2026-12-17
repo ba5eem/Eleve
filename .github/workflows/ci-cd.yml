@@ -1,8 +1,9 @@
 name: CI/CD
 
-# - Every push and PR: type-check, unit tests, static build, browser journeys,
-#   and the native iPhone app (ios/): engine, build and UI journeys.
-# - TestFlight uploads are in ios.yml.
+# - Every push and PR: type-check, unit tests, static build and browser journeys.
+# - The native iPhone app (ios/) isn't checked here: the owner runs its tests
+#   by hand (Xcode, or ios-checks.yml from the Actions tab), because the macOS
+#   jobs slowed every PR down. TestFlight uploads are in ios.yml.
 # - Push to main: deploy ./out to Azure Static Web Apps (production).
 # - Pull requests: deploy a preview environment, removed when the PR closes.
 # - After a deploy, a read-only smoke check (scripts/smoke.mjs) confirms the
@@ -79,22 +80,6 @@ jobs:
       - name: Smoke check the deployed site
         if: steps.deploy.outcome == 'success' && steps.deploy.outputs.static_web_app_url != ''
         run: node scripts/smoke.mjs "${{ steps.deploy.outputs.static_web_app_url }}"
-
-  ios_native:
-    # Native iPhone app (ios/): the bundled engine must be up to date, must give
-    # byte-identical results to the TypeScript source, and the app's UI
-    # journeys must pass in the simulator.
-    if: github.event_name != 'pull_request' || github.event.action != 'closed'
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: ./.github/actions/ios-checks
 
   close_preview:
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository

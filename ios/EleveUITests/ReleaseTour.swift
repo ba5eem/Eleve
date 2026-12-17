@@ -20,7 +20,7 @@ final class ReleaseTour: XCTestCase {
 
     private func open(_ args: [String], showing marker: String, timeout: TimeInterval = 30) -> Bool {
         app.terminate()
-        app.launchArguments = args
+        app.launchArguments = ["-classic"] + args
         app.launch()
         let match = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch
         let found = match.waitForExistence(timeout: timeout)
@@ -92,5 +92,174 @@ final class ReleaseTour: XCTestCase {
                 if app.navigationBars["Add a line"].waitForExistence(timeout: 10) { capture("11-add-line", pages: 1) }
             }
         }
+    }
+}
+
+/// The new design while it's being built (`-next`): a screenshot of the
+/// shell in every theme, the Theme screen, the storage alert and a toast,
+/// for comparing with the web at phone width. CI keeps them as an artifact.
+@MainActor
+final class NextTour: XCTestCase {
+    private let themes = ["night-shift", "departures", "blueprint", "island-dusk", "terminal", "paper", "glacier"]
+
+    private func shot(_ name: String, _ args: [String], marker: String, scroll: Int = 0) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next"] + args
+        app.launch()
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch.waitForExistence(timeout: 30)
+        XCTAssertTrue(found, "“\(marker)” didn't show for \(args)")
+        Thread.sleep(forTimeInterval: 0.5)
+        for page in 0...scroll {
+            if page > 0 {
+                app.swipeUp()
+                Thread.sleep(forTimeInterval: 0.6)
+            }
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = page == 0 ? name : "\(name)-\(page + 1)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        app.terminate()
+    }
+
+    func testShell() {
+        for theme in themes {
+            shot("shell-\(theme)", ["-nextTheme", theme, "-nextScreen", "jobs"], marker: "Opportunities")
+        }
+        shot("theme-screen", ["-nextTheme", "night-shift", "-nextScreen", "theme"], marker: "Pick how Elevé looks", scroll: 3)
+        shot("alert", ["-nextTheme", "paper", "-nextScreen", "library", "-nextAlert"], marker: "Download a backup")
+    }
+
+    func testTabsAndThemeChoice() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Opportunities"].waitForExistence(timeout: 30))
+        app.buttons["Resume"].tap()
+        // "Resume" with nothing open, or the open opportunity's resume.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == 'Resume' OR label BEGINSWITH 'Your resume'")).firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Theme"].tap()
+        let paper = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Paper.'")).firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 5))
+        paper.tap()
+        XCTAssertTrue(paper.isSelected)
+    }
+
+    /// Paste a posting, read what Elevé found, go back, remove it and undo.
+    func testOpportunity() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        let box = app.textViews["Paste a job posting"]
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        app.buttons["Read posting"].tap()
+        XCTAssertTrue(app.staticTexts["Paste a posting first."].waitForExistence(timeout: 5))
+        box.tap()
+        box.typeText("Senior Backend Engineer at Northwind Labs\n\nWhat you'll do:\n- Build and run APIs used by millions\n\nRequirements:\n- 5+ years with Node.js and PostgreSQL\n- Experience leading projects\n\nNice to have:\n- Kubernetes")
+        app.buttons["Read posting"].tap()
+        XCTAssertTrue(app.staticTexts["Your resume is ready"].waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 0.5)
+        for page in 1...3 {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = "opportunity-\(page)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            app.swipeUp()
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        app.buttons["Jobs"].tap()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 10))
+        let list = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        list.name = "opportunities-saved"
+        list.lifetime = .keepAlways
+        add(list)
+        let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch
+        XCTAssertTrue(remove.exists)
+        remove.tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Saved"].exists)
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 10))
+    }
+
+    /// The library: filters, a line's menu, marking it for review with Undo, and the data section.
+    func testLibrary() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "library"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Your library"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ready'")).firstMatch.waitForExistence(timeout: 10))
+        var shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "library-1"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let line = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ready' AND NOT (label BEGINSWITH 'Ready')")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        line.tap()
+        let review = app.buttons["Mark as: Needs review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "library-menu"
+        shot.lifetime = .keepAlways
+        add(shot)
+        review.tap()
+        XCTAssertTrue(app.staticTexts["Marked needs review. It stays out of resumes until it's ready."].waitForExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Change undone."].waitForExistence(timeout: 5))
+        let erase = app.buttons["Erase everything"]
+        for _ in 0..<12 where !erase.isHittable { app.swipeUp() }
+        shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "library-data"
+        shot.lifetime = .keepAlways
+        add(shot)
+        erase.tap()
+        XCTAssertTrue(app.staticTexts["Erase everything?"].waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["Everything on this device is erased."].waitForExistence(timeout: 10))
+    }
+
+    /// Paste a posting, open the resume, scan it, move a line and undo, then the letter.
+    func testResumeAndLetter() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        let box = app.textViews["Paste a job posting"]
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        box.tap()
+        box.typeText("Senior Backend Engineer at Northwind Labs\n\nWhat you'll do:\n- Build and run APIs used by millions\n\nRequirements:\n- 5+ years with Node.js and PostgreSQL\n- Experience leading projects\n\nNice to have:\n- Kubernetes")
+        app.buttons["Read posting"].tap()
+        let view = app.buttons["View your resume"]
+        XCTAssertTrue(view.waitForExistence(timeout: 30))
+        for _ in 0..<6 where !view.isHittable { app.swipeUp() }
+        view.tap()
+        XCTAssertTrue(app.staticTexts["Ready when you are"].waitForExistence(timeout: 30))
+        snap("resume-1")
+        app.buttons["Run ATS scan"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Score '")).firstMatch.waitForExistence(timeout: 15))
+        snap("resume-scanned")
+        let line = app.buttons.matching(identifier: "doc-line").element(boundBy: 1)
+        for _ in 0..<6 where !line.isHittable { app.swipeUp() }
+        line.tap()
+        let down = app.buttons["Move down"]
+        XCTAssertTrue(down.waitForExistence(timeout: 5))
+        snap("resume-menu")
+        down.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved to'")).firstMatch.waitForExistence(timeout: 5))
+        snap("resume-moved")
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Change undone."].waitForExistence(timeout: 5))
+        app.buttons["Letter"].tap()
+        XCTAssertTrue(app.staticTexts["Ready when you are"].waitForExistence(timeout: 15))
+        snap("letter-1")
+        app.swipeUp()
+        snap("letter-2")
+    }
+
+    private func snap(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.5)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }

@@ -245,11 +245,14 @@ export function libraryFromContentLibrary(data: unknown, origin: Origin = "impor
     letter(c.text, "closing", str(c.focus), tagsFor(c));
     if (lib.letterParagraphs.length === n) empty++;
   }
-  // Interview stories become body paragraphs the user can reword or delete.
+  // Interview stories become body paragraphs to reword. They read as notes until then
+  // (situation, task, action and result run together), so they are marked for review
+  // and stay out of generated letters until the user rewords one and marks it ready.
   for (const st of objs(data.interview_stories)) {
     const text = (["situation", "task", "action", "result"] as const).map((k) => str(st[k])).filter(Boolean).join(" ");
     const n = lib.letterParagraphs.length;
-    letter(text, "body", "Interview story", tagsFor(st, [["", "interview story"], ["note", st.note]]));
+    const tags = tagsFor(st, [["", "interview story"], ["note", st.note]]).filter((t) => !t.startsWith("status: "));
+    letter(text, "body", "Interview story", ["status: review", ...tags]);
     if (lib.letterParagraphs.length === n) empty++;
   }
 

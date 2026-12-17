@@ -125,7 +125,7 @@ test("imports every record whatever its status, keeping the status as a tag", ()
   ]);
   assert.deepEqual(byPart("body"), [
     ["At Northwind I cut API latency by 40% by rewriting slow queries.", ["status: ready"]],
-    ["x", ["status: ready", "interview story"]],
+    ["x", ["status: review", "interview story"]],
   ]);
   assert.deepEqual(byPart("closing"), [["Thank you for considering my application.", ["status: ready"]]]);
 

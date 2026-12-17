@@ -496,7 +496,7 @@ export function generate(posting: string, library: CareerLibrary, opts: Generate
     chosen.forEach((c) => picked.add(c.a.id));
     bulletAlts[role.id] = items.filter((x) => !picked.has(x.a.id)).sort((a, b) => b.rel - a.rel).map(toAlt);
     pool[role.id] = withWordings(items);
-    return { roleId: role.id, title: role.title, company: role.company, location: role.location, start: role.start, end: role.end, include: true, bullets: chosen.map((c) => toBullet(c.a)) };
+    return { roleId: role.id, title: role.title, company: role.company, location: role.location, start: role.start, end: role.end, include: chosen.length > 0, bullets: chosen.map((c) => toBullet(c.a)) };
   });
 
   const relevantProjects = new Set(report.projects.map((p) => p.project.id));

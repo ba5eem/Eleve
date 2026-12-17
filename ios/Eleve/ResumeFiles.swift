@@ -3,6 +3,7 @@ import UIKit
 import WebKit
 import EleveCore
 import EleveEngine
+import EleveUI
 
 /// Makes the files the Review step exports, named like the web app's
 /// downloads (`alex-rivera-northwind.pdf`), in a temporary folder.
@@ -20,6 +21,32 @@ enum ResumeFiles {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: "\(baseName.isEmpty ? "resume" : baseName).\(format.fileExtension)")
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+}
+
+/// The new design's Share: the resume or cover letter as PDF, Word or text,
+/// named like the web's downloads. The words come from the shared engine
+/// (`exportDoc`); this only makes the file.
+enum NextFiles {
+    @MainActor
+    static func make(_ format: DocFormat, resume: RawJSON, letter: String?, fileBase: String, store: AppStore) async throws -> URL {
+        guard let letter else {
+            return try await ResumeFiles.make(ExportFormat(rawValue: format.rawValue) ?? .pdf, resume: resume, baseName: fileBase, store: store)
+        }
+        let data: Data
+        switch format {
+        case .pdf:
+            data = try await PDFRenderer.pdf(html: try await store.letterHTML(letter, resume: resume))
+        case .docx:
+            data = try await Task.detached(priority: .userInitiated) { try DocxExporter.shared.letterDocx(text: letter, resume: resume) }.value
+        case .txt:
+            data = Data(letter.utf8)
+        }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: "\(fileBase.isEmpty ? "cover-letter" : fileBase).\(format.rawValue)")
         try data.write(to: url, options: .atomic)
         return url
     }

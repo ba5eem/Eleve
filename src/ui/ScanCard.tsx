@@ -1,9 +1,8 @@
 "use client";
 
-import { textOf, type Doc } from "./doc";
-import { FORMAT_LABEL, gradeOf, type CheckStatus, type DownloadFormat, type ScanResult } from "./scan";
-
-const STATUS_LABEL: Record<CheckStatus, string> = { pass: "Pass", warn: "Worth a look", fail: "Fix" };
+import type { Doc } from "./doc";
+import { FORMAT_LABEL, type DownloadFormat, type ScanResult } from "./scan";
+import { scanCard } from "../app-state/documents";
 
 export function ScanCard({
   noun,
@@ -69,10 +68,9 @@ export function ScanCard({
       </section>
     );
   }
-  const n = result.flags.length;
   // A flag still counts while its line hasn't changed since the scan.
-  const open = result.flags.filter((f) => textOf(result.snapshot, f.id) === textOf(doc, f.id) && textOf(doc, f.id) !== "");
-  const grade = gradeOf(result.score);
+  const card = scanCard(noun, result, doc);
+  const { grade, open } = card;
   return (
     <section className="scan is-done" aria-label="ATS scan result">
       <div className="scan__score">
@@ -81,32 +79,26 @@ export function ScanCard({
         <span className={`tag ${grade === "Strong" ? "tag--good" : grade === "Good" ? "tag--in" : "tag--warn"}`}>{grade}</span>
       </div>
       <div className="scan__body">
-        <h2>{n === 0 ? "Nothing to fix. This reads cleanly." : stale ? `You've made changes since this scan` : `${n} ${n === 1 ? noun : `${noun}s`} to look at`}</h2>
-        <p>
-          {n === 0
-            ? "Download it, or keep editing and scan again."
-            : stale
-              ? `${open.length} of the ${n} marked ${n === 1 ? noun : `${noun}s`} ${open.length === 1 ? "is" : "are"} unchanged. Re-scan to update the score.`
-              : `They're marked on the page. Change them the same way as any ${noun}: edit, replace from your library, move or remove.`}
-        </p>
+        <h2>{card.heading}</h2>
+        <p>{card.body}</p>
         {open.length > 0 && (
           <ul className="scan__flags">
             {open.map((f) => (
               <li key={f.id}>
                 <button className="scan__flag" onClick={() => onJump(f.id)}>
-                  <span className="scan__flag-text">{textOf(doc, f.id)}</span>
-                  <span className="scan__flag-note">{f.notes[0]}</span>
+                  <span className="scan__flag-text">{f.text}</span>
+                  <span className="scan__flag-note">{f.note}</span>
                 </button>
               </li>
             ))}
           </ul>
         )}
         <details className="scan__checks">
-          <summary>All {result.checks.length} checks</summary>
+          <summary>All {card.checks.length} checks</summary>
           <ul>
-            {result.checks.map((c) => (
+            {card.checks.map((c) => (
               <li key={c.label}>
-                <span className={`tag ${c.status === "pass" ? "tag--good" : c.status === "warn" ? "tag--warn" : "tag--bad"}`}>{STATUS_LABEL[c.status]}</span>
+                <span className={`tag ${c.status === "pass" ? "tag--good" : c.status === "warn" ? "tag--warn" : "tag--bad"}`}>{c.statusLabel}</span>
                 <span>
                   <strong>{c.label}.</strong> {c.detail}
                 </span>

@@ -136,7 +136,8 @@ final class NextTour: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Opportunities"].waitForExistence(timeout: 30))
         app.buttons["Resume"].tap()
-        XCTAssertTrue(app.staticTexts["Resume"].waitForExistence(timeout: 5))
+        // "Resume" with nothing open, or the open opportunity's resume.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == 'Resume' OR label BEGINSWITH 'Your resume'")).firstMatch.waitForExistence(timeout: 10))
         app.buttons["Theme"].tap()
         let paper = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Paper.'")).firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
@@ -215,5 +216,50 @@ final class NextTour: XCTestCase {
         XCTAssertTrue(app.staticTexts["Erase everything?"].waitForExistence(timeout: 5))
         app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).element(boundBy: 1).tap()
         XCTAssertTrue(app.staticTexts["Everything on this device is erased."].waitForExistence(timeout: 10))
+    }
+
+    /// Paste a posting, open the resume, scan it, move a line and undo, then the letter.
+    func testResumeAndLetter() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        let box = app.textViews["Paste a job posting"]
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        box.tap()
+        box.typeText("Senior Backend Engineer at Northwind Labs\n\nWhat you'll do:\n- Build and run APIs used by millions\n\nRequirements:\n- 5+ years with Node.js and PostgreSQL\n- Experience leading projects\n\nNice to have:\n- Kubernetes")
+        app.buttons["Read posting"].tap()
+        let view = app.buttons["View your resume"]
+        XCTAssertTrue(view.waitForExistence(timeout: 30))
+        for _ in 0..<6 where !view.isHittable { app.swipeUp() }
+        view.tap()
+        XCTAssertTrue(app.staticTexts["Ready when you are"].waitForExistence(timeout: 30))
+        snap("resume-1")
+        app.buttons["Run ATS scan"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Score '")).firstMatch.waitForExistence(timeout: 15))
+        snap("resume-scanned")
+        let line = app.buttons.matching(identifier: "doc-line").element(boundBy: 1)
+        for _ in 0..<6 where !line.isHittable { app.swipeUp() }
+        line.tap()
+        let down = app.buttons["Move down"]
+        XCTAssertTrue(down.waitForExistence(timeout: 5))
+        snap("resume-menu")
+        down.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved to'")).firstMatch.waitForExistence(timeout: 5))
+        snap("resume-moved")
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Change undone."].waitForExistence(timeout: 5))
+        app.buttons["Letter"].tap()
+        XCTAssertTrue(app.staticTexts["Ready when you are"].waitForExistence(timeout: 15))
+        snap("letter-1")
+        app.swipeUp()
+        snap("letter-2")
+    }
+
+    private func snap(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.5)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }

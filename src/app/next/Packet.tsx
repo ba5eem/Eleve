@@ -12,8 +12,7 @@ import type { DownloadFormat, ScanResult } from "@/ui/scan";
 // Downloads load their PDF and Word code on first use.
 const exporter = () => import("@/app-state/export");
 import { useApplications, useCareer } from "@/app-state/store";
-import { letterFromDoc, resumeFromDoc, scanLetterDoc, scanResumeDoc } from "@/app-state/editor";
-import { draftToDoc, letterAlts, letterToDoc, resumeAlts } from "@/app-state/adapt";
+import { docPage, movedMessage, saveDoc, scanDoc, startDoc, type DocPage } from "@/app-state/documents";
 
 /* The resume and the cover letter for the open opportunity, on the engine's data. */
 
@@ -126,20 +125,14 @@ function ResumeEditor({ app, generated, active, onDragging }: { app: Application
   const library = useCareer((s) => s.library);
   const save = useSave(app.id);
   const canReview = useCanReview();
-  // The draft the editor started from; changes are applied on top of the latest saved one.
-  const base = app.draft ?? generated.draft;
-  const baseRef = useRef(base);
-  baseRef.current = base;
-  const initial = useMemo(() => draftToDoc(baseRef.current), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const alts = useMemo(() => resumeAlts(base, generated, library), [base, generated, library]);
+  // The document the editor started from; changes are saved on top of the latest saved draft.
+  const initial = useMemo(() => startDoc("resume", app, generated), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const page = useMemo(() => docPage("resume", app, generated, library), [app, generated, library]);
 
-  const onChange = (doc: Doc) => {
-    const draft = resumeFromDoc(doc, baseRef.current, generated);
-    save((a) => ({ ...a, draft }));
-  };
+  const onChange = (doc: Doc) => save((a) => saveDoc("resume", a, generated, doc));
   const scan = (doc: Doc): ScanResult => {
-    const result = scanResumeDoc(doc, baseRef.current, generated, library, app);
-    save((a) => ({ ...a, scans: { ...a.scans, resume: result.score } }));
+    const { scan: result, app: scanned } = scanDoc("resume", latest(app.id) ?? app, generated, library, doc);
+    save((a) => ({ ...a, scans: scanned.scans }));
     return result;
   };
 
@@ -147,19 +140,16 @@ function ResumeEditor({ app, generated, active, onDragging }: { app: Application
     <DocEditor
       id="resume"
       initial={initial}
-      alts={alts}
-      noun="line"
-      what="resume"
-      title={app.job.company ? `Your resume for ${app.job.company}` : "Your resume"}
-      currentLabel="On your resume now"
+      alts={page.alts}
+      noun={page.noun}
+      what={page.what}
+      title={page.title}
+      currentLabel={page.currentLabel}
       scan={scan}
-      movedMessage={(d, g, i, n) => `Moved to ${d.groups[g].org}, line ${i + 1} of ${n}.`}
-      renderBody={(d, item) => <ResumeBody doc={d} app={app} draft={base} renderItem={item} />}
+      movedMessage={(d, g, i, n) => movedMessage("resume", d, g, i, n)}
+      renderBody={(d, item) => <ResumeBody doc={d} page={page} renderItem={item} />}
       formats={FORMATS}
-      onDownload={(format) => {
-        const a = latest(app.id) ?? app;
-        return exporter().then((x) => x.downloadResumeAs(format, a.draft ?? generated.draft, useCareer.getState().library, a));
-      }}
+      onDownload={(format) => exporter().then((x) => x.downloadResumeAs(format, latest(app.id) ?? app, generated, useCareer.getState().library))}
       active={active}
       onDragging={onDragging}
       onChange={onChange}
@@ -168,11 +158,7 @@ function ResumeEditor({ app, generated, active, onDragging }: { app: Application
   );
 }
 
-function ResumeBody({ doc, app, draft, renderItem }: { doc: Doc; app: Application; draft: NonNullable<Application["draft"]>; renderItem: RenderItem }) {
-  const library = useCareer((s) => s.library);
-  const p = library.profile;
-  const contact = [p.location, p.email, p.phone, ...p.links].filter(Boolean);
-  const education = draft.credentials.filter((c) => c.include);
+function ResumeBody({ doc, page, renderItem }: { doc: Doc; page: DocPage; renderItem: RenderItem }) {
   const section = (kind: "role" | "project") =>
     doc.groups.map((g, gi) =>
       g.kind === kind ? (
@@ -195,11 +181,11 @@ function ResumeBody({ doc, app, draft, renderItem }: { doc: Doc; app: Applicatio
     );
   return (
     <article className="doc" aria-label="Resume">
-      <div className="doc__name">{p.name || "Your name"}</div>
-      {draft.headline && <div className="doc__headline">{draft.headline}</div>}
-      {contact.length > 0 && (
+      <div className="doc__name">{page.name}</div>
+      {page.headline && <div className="doc__headline">{page.headline}</div>}
+      {page.contact.length > 0 && (
         <div className="doc__contact">
-          {contact.map((c) => (
+          {page.contact.map((c) => (
             <span key={c}>{c}</span>
           ))}
         </div>
@@ -224,18 +210,18 @@ function ResumeBody({ doc, app, draft, renderItem }: { doc: Doc; app: Applicatio
         <h2>Skills</h2>
         {renderItem("skills", doc.singles.skills, false, false)}
       </section>
-      {education.length > 0 && (
+      {page.education.length > 0 && (
         <section className="doc__section">
           <h2>Education</h2>
-          {education.map((c) => (
+          {page.education.map((c) => (
             <div className="doc__edu" key={c.id}>
-              <span className="doc__strong">{[c.title, c.org].filter(Boolean).join(", ")}</span>
+              <span className="doc__strong">{c.text}</span>
               <span>{c.year}</span>
             </div>
           ))}
         </section>
       )}
-      {!app.job.posting && <p className="doc__empty">This opportunity has no posting text.</p>}
+      {page.noPosting && <p className="doc__empty">This opportunity has no posting text.</p>}
     </article>
   );
 }
@@ -253,64 +239,55 @@ function LetterEditor({ app, generated, active, onDragging }: { app: Application
   const library = useCareer((s) => s.library);
   const save = useSave(app.id);
   const canReview = useCanReview();
-  const base = app.letter ?? generated.letter;
-  const baseRef = useRef(base);
-  baseRef.current = base;
-  const initial = useMemo(() => letterToDoc(baseRef.current), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const alts = useMemo(() => letterAlts(base, generated), [base, generated]);
+  const initial = useMemo(() => startDoc("letter", app, generated), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const page = useMemo(() => docPage("letter", app, generated, library), [app, generated, library]);
 
-  const onChange = (doc: Doc) => {
-    const letter = letterFromDoc(doc, baseRef.current, generated);
-    save((a) => ({ ...a, letter }));
-  };
+  const onChange = (doc: Doc) => save((a) => saveDoc("letter", a, generated, doc));
   const scan = (doc: Doc): ScanResult => {
-    const result = scanLetterDoc(doc, baseRef.current, generated, app);
-    save((a) => ({ ...a, scans: { ...a.scans, letter: result.score } }));
+    const { scan: result, app: scanned } = scanDoc("letter", latest(app.id) ?? app, generated, library, doc);
+    save((a) => ({ ...a, scans: scanned.scans }));
     return result;
   };
-  const p = library.profile;
 
   return (
     <DocEditor
       id="letter"
       initial={initial}
-      alts={alts}
-      noun="paragraph"
-      what="cover letter"
-      title={app.job.company ? `Your cover letter for ${app.job.company}` : "Your cover letter"}
-      currentLabel="In your letter now"
+      alts={page.alts}
+      noun={page.noun}
+      what={page.what}
+      title={page.title}
+      currentLabel={page.currentLabel}
       plain
       scan={scan}
-      movedMessage={(_d, _g, i, n) => `Moved to paragraph ${i + 1} of ${n}.`}
+      movedMessage={(d, g, i, n) => movedMessage("letter", d, g, i, n)}
       renderBody={(d, renderItem) => {
         const paras = d.groups[0]?.bullets ?? [];
         return (
           <article className="doc doc--letter" aria-label="Cover letter">
-            <div className="doc__name">{p.name || base.name || "Your name"}</div>
+            <div className="doc__name">{page.name}</div>
             <div className="doc__contact">
-              {[p.location, p.email, p.phone].filter(Boolean).map((c) => (
+              {page.contact.map((c) => (
                 <span key={c}>{c}</span>
               ))}
             </div>
             <div className="doc__to">
-              {app.job.company && <span>{app.job.company}</span>}
-              {app.job.title && <span>Re: {app.job.title}</span>}
+              {page.to.map((t) => (
+                <span key={t}>{t}</span>
+              ))}
             </div>
-            <p className="doc__greeting">{base.greeting}</p>
+            <p className="doc__greeting">{page.greeting}</p>
             <div data-drop={0}>{paras.length ? paras.map((x) => renderItem(x.id, x.text, true, false)) : <div className="doc__empty">No paragraphs left. Undo, or add one from your library.</div>}</div>
             <p className="doc__signoff">
-              {base.signoff}
+              {page.signoff}
               <br />
-              {p.name || base.name}
+              {page.signName}
             </p>
           </article>
         );
       }}
       formats={FORMATS}
-      onDownload={(format) => {
-        const a = latest(app.id) ?? app;
-        return exporter().then((x) => x.downloadLetterAs(format, a.letter ?? generated.letter, a.draft ?? generated.draft, useCareer.getState().library, a));
-      }}
+      onDownload={(format) => exporter().then((x) => x.downloadLetterAs(format, latest(app.id) ?? app, generated, useCareer.getState().library))}
       active={active}
       onDragging={onDragging}
       onChange={onChange}

@@ -81,10 +81,14 @@ public final class NextModel {
         case note(String)
         /// A library change, with Undo when it can be undone.
         case changed(String, undo: Bool)
+        /// A change to the resume or letter, with Undo when it can be undone.
+        case document(String, undo: Bool, kind: DocKind)
     }
 
     public let store: AppStore
     public let library: LibraryModel
+    public let resume: DocumentModel
+    public let letter: DocumentModel
     public var screen: EvScreen = .jobs
     /// On the Jobs tab: the open opportunity instead of the list.
     public var showingOpportunity = false
@@ -104,8 +108,14 @@ public final class NextModel {
     public init(store: AppStore) {
         self.store = store
         library = LibraryModel(store: store)
+        resume = DocumentModel(kind: .resume, store: store)
+        letter = DocumentModel(kind: .letter, store: store)
         openID = UserDefaults.standard.string(forKey: Self.openKey)
         library.onToast = { [weak self] text, undo in self?.toast = .changed(text, undo: undo) }
+        for doc in [resume, letter] {
+            let kind = doc.kind
+            doc.onToast = { [weak self] text, undo in self?.toast = .document(text, undo: undo, kind: kind) }
+        }
     }
 
     /// The open application, if it still exists.
@@ -117,6 +127,21 @@ public final class NextModel {
         saved = (try? await store.engine.call("savedList", [.raw(list)], as: [NextSavedItem].self)) ?? []
         libraryEmpty = (try? await store.engine.call("isLibraryEmpty", [.raw(store.library)], as: Bool.self)) ?? true
         if openID != nil, openApp == nil { setOpen(nil) }
+        await syncDocuments()
+    }
+
+    /// Where the resume and letter get their files from (the app makes PDF and Word).
+    public func setFiles(_ files: DocFileMaker?) {
+        resume.files = files
+        letter.files = files
+    }
+
+    public func document(_ kind: DocKind) -> DocumentModel { kind == .resume ? resume : letter }
+
+    /// Show the open opportunity's resume and letter, as picked now.
+    private func syncDocuments() async {
+        await resume.load(appID: openID, generated: generated)
+        await letter.load(appID: openID, generated: generated)
     }
 
     private func setOpen(_ id: String?) {
@@ -166,6 +191,7 @@ public final class NextModel {
             guard mine == generation else { return }
             generated = out
             opportunity = view
+            await syncDocuments()
         } catch {
             guard mine == generation else { return }
             self.error = "Elevé couldn't read this posting. Try pasting it again."

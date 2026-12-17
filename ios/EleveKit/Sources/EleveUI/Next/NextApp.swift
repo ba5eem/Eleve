@@ -7,9 +7,10 @@ public struct NextApp: View {
     private let alert: EvAlertBanner?
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
-    public init(store: AppStore, screen: EvScreen = .jobs, alert: EvAlertBanner? = nil) {
+    public init(store: AppStore, screen: EvScreen = .jobs, alert: EvAlertBanner? = nil, files: DocFileMaker? = nil) {
         let model = NextModel(store: store)
         model.screen = screen
+        model.setFiles(files)
         _model = State(initialValue: model)
         self.alert = alert
     }
@@ -25,6 +26,10 @@ public struct NextApp: View {
                 } else {
                     JobsScreen(model: model)
                 }
+            case .resume:
+                DocumentScreen(model: model.resume, next: model)
+            case .letter:
+                DocumentScreen(model: model.letter, next: model)
             case .library:
                 LibraryScreen(model: model.library)
             default:
@@ -47,7 +52,7 @@ public struct NextApp: View {
         }
         .task(id: model.toast) {
             guard model.toast != nil else { return }
-            if case .changed = model.toast { try? await Task.sleep(for: .seconds(6)) } else { try? await Task.sleep(for: .seconds(8)) }
+            if case .changed = model.toast { try? await Task.sleep(for: .seconds(6)) } else if case .document = model.toast { try? await Task.sleep(for: .seconds(6)) } else { try? await Task.sleep(for: .seconds(8)) }
             if !Task.isCancelled { model.toast = nil }
         }
     }
@@ -62,6 +67,12 @@ public struct NextApp: View {
         case .changed(let text, let undo):
             let library = model.library
             let action: (() -> Void)? = undo && library.canUndo ? { Task { await library.undo() } } : nil
+            EvToast(text, undo: action)
+                .padding(.horizontal, EvSpace.gutter)
+                .padding(.bottom, 96)
+        case .document(let text, let undo, let kind):
+            let doc = model.document(kind)
+            let action: (() -> Void)? = undo && doc.canUndo ? { Task { await doc.undo() } } : nil
             EvToast(text, undo: action)
                 .padding(.horizontal, EvSpace.gutter)
                 .padding(.bottom, 96)

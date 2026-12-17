@@ -24,6 +24,8 @@ import { resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc } from "../.
 import { opportunityView, savedList, pasteProblem, sameOpportunity, highlight } from "../../src/app-state/opportunity.ts";
 import { emptyLibrary } from "../../src/lib/engine/career.ts";
 import { libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, importLibrary, backupFile, restoreFile, emptyNote } from "../../src/app-state/library.ts";
+import { docMenu } from "../../src/ui/doc-menu.ts";
+import { docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc } from "../../src/app-state/documents.ts";
 import { moveBullet as docMoveBullet, removeBullet as docRemoveBullet, setText as docSetText } from "../../src/ui/doc.ts";
 import { packetEdit, packetEdits, packetGenerate, packetSave, packetView } from "./packet.ts";
 
@@ -44,7 +46,7 @@ interface Case {
   expected: string;
 }
 const cases: Case[] = [];
-const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText, opportunityView, savedList, pasteProblem, sameOpportunity, highlight, libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, importLibrary, backupFile, restoreFile, emptyNote, emptyLibrary } as unknown as Record<string, (...a: unknown[]) => unknown>;
+const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText, opportunityView, savedList, pasteProblem, sameOpportunity, highlight, libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, importLibrary, backupFile, restoreFile, emptyNote, emptyLibrary, docMenu, docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc } as unknown as Record<string, (...a: unknown[]) => unknown>;
 
 /** Run one engine call the way Swift will (JSON in, JSON out) and record it. */
 function run<T>(name: string, fn: keyof typeof fns & string, ...args: unknown[]): T {
@@ -164,6 +166,35 @@ for (const [key, posting] of Object.entries(postings)) {
   run(`${key}: letter alternatives`, "letterAlts", g.letter, g);
   run(`${key}: letter scan`, "scanLetterDoc", letter, g.letter, g, app);
   run(`${key}: letter after an edit`, "letterFromDoc", letter, g.letter, g);
+}
+
+// The Resume and Cover letter screens (src/app-state/documents.ts and src/ui/doc-menu.ts).
+for (const [key, posting] of Object.entries(postings)) {
+  type Doc = { singles: Record<string, string>; groups: { id: string; bullets: { id: string; text: string }[] }[] };
+  type Scan = { flags: { id: string }[] };
+  const g = run<unknown>(`${key}: documents generate`, "generate", posting, lib, { id: `dc-${key}`, now: NOW });
+  const app = run<Application>(`${key}: documents application`, "createApplication", posting, `dc-app-${key}`);
+  for (const kind of ["resume", "letter"]) {
+    const doc = run<Doc>(`${key} ${kind}: start`, "startDoc", kind, app, g);
+    const page = run<{ alts: unknown; noun: string }>(`${key} ${kind}: page`, "docPage", kind, app, g, lib);
+    const gi = doc.groups.findIndex((x) => x.bullets.length > 1);
+    const line = doc.groups[gi]?.bullets[0];
+    if (line) {
+      run(`${key} ${kind}: menu`, "docMenu", doc, line.id, page.alts);
+      for (const action of ["down", "up", "remove", "edit", "replace", "to:0", "to:1"]) run(`${key} ${kind}: ${action}`, "itemAction", kind, doc, line.id, action);
+      run(`${key} ${kind}: drop`, "dropItem", kind, doc, line.id, gi, 1);
+      run(`${key} ${kind}: replace`, "replaceItem", kind, doc, line.id, "Led the move to a new billing platform.");
+      const edited = run<{ doc: Doc }>(`${key} ${kind}: edit`, "editItem", kind, doc, line.id, "  Shipped   it for {company}. ");
+      const saved = run<Application>(`${key} ${kind}: save`, "saveDoc", kind, app, g, edited.doc);
+      run(`${key} ${kind}: page after a save`, "docPage", kind, saved, g, lib);
+      run(`${key} ${kind}: export after a save`, "exportDoc", kind, saved, g, lib);
+      const scanned = run<{ scan: Scan }>(`${key} ${kind}: scan`, "scanDoc", kind, app, g, lib, doc);
+      run(`${key} ${kind}: scan card`, "scanCard", page.noun, scanned.scan, doc);
+      run(`${key} ${kind}: scan card after an edit`, "scanCard", page.noun, scanned.scan, edited.doc);
+      run(`${key} ${kind}: scan announcement`, "scanAnnouncement", page.noun, scanned.scan);
+    }
+    run(`${key} ${kind}: export`, "exportDoc", kind, app, g, lib);
+  }
 }
 
 mkdirSync("ios/EleveKit/Tests/EleveEngineTests/Golden", { recursive: true });

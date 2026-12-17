@@ -25,6 +25,8 @@ import * as adapt from "../../src/app-state/adapt.ts";
 import * as editor from "../../src/app-state/editor.ts";
 import * as opportunity from "../../src/app-state/opportunity.ts";
 import * as libraryScreen from "../../src/app-state/library.ts";
+import * as documents from "../../src/app-state/documents.ts";
+import * as docMenus from "../../src/ui/doc-menu.ts";
 import * as doc from "../../src/ui/doc.ts";
 import * as lineScan from "../../src/lib/engine/scan.ts";
 import { analyzeText } from "../../src/lib/ats-text.ts";
@@ -36,7 +38,7 @@ import "./polyfills.ts";
 
 type Fn = (...args: unknown[]) => unknown;
 const api: Record<string, Fn> = {};
-const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml, packet, adapt, editor, lineScan, opportunity, libraryScreen };
+const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml, packet, adapt, editor, lineScan, opportunity, libraryScreen, documents, docMenus };
 for (const [moduleName, mod] of Object.entries(modules)) {
   for (const [name, value] of Object.entries(mod)) {
     if (typeof value !== "function") continue;

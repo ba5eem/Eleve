@@ -85,7 +85,10 @@ struct NextRoot: View {
             screen: NextLaunch.value("-nextScreen").flatMap(EvScreen.init(rawValue:)) ?? .jobs,
             alert: NextLaunch.flag("-nextAlert")
                 ? EvAlertBanner("Elevé couldn't save your last change. Download a backup so nothing is lost, then try again.", actions: [("Download a backup", {}), ("Dismiss", {})])
-                : nil
+                : nil,
+            files: DocFileMaker { [store] format, resume, letter, fileBase in
+                try await NextFiles.make(format, resume: resume, letter: letter, fileBase: fileBase, store: store)
+            }
         )
     }
 }

@@ -7,6 +7,7 @@ import { docMenu, ItemMenu, ItemSheet } from "./menus";
 import { ReplacePanel } from "./ReplacePanel";
 import { ScanCard } from "./ScanCard";
 import type { DownloadFormat, ReviewNote, ScanResult } from "./scan";
+import { scanAnnouncement } from "../app-state/documents";
 
 type Mode = { kind: "idle" } | { kind: "menu"; id: string } | { kind: "edit"; id: string } | { kind: "replace"; id: string; pick: string | null };
 
@@ -502,8 +503,7 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
         }
         setScan(result);
         setScanning(false);
-        const n = result.flags.length;
-        setAnnounce(`Scan done. Score ${result.score} of 100. ${n ? `${n} ${n === 1 ? noun : `${noun}s`} to look at.` : `Nothing to fix.`}`);
+        setAnnounce(scanAnnouncement(noun, result));
       },
       reduce ? 300 : 1400,
     );

@@ -1,6 +1,8 @@
 # Next
 
-**iPhone I2 is in progress (owner approved I1).** I2a (Opportunities) and I2b (Library, with backup, restore and erase on both apps) are built, on the same shared code as the web. Debug builds from Xcode open the new design (`-classic` for the old screens). Next: I2c, Resume and Letter. CI compiles the Swift; the `NextTour` test pastes a posting and keeps screenshots (artifact `ios-next-screenshots`).
+**iPhone I2 is built, waiting on the owner (I2a and I2b approved by a passing build).** I2c adds the Resume and Cover letter screens on the same shared code as the web (`src/app-state/documents.ts`). Debug builds from Xcode open the new design (`-classic` for the old screens). CI compiles the Swift; the `NextTour` tests now include `testResumeAndLetter` (paste, open the resume, scan, move a line, undo, the letter) and keep screenshots (artifact `ios-next-screenshots`).
+
+**For the owner, on a real iPhone:** the feel of press-and-hold to drag a line (the system's drag, which lifts the line after a moment), Replace's sheet over the page, and Share PDF, Word and text (Save to Files, Mail, AirDrop). Next after approval: I3, the owner screen.
 
 **Also open: web Milestone 5.** A pass on your phone (long press, tab bar, downloads in Safari), then sign-off.
 

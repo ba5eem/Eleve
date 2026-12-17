@@ -1,7 +1,7 @@
 "use client";
 
 /** The icons the tab bar and top bar use. */
-export type TabIconName = "opportunity" | "resume" | "letter" | "theme";
+export type TabIconName = "opportunity" | "resume" | "letter" | "library" | "theme";
 
 export function TabIcon({ name }: { name: TabIconName }) {
   const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -25,6 +25,13 @@ export function TabIcon({ name }: { name: TabIconName }) {
         <svg {...common} aria-hidden="true">
           <rect x="3" y="5" width="18" height="14" rx="2" />
           <path d="m4 7 8 6 8-6" />
+        </svg>
+      );
+    case "library":
+      return (
+        <svg {...common} aria-hidden="true">
+          <path d="M5 4h4v16H5zM10 4h4v16h-4z" />
+          <path d="m15.5 5.2 3.8-1 3.2 14.6-3.8 1z" />
         </svg>
       );
     default:

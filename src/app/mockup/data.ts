@@ -288,3 +288,94 @@ export const SCAN_TERMS = {
   required: ["Node.js", "TypeScript", "PostgreSQL", "AWS", "CI/CD"],
   preferred: ["Kubernetes", "React"],
 };
+
+/* ------------------------------------------------------------------ */
+/* Saved opportunities and the library screen (fictional)              */
+/* ------------------------------------------------------------------ */
+
+export interface SavedOpportunity {
+  id: string;
+  title: string;
+  company: string;
+  added: string;
+  source: "Pasted" | "From Borderless";
+  resumeScore: number | null;
+  letterScore: number | null;
+}
+
+export const SAVED: SavedOpportunity[] = [
+  { id: "lumen", title: OPPORTUNITY.title, company: OPPORTUNITY.company, added: "Today", source: "From Borderless", resumeScore: null, letterScore: null },
+  { id: "kestrel", title: "Staff Engineer, Data Platform", company: "Kestrel Analytics", added: "Dec 12", source: "Pasted", resumeScore: 88, letterScore: 91 },
+  { id: "tidewater", title: "Backend Engineer", company: "Tidewater Systems", added: "Dec 9", source: "From Borderless", resumeScore: 76, letterScore: null },
+  { id: "northbeam", title: "Senior Node.js Engineer", company: "Northbeam Labs", added: "Dec 3", source: "Pasted", resumeScore: 93, letterScore: 85 },
+];
+
+/** The statuses the career content library format uses. Only "ready" goes into a resume or letter. */
+export type Status = "ready" | "review" | "planned";
+
+export interface LibLine {
+  id: string;
+  text: string;
+  status: Status;
+  /** How many wordings the library has for this line, the one shown included. */
+  wordings: number;
+}
+
+export interface LibGroup {
+  id: string;
+  title: string;
+  org: string;
+  dates: string;
+  lines: LibLine[];
+}
+
+const lineFrom = (b: Bullet, status: Status = "ready"): LibLine => ({ id: b.id, text: b.text, status, wordings: 1 + (ALTERNATIVES[b.id]?.length ?? 0) });
+
+export interface Library {
+  roles: LibGroup[];
+  projects: LibGroup[];
+  unassigned: LibLine[];
+  summaries: LibLine[];
+  letter: LibLine[];
+  skills: { name: string; status: Status }[];
+}
+
+export const LIBRARY: Library = {
+  roles: GROUPS.filter((g) => g.kind === "role").map(
+    (g): LibGroup => ({
+      id: g.id,
+      title: g.title,
+      org: g.org,
+      dates: g.dates,
+      lines: [
+        ...g.bullets.map((b) => lineFrom(b)),
+        ...(g.id === "brightpath" ? [{ id: "r1", text: "Led the on-call rotation for the data team and cut weekend pages by half.", status: "review" as Status, wordings: 1 }] : []),
+      ],
+    }),
+  ),
+  projects: [
+    ...GROUPS.filter((g) => g.kind === "project").map((g): LibGroup => ({ id: g.id, title: g.title, org: g.org, dates: g.dates, lines: g.bullets.map((b) => lineFrom(b)) })),
+    {
+      id: "queue",
+      title: "Side project",
+      org: "tiny-queue",
+      dates: "Planned",
+      lines: [{ id: "q1", text: "A Postgres-backed job queue for small Node.js apps.", status: "planned" as Status, wordings: 1 }],
+    },
+  ],
+  /** Accomplishments with no employer in the file: never attached to a role automatically. */
+  unassigned: [
+    { id: "u1", text: "Ran a home-lab Kubernetes cluster to practise rolling deploys and autoscaling.", status: "review" as Status, wordings: 1 },
+    { id: "u2", text: "Wrote the team guide to PostgreSQL indexing, used in onboarding for 30+ engineers.", status: "ready" as Status, wordings: 2 },
+  ],
+  summaries: [SUMMARY, ...(ALTERNATIVES.summary ?? [])].map((s, i): LibLine => ({ id: `s${i}`, text: s.text, status: "ready", wordings: 1 })),
+  letter: [
+    ...LETTER.paragraphs.map((p): LibLine => ({ id: `lp-${p.id}`, text: p.text, status: "ready", wordings: 1 + (LETTER_ALTERNATIVES[p.id]?.length ?? 0) })),
+    { id: "lp-x", text: "I'd love to bring that experience to {company}'s {team} team.", status: "review", wordings: 1 },
+  ],
+  skills: [
+    ...SKILLS.text.split(/,\s*(?![^(]*\))/).map((name) => ({ name, status: "ready" as Status })),
+    { name: "Go", status: "review" as Status },
+    { name: "Kubernetes", status: "planned" as Status },
+  ],
+};

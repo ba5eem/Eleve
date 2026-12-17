@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cap, findBullet, moveBullet, removeBullet, setText, textOf, type Alternative, type Alts, type Doc } from "./doc";
 import { EditLine } from "./EditLine";
-import { ItemMenu, ItemSheet } from "./menus";
+import { docMenu, ItemMenu, ItemSheet } from "./menus";
 import { ReplacePanel } from "./ReplacePanel";
 import { ScanCard } from "./ScanCard";
 import type { ScanResult } from "./scan";
@@ -27,7 +27,7 @@ const LONG_PRESS_MS = 420;
 const MOUSE_SLOP = 5;
 const TOUCH_SLOP = 8;
 
-function useNarrow(query = "(max-width: 40rem)") {
+export function useNarrow(query = "(max-width: 40rem)") {
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const m = window.matchMedia(query);
@@ -547,6 +547,7 @@ export function DocEditor({ id: docId, initial, alts, noun, what, title, current
   };
 
   const menuId = mode.kind === "menu" ? mode.id : null;
+  const menuSections = useMemo(() => (menuId ? docMenu(doc, menuId, alts) : []), [doc, menuId, alts]);
   const [shift, setShift] = useState(0);
   useLayoutEffect(() => {
     if (mode.kind !== "replace") return setShift(0);
@@ -582,11 +583,13 @@ export function DocEditor({ id: docId, initial, alts, noun, what, title, current
         <div className="stage" ref={stageRef} style={shift ? { transform: `translateX(${-shift}px)` } : undefined}>
           {renderBody(doc, renderItem)}
 
-          {menuId && !narrow && <ItemMenu id={menuId} doc={doc} alts={alts} stage={stageRef.current} onAction={(a) => act(a, menuId)} onClose={(focus) => closeMode(focus)} />}
+          {menuId && !narrow && (
+            <ItemMenu id={menuId} label={textOf(doc, menuId)} sections={menuSections} stage={stageRef.current} onAction={(a) => act(a, menuId)} onClose={(focus) => closeMode(focus)} />
+          )}
         </div>
       </div>
 
-      {menuId && narrow && <ItemSheet id={menuId} doc={doc} alts={alts} noun={noun} onAction={(a) => act(a, menuId)} onClose={() => closeMode()} />}
+      {menuId && narrow && <ItemSheet quote={textOf(doc, menuId)} label={`${cap(noun)} options`} sections={menuSections} onAction={(a) => act(a, menuId)} onClose={() => closeMode()} />}
 
       {replaceId && mode.kind === "replace" && (
         <ReplacePanel

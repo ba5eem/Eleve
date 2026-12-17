@@ -1,8 +1,5 @@
 # Next
 
-**Waiting on the owner:** review the Milestone 3 architecture in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and decide:
+**Waiting on the owner:** review the Opportunities and Library screens in the mockup at `/mockup/`, on desktop and phone. They include the JSON import preview, which you can try with your own file; nothing is saved.
 
-1. The admin sign-in: A, a local lock (recommended); B, GitHub login; or C, an email magic link with a server.
-2. The Library screen and the Opportunities list aren't in the approved mockup. Add them to the mockup for approval first (recommended), or design them during Milestone 4.
-
-After approval: Milestone 4, in the order in ARCHITECTURE.md, section 13.
+After approval: Milestone 4, in the order in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section 13.

@@ -1,42 +1,47 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { BulletList, DocEditor, type RenderItem } from "@/ui/DocEditor";
+import { BulletList, DocEditor, useNarrow, type RenderItem } from "@/ui/DocEditor";
 import type { Doc } from "@/ui/doc";
 import { TabBar, TabIcon, type Tab } from "@/ui/TabBar";
 import { ThemePicker, useTheme } from "@/ui/ThemePicker";
-import { ALTERNATIVES, EDUCATION, GROUPS, LETTER, LETTER_ALTERNATIVES, OPPORTUNITY, PERSON, SKILLS, SUMMARY, type Coverage } from "./data";
+import { ALTERNATIVES, EDUCATION, GROUPS, LETTER, LETTER_ALTERNATIVES, OPPORTUNITY, PERSON, SAVED, SKILLS, SUMMARY, type Coverage } from "./data";
+import { LibraryScreen } from "./LibraryScreen";
 import { scanDoc } from "./scan";
 
 /* The mockup: the new flow on sample data. The reusable pieces live in src/ui. */
 
-type Screen = "opportunity" | "resume" | "letter" | "theme";
-const SCREENS: Screen[] = ["opportunity", "resume", "letter", "theme"];
+type Screen = "jobs" | "opportunity" | "resume" | "letter" | "library" | "theme";
+const SCREENS: Screen[] = ["jobs", "opportunity", "resume", "letter", "library", "theme"];
 
 const TABS: (Tab & { key: Screen; label: string })[] = [
-  { key: "opportunity", label: "Opportunity", short: "Job", icon: "opportunity", href: "#" },
+  { key: "jobs", label: "Opportunities", short: "Jobs", icon: "opportunity", href: "#" },
   { key: "resume", label: "Resume", short: "Resume", icon: "resume", href: "#resume" },
   { key: "letter", label: "Cover letter", short: "Letter", icon: "letter", href: "#letter" },
+  { key: "library", label: "Library", short: "Library", icon: "library", href: "#library" },
   { key: "theme", label: "Theme", short: "Theme", icon: "theme", href: "#theme" },
 ];
+const HREF: Record<Screen, string> = { jobs: "#", opportunity: "#opportunity", resume: "#resume", letter: "#letter", library: "#library", theme: "#theme" };
+/** Which tab is lit for a screen: an opened opportunity belongs to Opportunities. */
+const tabOf = (s: Screen): Screen => (s === "opportunity" ? "jobs" : s);
 
 const RESUME: Doc = { singles: { summary: SUMMARY.text, skills: SKILLS.text }, groups: GROUPS };
 const LETTER_DOC: Doc = { singles: {}, groups: [{ id: "letter", kind: "letter", title: "", org: "Letter", dates: "", bullets: LETTER.paragraphs }] };
 const NOT_YET = () => "Download comes in a later milestone. This is a mockup.";
 
 function useScreen(): [Screen, (s: Screen) => void] {
-  const [screen, setScreen] = useState<Screen>("opportunity");
+  const [screen, setScreen] = useState<Screen>("jobs");
   useEffect(() => {
     const read = () => {
       const h = location.hash.slice(1) as Screen;
-      setScreen(SCREENS.includes(h) ? h : "opportunity");
+      setScreen(SCREENS.includes(h) ? h : "jobs");
     };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
   const go = useCallback((s: Screen) => {
-    location.hash = s === "opportunity" ? "" : s;
+    location.hash = s === "jobs" ? "" : s;
     window.scrollTo({ top: 0 });
   }, []);
   return [screen, go];
@@ -46,9 +51,10 @@ export function Mockup() {
   const [screen, go] = useScreen();
   const [theme, setTheme] = useTheme("eleve.mockup.theme");
   const [dragging, setDragging] = useState(false);
+  const narrow = useNarrow();
   const link = (s: Screen) => ({
-    href: TABS.find((t) => t.key === s)!.href,
-    "aria-current": screen === s ? ("page" as const) : undefined,
+    href: HREF[s],
+    "aria-current": tabOf(screen) === s ? ("page" as const) : undefined,
     onClick: (e: React.MouseEvent) => {
       e.preventDefault();
       go(s);
@@ -58,7 +64,7 @@ export function Mockup() {
     <div data-theme={theme} className={`ev${dragging ? " is-dragging" : ""}`}>
       <header className="bar">
         <div className="container bar__in">
-          <a className="wordmark" {...link("opportunity")} aria-current={undefined}>
+          <a className="wordmark" {...link("jobs")} aria-current={undefined}>
             Elevé
           </a>
           <nav className="steps" aria-label="Sections">
@@ -78,8 +84,11 @@ export function Mockup() {
         </div>
       </header>
       <main>
+        <div className="screen" hidden={screen !== "jobs"}>
+          <JobsScreen onOpen={() => go("opportunity")} />
+        </div>
         <div className="screen" hidden={screen !== "opportunity"}>
-          <OpportunityScreen onContinue={() => go("resume")} />
+          <OpportunityScreen onContinue={() => go("resume")} onBack={() => go("jobs")} />
         </div>
         <div className="screen" hidden={screen !== "resume"}>
           <DocEditor
@@ -116,6 +125,9 @@ export function Mockup() {
             onDragging={setDragging}
           />
         </div>
+        <div className="screen" hidden={screen !== "library"}>
+          <LibraryScreen active={screen === "library"} narrow={narrow} />
+        </div>
         <div className="screen" hidden={screen !== "theme"}>
           <div className="container themes">
             <h1>Theme</h1>
@@ -127,7 +139,58 @@ export function Mockup() {
       <footer className="container foot">
         Designed and built by <a href="https://cyclebyte.dev">cyclebyte</a>
       </footer>
-      <TabBar tabs={TABS} current={screen} onGo={(k) => go(k as Screen)} />
+      <TabBar tabs={TABS} current={tabOf(screen)} onGo={(k) => go(k as Screen)} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Opportunities: paste a posting, or open a saved one                  */
+/* ------------------------------------------------------------------ */
+
+function JobsScreen({ onOpen }: { onOpen: () => void }) {
+  const [text, setText] = useState("");
+  const [note, setNote] = useState("");
+  const score = (label: string, n: number | null) =>
+    n === null ? <span className="tag tag--out">{label} not scanned</span> : <span className={`tag ${n >= 90 ? "tag--good" : "tag--in"}`}>{`${label} ${n}`}</span>;
+  return (
+    <div className="container jobs">
+      <h1>Opportunities</h1>
+      <form
+        className="paste"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!text.trim()) return setNote("Paste a posting first.");
+          onOpen();
+        }}
+      >
+        <label htmlFor="ev-paste">Paste a job posting</label>
+        <textarea id="ev-paste" value={text} rows={5} placeholder="The whole posting: title, company, what they're looking for." onChange={(e) => (setText(e.target.value), setNote(""))} />
+        <div className="paste__foot">
+          <p>{note || "Or press Open in Elevé on a posting in Borderless. In the mockup, any text opens the sample posting."}</p>
+          <button className="btn btn--primary" type="submit">
+            Read posting
+          </button>
+        </div>
+      </form>
+      <h2 className="jobs__label">Saved</h2>
+      <ul className="jobs__list">
+        {SAVED.map((j) => (
+          <li key={j.id}>
+            <button className="job" onClick={j.id === "lumen" ? onOpen : () => setNote("In the mockup only Lumen Health opens. The others show how the list reads.")}>
+              <span className="job__title">{j.title}</span>
+              <span className="job__company">{j.company}</span>
+              <span className="job__meta">
+                <span>
+                  {j.source}, {j.added.toLowerCase() === "today" ? "today" : j.added}
+                </span>
+                {score("Resume", j.resumeScore)}
+                {score("Letter", j.letterScore)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -161,7 +224,7 @@ function Highlight({ text }: { text: string }) {
   );
 }
 
-function OpportunityScreen({ onContinue }: { onContinue: () => void }) {
+function OpportunityScreen({ onContinue, onBack }: { onContinue: () => void; onBack: () => void }) {
   const o = OPPORTUNITY;
   const all = [...o.required, ...o.preferred];
   const covered = all.filter((r) => r.coverage === "covered").length;
@@ -170,6 +233,16 @@ function OpportunityScreen({ onContinue }: { onContinue: () => void }) {
   return (
     <div className="container opp">
       <article className="opp__main">
+        <a
+          className="back"
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            onBack();
+          }}
+        >
+          All opportunities
+        </a>
         <p className="opp__company">{o.company}</p>
         <h1>{o.title}</h1>
         <dl className="facts">

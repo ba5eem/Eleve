@@ -7,7 +7,7 @@ The interface is being rebuilt from scratch on top of the existing engine. Backg
 | 0. Repository inspection and planning | Done (findings below) |
 | 1. Interactive mockup | Done, approved 2026-12-17 |
 | 2. Design refinement | Done, approved 2026-12-17 |
-| 3. Application architecture | **Proposed, waiting for review**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| 3. Application architecture | Approved 2026-12-17 ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)); the Library and Opportunities mockup is **waiting for review** |
 | 4. Core implementation | Not started |
 | 5. Testing and polish | Not started |
 
@@ -72,3 +72,8 @@ Proposed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):
 - The library is built by hand or imported from the Elevé career content library JSON, with its rules kept: ready-only, no automatic employer, one wording per accomplishment, placeholders filled before export. A public format guide and a JSON Schema are published.
 - The new app is built at `/next/` and moves to `/app/` at cutover.
 - Claude review is for the owner only, behind an admin sign-in.
+
+**Approved 2026-12-17,** with the local admin lock (option A). Before Milestone 4, the mockup gained the two screens the architecture needs:
+
+- **Opportunities:** paste a posting, or open a saved one (it shows where it came from, when, and its resume and letter scores). An opened opportunity has a back link.
+- **Library:** filter by status; lines show their status and wordings; the same menu as the documents (Edit, Mark as, Move to a role, Remove, with undo). Lines with no employer get their own section. Skills show as chips. **Import JSON** previews a real file with the engine's importer (counts, statuses, what's left out) and saves nothing.

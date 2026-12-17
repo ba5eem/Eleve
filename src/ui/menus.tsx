@@ -1,25 +1,33 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { cap, findBullet, textOf, type Alts, type Doc } from "./doc";
+import { findBullet, type Alts, type Doc } from "./doc";
 
 /* A line's options: a popover beside the document on wide screens, a sheet on phones. */
 
-interface MenuEntry {
+export interface MenuEntry {
   action: string;
   label: string;
   hint?: string;
   disabled?: boolean;
+  danger?: boolean;
 }
 
-function menuEntries(doc: Doc, id: string, alts: Alts): { main: MenuEntry[]; moveTo: MenuEntry[]; remove: MenuEntry | null } {
+/** A run of entries, with an optional heading. Sections are separated by a rule. */
+export interface MenuSection {
+  label?: string;
+  entries: MenuEntry[];
+}
+
+/** The options for a line in a document: edit, replace, move, move to another group, remove. */
+export function docMenu(doc: Doc, id: string, alts: Alts): MenuSection[] {
   const at = findBullet(doc, id);
   const options = alts[id] ?? [];
   const main: MenuEntry[] = [
     { action: "edit", label: "Edit" },
     { action: "replace", label: options.length ? `Replace from library` : "Nothing in your library to swap in", hint: options.length ? String(options.length) : undefined, disabled: !options.length },
   ];
-  if (!at) return { main, moveTo: [], remove: null };
+  if (!at) return [{ entries: main }];
   const last = doc.groups.length - 1;
   const groupLen = doc.groups[at.group].bullets.length;
   main.push(
@@ -27,7 +35,7 @@ function menuEntries(doc: Doc, id: string, alts: Alts): { main: MenuEntry[]; mov
     { action: "down", label: "Move down", hint: "Alt ↓", disabled: at.group === last && at.index === groupLen - 1 },
   );
   const moveTo = doc.groups.length < 2 ? [] : doc.groups.map((g, i) => ({ action: `to:${i}`, label: g.org })).filter((_, i) => i !== at.group);
-  return { main, moveTo, remove: { action: "remove", label: "Remove" } };
+  return [{ entries: main }, ...(moveTo.length ? [{ label: "Move to", entries: moveTo }] : []), { entries: [{ action: "remove", label: "Remove", danger: true }] }];
 }
 
 function useMenuKeys(ref: React.RefObject<HTMLElement | null>, onCloseProp: (focus: boolean) => void) {
@@ -73,47 +81,42 @@ function useMenuKeys(ref: React.RefObject<HTMLElement | null>, onCloseProp: (foc
   }, [ref]);
 }
 
-function MenuItems({ doc, id, alts, onAction }: { doc: Doc; id: string; alts: Alts; onAction: (a: string) => void }) {
-  const { main, moveTo, remove } = menuEntries(doc, id, alts);
-  const btn = (m: MenuEntry, cls = "") => (
-    <button key={m.action} role="menuitem" className={cls} aria-disabled={m.disabled || undefined} tabIndex={-1} onClick={() => !m.disabled && onAction(m.action)}>
-      <span>{m.label}</span>
-      {m.hint && <kbd>{m.hint}</kbd>}
-    </button>
-  );
+function MenuItems({ sections, onAction }: { sections: MenuSection[]; onAction: (a: string) => void }) {
   return (
     <>
-      {main.map((m) => btn(m))}
-      {moveTo.length > 0 && (
-        <>
-          <hr />
-          <div className="menu__label" aria-hidden="true">
-            Move to
-          </div>
-          {moveTo.map((m) => btn({ ...m, label: m.label }))}
-        </>
-      )}
-      {remove && (
-        <>
-          <hr />
-          {btn(remove, "danger")}
-        </>
-      )}
+      {sections.map((sec, i) => (
+        <div key={i} role="group" aria-label={sec.label}>
+          {i > 0 && <hr />}
+          {sec.label && (
+            <div className="menu__label" aria-hidden="true">
+              {sec.label}
+            </div>
+          )}
+          {sec.entries.map((m) => (
+            <button key={m.action} role="menuitem" className={m.danger ? "danger" : ""} aria-disabled={m.disabled || undefined} tabIndex={-1} onClick={() => !m.disabled && onAction(m.action)}>
+              <span>{m.label}</span>
+              {m.hint && <kbd>{m.hint}</kbd>}
+            </button>
+          ))}
+        </div>
+      ))}
     </>
   );
 }
 
 export function ItemMenu({
   id,
-  doc,
-  alts,
+  label,
+  sections,
   stage,
   onAction,
   onClose,
 }: {
+  /** The anchor: the element in `stage` with data-item equal to this. */
   id: string;
-  doc: Doc;
-  alts: Alts;
+  /** What the menu is for, read out by screen readers. */
+  label: string;
+  sections: MenuSection[];
   stage: HTMLElement | null;
   onAction: (a: string) => void;
   onClose: (focus: boolean) => void;
@@ -141,27 +144,26 @@ export function ItemMenu({
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
-  }, [id, stage, doc]);
+  }, [id, stage, sections]);
   useMenuKeys(ref, onClose);
-  const text = textOf(doc, id);
   return (
-    <div ref={ref} className="menu" role="menu" aria-label={`Options for: ${text.slice(0, 60)}`} style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}>
-      <MenuItems doc={doc} id={id} alts={alts} onAction={onAction} />
+    <div ref={ref} className="menu" role="menu" aria-label={`Options for: ${label.slice(0, 60)}`} style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}>
+      <MenuItems sections={sections} onAction={onAction} />
     </div>
   );
 }
 
-export function ItemSheet({ id, doc, alts, noun, onAction, onClose }: { id: string; doc: Doc; alts: Alts; noun: string; onAction: (a: string) => void; onClose: () => void }) {
+export function ItemSheet({ quote, label, sections, onAction, onClose }: { quote: string; label: string; sections: MenuSection[]; onAction: (a: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useMenuKeys(ref, () => onClose());
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div ref={ref} className="sheet menu-sheet" role="menu" aria-label={`${cap(noun)} options`}>
+      <div ref={ref} className="sheet menu-sheet" role="menu" aria-label={label}>
         <div className="sheet__grip" aria-hidden="true" />
-        <div className="sheet__quote">{textOf(doc, id)}</div>
+        <div className="sheet__quote">{quote}</div>
         <div className="menu" style={{ position: "static", width: "auto", boxShadow: "none", border: 0, padding: 0, animation: "none" }}>
-          <MenuItems doc={doc} id={id} alts={alts} onAction={onAction} />
+          <MenuItems sections={sections} onAction={onAction} />
         </div>
         <button className="btn btn--block" style={{ marginTop: "var(--space-xs)" }} onClick={onClose}>
           Cancel

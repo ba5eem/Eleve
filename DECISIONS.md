@@ -4,6 +4,9 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
+- **Milestone 3 architecture approved,** with option A for the admin sign-in: a local lock. The API key is encrypted on the device with the passphrase, and the browser calls Anthropic directly.
+- **The Library and Opportunities screens are mocked up for approval before Milestone 4,** as the owner chose. Phones get five tabs.
+
 - **Milestone 2 approved** by the owner.
 - **Opportunities:** pasted, or opened from Borderless ("Open in Elevé"). Owner's answer to open question 1.
 - **No public AI.** An email sign-in for the owner only unlocks a Claude API key field and a "Review with Claude" action. Owner's answer to open question 2. How the sign-in works is open (ARCHITECTURE.md, section 9).
@@ -24,4 +27,4 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 - **Visual direction for the mockup: "Ink".** White paper, black with no hue, one teal that means "backed by your library" or "selected", hairline rules, Instrument Sans (already self-hosted, so no font is fetched from a third party). Up for review in Milestone 2.
 - **No new dependencies.** Drag and drop, long press and menus are built on pointer events, so mouse, touch and keyboard share one model.
 - **Touch model:** a swipe scrolls; press and hold lifts a line; release to see its options, or move to drag it. Desktop: click for options, press and move to drag.
-- **Open:** the admin sign-in method and the Library screen's design (see NEXT.md).
+- **Open:** nothing beyond the Library and Opportunities mockup review.

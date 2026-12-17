@@ -22,6 +22,7 @@ The approved design for the new interface (Milestones 1 and 2). The code lives i
 | `src/ui/EditLine.tsx` | Inline editing in an auto-sized text area. Enter saves, Escape cancels. |
 | `src/ui/ReplacePanel.tsx` | Library alternatives, closest first; the pick previews in the document until confirmed. Side panel on wide screens, sheet under 60rem. |
 | `src/ui/ScanCard.tsx`, `src/ui/scan.ts` | The scan's states (ready, scanning, result, changed since the scan) and its result type. |
+| `src/ui/ImportPanel.tsx` | Import a library from JSON: choose or drop a file, preview counts by section and status with notes, then Import. Nothing is saved before Import. 5 MB limit. |
 | `src/ui/TabBar.tsx` | The phone tab bar and the shared tab icons. |
 | `src/ui/ThemePicker.tsx`, `src/ui/themes.ts` | Theme cards drawn in their own theme, and `useTheme`, which keeps the choice in the browser. |
 
@@ -61,12 +62,15 @@ To add a theme: a `[data-theme="id"]` block in `tokens.css` setting every colour
 - **Button** `.btn`, with `--primary` (one per area), `--quiet`, `--lg`, `--block`. 40px tall, 48px for `--lg`; labels don't wrap.
 - **Tag** `.tag`, with `--in` (accent), `--out` (outline), `--good`, `--warn`, `--bad`. Always words, never colour alone.
 - **Top bar** `.bar` with `.steps` tabs and the Theme link. Phones hide them in favour of the tab bar.
-- **Tab bar** `.tabs`: floating, 62px, radius 28. Icons only; the open tab gets a soft accent blob and its name. Shown under 48rem.
+- **Tab bar** `.tabs`: floating, 62px, radius 28, five tabs (Jobs, Resume, Letter, Library, Theme). Icons only; the open tab gets a soft accent blob and its name. Shown under 48rem.
 - **Document** `.doc` with `.item` lines. States: hover, selected, pressing, lifted, ghost (while dragging), preview, flash (after a change), flagged with a note, and "changed since the scan".
 - **Menu** `.menu` (popover) and `.sheet` (phones), with `.scrim`.
 - **Replace panel** `.replace` with `.alt` radio cards.
 - **Scan card** `.scan`: ready, scanning (progress bar), result (score, grade, the lines to look at, all checks), and the actions Re-scan and Download PDF.
 - **Theme card** `.swatch-card`, in a radio group.
+- **Opportunities** `.jobs`: a paste box (`.paste`) and the saved list (`.job` cards with source, date and scan scores). An opened opportunity has a back link (`.back`).
+- **Library** `.lib`: filter chips (`.chip`, a radio group) for All, Ready, Needs review and Planned. There are sections (`.lib-section`) for experience, no employer yet, projects, summaries, letter paragraphs and skills. Each line is a `.lib-line` with a status tag, the number of wordings, and "Has blanks to fill" when it has placeholders. Clicking or tapping a line opens the same menu as the documents, with Edit, Mark as, Move to (or Choose a role) and Remove, and every change can be undone.
+- **Dialog** `.dialog`: centred on wide screens, a sheet on phones. It's used for Import.
 - **Toast** `.toast` with Undo, and a polite live region for screen readers.
 
 ## Interaction rules

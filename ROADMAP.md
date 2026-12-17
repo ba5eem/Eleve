@@ -111,3 +111,13 @@ Fixed so far:
 4. **Roles with no lines are left out of the generated resume** (owner's choice), instead of showing an empty heading. In the engine, so the iPhone app does the same.
 5. **Saved opportunities can be removed,** with Undo (owner's choice). The resume, letter and scores go with it.
 
+## iPhone: the same design and behaviour as the web
+
+Approved by the owner: the iPhone app (SwiftUI, `ios/`) should look and act exactly like the new web app. Same milestone rules, each ending with the owner's approval. The engine stays shared.
+
+- **I0, findings (done, waiting on the owner):** [docs/IOS-PARITY.md](docs/IOS-PARITY.md) compares the apps screen by screen, lists what the iPhone keeps, rebuilds or removes, and asks about the things only one app has.
+- **I1, foundation:** design tokens and seven themes in SwiftUI; the web's document model, adapter, line notes and ATS checks bundled into `engine.js`; the tab bar, Theme screen and storage alert; shared components; CI screenshots.
+- **I2, screens:** Opportunities and Library, then Resume and Letter (editing, Replace, drag, scan, share sheet).
+- **I3, owner:** sign-in, Keychain key, model list, Review with Claude.
+- **I4, testing and polish:** UI journeys, VoiceOver, Dynamic Type, iPad, side by side with the web.
+

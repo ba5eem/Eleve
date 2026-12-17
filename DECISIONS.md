@@ -4,6 +4,9 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
+- **The iPhone app will match the web app** in look and behaviour (owner's request). Plan approved: I0 findings, I1 foundation, I2 screens, I3 owner, I4 testing. Downloads use the share sheet and the API key goes in the Keychain; otherwise the same.
+- **I0 started before web Milestone 5's sign-off,** at the owner's request.
+- **The web's editing rules will run on the iPhone as shared code** (document model, adapter, line notes and ATS checks bundled into `engine.js`), so the two act the same rather than being kept in step by hand. Proposed in I0.
 - **Owner chose the recommended options** on the three Milestone 5 questions: interview stories imported for review, roles with no lines left out of the generated resume, and Remove (with Undo) on saved opportunities.
 - **Milestone 4 approved** by the owner. Milestone 5 (testing and polish) started.
 - **Downloads and Anthropic's SDK load when first used,** not with the page.

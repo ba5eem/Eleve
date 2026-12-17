@@ -1,0 +1,13 @@
+# Decisions
+
+Product and architecture decisions for the new interface, newest first. "Open" means it needs the owner's call.
+
+## 2026-12-17
+
+- **Rebuild the interface, keep the engine.** The engine (parsing, matching, scoring, ATS checks, library model, exports, storage) is tested and works; the problems were in the interface. Owner approved.
+- **Build the new UI beside the old one,** at a new route, and remove the old routes only after the new screens replace them.
+- **Mockup on fictional data** (Alex Rivera, Lumen Health), with no engine or storage, so the flow and interactions can be judged first.
+- **Visual direction for the mockup: "Ink".** White paper, black with no hue, one teal that means "backed by your library" or "selected", hairline rules, Instrument Sans (already self-hosted, so no font is fetched from a third party). Up for review in Milestone 2.
+- **No new dependencies.** Drag and drop, long press and menus are built on pointer events, so mouse, touch and keyboard share one model.
+- **Touch model:** a swipe scrolls; press and hold lifts a line; release to see its options, or move to drag it. Desktop: click for options, press and move to drag.
+- **Open:** how opportunities arrive; rules-only vs AI; cover letter; first-time library setup; whether to show a fit number. See [ROADMAP.md](ROADMAP.md), Milestone 0.

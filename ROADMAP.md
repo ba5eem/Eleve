@@ -1,0 +1,47 @@
+# Elevé roadmap: the new interface
+
+The interface is being rebuilt from scratch on top of the existing engine. Background: [docs/LESSONS.md](docs/LESSONS.md). Each milestone ends at an approval checkpoint; nothing moves to the next one without the owner's explicit approval.
+
+| Milestone | State |
+| --- | --- |
+| 0. Repository inspection and planning | Done (findings below) |
+| 1. Interactive mockup | **Done, waiting for review** at `/mockup/` |
+| 2. Design refinement | Not started (needs approval of 1) |
+| 3. Application architecture | Not started |
+| 4. Core implementation | Not started |
+| 5. Testing and polish | Not started |
+
+## Milestone 0: findings
+
+**Stack.** Next.js 16 (App Router) with `output: "export"`: a fully static site, no server code, hosted on Azure Static Web Apps with a preview per pull request. React 19, Tailwind 4, zustand, TypeScript. Data lives in the browser (IndexedDB). Tests: 148 Node tests (`npm test`), Playwright e2e, axe.
+
+**What stays (the engine, `src/lib/`).**
+- `engine/job.ts`: parses a pasted posting into title, company, requirements (required, responsibilities, nice to have), skills and years.
+- `engine/skills.ts`, `skills-dictionary.ts`: 153 skills with aliases and families.
+- `engine/match.ts`: matches each requirement to library evidence (exact, similar, related, listed) and says why.
+- `engine/generate.ts`: assembles a resume from the library in one step, and already ranks **alternatives** for every line (`generated.alternatives.pool`, with reasons). This is exactly what "Replace from library" needs.
+- `engine/edit.ts`: pure edit operations on a draft (replace, add, remove, move, edit a line; set headline and summary).
+- `engine/score.ts`, `ats.ts`, `ats-text.ts`: transparent fit score and the ATS checks.
+- `engine/career.ts`, `library-ops.ts`: the career library model (roles, achievements with saved wordings, projects, skills, education).
+- `export/`: PDF, Word and text exports; `state/`, `persistence.ts`, `backup.ts`: storage, backup and restore.
+
+**What goes (the interface).** `src/components/app`, `src/components/packet`, and the `(app)` routes (`/app`, `/packet`, `/apply`, `/edit`, `/view`, `/library`, `/applications`), plus the Tint styles in `globals.css`. They are replaced only once the new screens cover them, with a file-level plan approved first. The public site (`/`, `/scan`, `/privacy`) is redone separately.
+
+**Reusable from the current UI.** Very little: the self-hosted Instrument Sans font, the service worker registration, and the export menus' logic. The current components are built around the old flow and the Tint design.
+
+**Approach.** Build the new screens in a new route next to the old app, starting with the mockup at `/mockup/` on fictional data. After approval, wire the same components to the engine (Milestones 3 and 4), then retire the old routes.
+
+**Open questions for the owner** (also in [DECISIONS.md](DECISIONS.md)):
+1. How does an opportunity arrive? Pasted text today. A list of saved opportunities, a browser share, or a link?
+2. "The system does the research": keep the engine's fixed, explainable rules (private, offline, free), or add an AI model later (costs money, sends data off the device)?
+3. Cover letter: the old app made one. Keep it out of the new flow, or add it later?
+4. Where does the user build their library the first time (import a resume)? Not in this flow yet.
+5. Show a fit number anywhere, or only the per-requirement marks on the opportunity screen?
+6. The iPhone app is paused until the web flow is approved.
+
+## Milestone 1: the mockup
+
+At `/mockup/` (source: `src/app/mockup/`). Fictional data, no engine, no saving.
+
+- Screen 1, the opportunity: the full posting, the key facts, the posting's skills underlined, each requirement marked by whether the library backs it, and one action.
+- Screen 2, the resume: a finished document. Click a line (long-press on a phone) for its options: edit, replace from the library (with a preview in the document before confirming), move up or down, move to another role, remove. Drag lines to reorder them or move them to another role, with mouse or finger. Keyboard: Enter for options, Alt plus arrow keys to move. Every change can be undone.

@@ -176,6 +176,7 @@ Everything runs client-side in TypeScript. There is no backend, so the site is p
 | `src/lib/export/` | PDF, DOCX, Markdown and plain text, loaded on demand |
 | `src/components/app/` | Web UI: home, the five steps, career library, applications |
 | `ios/` | Native iPhone app: `Eleve/` screens, `EleveKit/` engine bridge, storage and UI kit |
+| [`ats-scanner/`](ats-scanner/README.md) | A standalone rule-based résumé scanner (plain ES modules, O*NET data, its own site and 187 tests). Moved here from the Borderless repo; not yet wired into the app. Run it with `cd ats-scanner && npm ci && npm test`. |
 | `tests/`, `tests/e2e/` | Unit tests and browser journeys |
 
 ## Run it locally

@@ -4,6 +4,7 @@ import EleveCore
 /// The new app: the shell, its screens and the toast (src/app/next/NextApp.tsx).
 public struct NextApp: View {
     @State private var model: NextModel
+    @State private var showingOwner = false
     private let alert: EvAlertBanner?
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
@@ -16,7 +17,8 @@ public struct NextApp: View {
     }
 
     public var body: some View {
-        EvShell(screen: $model.screen, alert: alert, onSelect: { picked in
+        // Press and hold the wordmark for the owner's screen, as on the web's hidden Owner page.
+        EvShell(screen: $model.screen, alert: alert, onWordmarkHold: { showingOwner = true }, onSelect: { picked in
             if picked == .jobs { model.showingOpportunity = false }
         }) { screen in
             switch screen {
@@ -37,6 +39,10 @@ public struct NextApp: View {
             }
         }
         .overlay(alignment: .bottom) { toast.evTheme(EvThemeID(rawValue: themeRaw) ?? .standard) }
+        .sheet(isPresented: $showingOwner) {
+            OwnerScreen(model: model.owner) { showingOwner = false }
+                .evTheme(EvThemeID(rawValue: themeRaw) ?? .standard)
+        }
         .task {
             await model.refresh()
             await model.library.refresh()

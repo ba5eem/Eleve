@@ -89,6 +89,8 @@ public final class NextModel {
     public let library: LibraryModel
     public let resume: DocumentModel
     public let letter: DocumentModel
+    /// The owner's sign-in, for Review with Claude.
+    public let owner: OwnerModel
     public var screen: EvScreen = .jobs
     /// On the Jobs tab: the open opportunity instead of the list.
     public var showingOpportunity = false
@@ -110,10 +112,12 @@ public final class NextModel {
         library = LibraryModel(store: store)
         resume = DocumentModel(kind: .resume, store: store)
         letter = DocumentModel(kind: .letter, store: store)
+        owner = OwnerModel(store: store)
         openID = UserDefaults.standard.string(forKey: Self.openKey)
         library.onToast = { [weak self] text, undo in self?.toast = .changed(text, undo: undo) }
         for doc in [resume, letter] {
             let kind = doc.kind
+            doc.owner = owner
             doc.onToast = { [weak self] text, undo in self?.toast = .document(text, undo: undo, kind: kind) }
         }
     }

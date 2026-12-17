@@ -25,6 +25,7 @@ import { opportunityView, savedList, pasteProblem, sameOpportunity, highlight } 
 import { emptyLibrary } from "../../src/lib/engine/career.ts";
 import { libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, importLibrary, backupFile, restoreFile, emptyNote } from "../../src/app-state/library.ts";
 import { docMenu } from "../../src/ui/doc-menu.ts";
+import { reviewLines, reviewPrompt, reviewSystem, readReview, problemMessage, problemOfStatus, reviewAlts, reviewLineNotes, reviewedMessage } from "../../src/app-state/review.ts";
 import { docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc } from "../../src/app-state/documents.ts";
 import { moveBullet as docMoveBullet, removeBullet as docRemoveBullet, setText as docSetText } from "../../src/ui/doc.ts";
 import { packetEdit, packetEdits, packetGenerate, packetSave, packetView } from "./packet.ts";
@@ -46,7 +47,7 @@ interface Case {
   expected: string;
 }
 const cases: Case[] = [];
-const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText, opportunityView, savedList, pasteProblem, sameOpportunity, highlight, libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, importLibrary, backupFile, restoreFile, emptyNote, emptyLibrary, docMenu, docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc } as unknown as Record<string, (...a: unknown[]) => unknown>;
+const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText, opportunityView, savedList, pasteProblem, sameOpportunity, highlight, libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, importLibrary, backupFile, restoreFile, emptyNote, emptyLibrary, docMenu, docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc, reviewLines, reviewPrompt, reviewSystem, readReview, problemMessage, problemOfStatus, reviewAlts, reviewLineNotes, reviewedMessage } as unknown as Record<string, (...a: unknown[]) => unknown>;
 
 /** Run one engine call the way Swift will (JSON in, JSON out) and record it. */
 function run<T>(name: string, fn: keyof typeof fns & string, ...args: unknown[]): T {
@@ -195,6 +196,36 @@ for (const [key, posting] of Object.entries(postings)) {
     }
     run(`${key} ${kind}: export`, "exportDoc", kind, app, g, lib);
   }
+}
+
+// Review with Claude (src/app-state/review.ts): the request, the reply and the notes on the page.
+{
+  type Doc = { singles: Record<string, string>; groups: { id: string; bullets: { id: string; text: string }[] }[] };
+  const g = run<{ draft: unknown; letter: unknown }>("review: generate", "generate", postings.platform, lib, { id: "rv", now: NOW });
+  const doc = run<Doc>("review: resume document", "draftToDoc", g.draft);
+  const letter = run<Doc>("review: letter document", "letterToDoc", g.letter);
+  run("review: system", "reviewSystem");
+  const lines = run<{ id: string }[]>("review: resume lines", "reviewLines", doc);
+  run("review: resume prompt", "reviewPrompt", "resume", postings.platform, doc);
+  run("review: letter prompt", "reviewPrompt", "letter", postings.platform, letter);
+  const ids = lines.map((l) => l.id);
+  const line = doc.groups.find((x) => x.bullets.length)!.bullets[0];
+  const reply = JSON.stringify({ notes: [{ id: line.id, note: " Say what changed. ", suggestion: "Cut deploy time by half." }, { id: "summary", note: "Too general." }, { id: "nope", note: "Unknown line." }, { id: line.id, note: "Twice." }] });
+  const read = run<{ notes: unknown[] }>("review: read a reply", "readReview", `Here you go:\n${reply}`, ids);
+  run("review: read junk", "readReview", "I can't do that.", ids);
+  run("review: read a reply with no notes", "readReview", '{"notes":[]}', ids);
+  for (const kind of ["auth", "permission", "notFound", "rateLimit", "connection", "server", "declined", "unreadable", "noModels", "noKey", "other"]) run(`review: problem ${kind}`, "problemMessage", kind);
+  run("review: problem refused", "problemMessage", "refused", 400);
+  for (const status of [400, 401, 403, 404, 429, 500, 529]) run(`review: status ${status}`, "problemOfStatus", status);
+  const reviewed = { snapshot: doc, notes: read.notes };
+  const alts = run("review: library alternatives", "resumeAlts", g.draft, g, lib);
+  run("review: alternatives", "reviewAlts", alts, reviewed, doc);
+  run("review: notes", "reviewLineNotes", reviewed, doc);
+  const changed = run<Doc>("review: change a marked line", "docSetText", doc, line.id, "Rewrote it.");
+  run("review: alternatives after a change", "reviewAlts", alts, reviewed, changed);
+  run("review: notes after a change", "reviewLineNotes", reviewed, changed);
+  run("review: message", "reviewedMessage", "line", read.notes);
+  run("review: message, nothing", "reviewedMessage", "paragraph", []);
 }
 
 mkdirSync("ios/EleveKit/Tests/EleveEngineTests/Golden", { recursive: true });

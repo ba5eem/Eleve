@@ -255,6 +255,35 @@ final class NextTour: XCTestCase {
         snap("letter-2")
     }
 
+    /// Press and hold the wordmark for the owner's screen, set up a sign-in, and reach the key step (no network).
+    func testOwner() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        let wordmark = app.staticTexts["Elevé"]
+        XCTAssertTrue(wordmark.waitForExistence(timeout: 30))
+        wordmark.press(forDuration: 1.2)
+        // The Keychain outlives a reinstall: start over if an earlier run set one up.
+        let startOver = app.buttons["Forgot the passphrase? Start over"]
+        if startOver.waitForExistence(timeout: 3) { startOver.tap() }
+        let setUp = app.buttons["Set up and sign in"]
+        XCTAssertTrue(setUp.waitForExistence(timeout: 10))
+        snap("owner-setup")
+        app.textFields["Email"].tap()
+        app.textFields["Email"].typeText("owner@example.com")
+        app.secureTextFields["Passphrase"].tap()
+        app.secureTextFields["Passphrase"].typeText("correct horse battery")
+        app.secureTextFields["Passphrase again"].tap()
+        app.secureTextFields["Passphrase again"].typeText("correct horse battery")
+        setUp.tap()
+        XCTAssertTrue(app.buttons["Load models"].waitForExistence(timeout: 15))
+        snap("owner-key")
+        app.buttons["Sign out"].tap()
+        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
+        app.buttons["Forgot the passphrase? Start over"].tap()
+        XCTAssertTrue(setUp.waitForExistence(timeout: 5))
+    }
+
     private func snap(_ name: String) {
         Thread.sleep(forTimeInterval: 0.5)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

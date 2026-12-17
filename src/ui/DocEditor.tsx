@@ -8,6 +8,7 @@ import { ReplacePanel } from "./ReplacePanel";
 import { ScanCard } from "./ScanCard";
 import type { DownloadFormat, ReviewNote, ScanResult } from "./scan";
 import { scanAnnouncement } from "../app-state/documents";
+import { reviewAlts, reviewedMessage, reviewLineNotes } from "../app-state/review";
 
 type Mode = { kind: "idle" } | { kind: "menu"; id: string } | { kind: "edit"; id: string } | { kind: "replace"; id: string; pick: string | null };
 
@@ -94,15 +95,7 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
   const [reviewing, setReviewing] = useState(false);
   const [reviewed, setReviewed] = useState<{ snapshot: Doc; notes: ReviewNote[] } | null>(null);
   // Claude's suggestion for a line comes first in its Replace list, while the line is as Claude read it.
-  const alts = useMemo((): Alts => {
-    if (!reviewed) return libraryAlts;
-    const out: Alts = { ...libraryAlts };
-    for (const n of reviewed.notes) {
-      if (!n.suggestion || textOf(doc, n.id) !== textOf(reviewed.snapshot, n.id)) continue;
-      out[n.id] = [{ id: `claude:${n.id}`, text: n.suggestion, source: "Claude", matches: [], fit: "Suggested by Claude" }, ...(libraryAlts[n.id] ?? [])];
-    }
-    return out;
-  }, [libraryAlts, reviewed, doc]);
+  const alts = useMemo((): Alts => reviewAlts(libraryAlts, reviewed, doc), [libraryAlts, reviewed, doc]);
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -521,8 +514,8 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
 
   const flagOf = (id: string, text: string): { notes: string[]; stale: boolean } | null => {
     const f = scan?.flags.find((x) => x.id === id);
-    const c = reviewed?.notes.find((x) => x.id === id);
-    const claude = c && reviewed && textOf(reviewed.snapshot, id) === text ? [`Claude: ${c.note}${c.suggestion ? " Its wording is first under Replace." : ""}`] : [];
+    const note = reviewLineNotes(reviewed, docRef.current)[id];
+    const claude = note && textOf(docRef.current, id) === text ? [note] : [];
     if ((!f || !scan) && !claude.length) return null;
     return { notes: [...(f && scan ? f.notes : []), ...claude], stale: !!f && !!scan && textOf(scan.snapshot, id) !== text && !claude.length };
   };
@@ -537,7 +530,7 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
       (notes) => {
         setReviewing(false);
         setReviewed({ snapshot, notes });
-        const text = notes.length ? `Claude marked ${notes.length} ${notes.length === 1 ? noun : `${noun}s`}. Its wordings are first under Replace.` : "Claude has nothing to change.";
+        const text = reviewedMessage(noun, notes);
         setToast({ text, undo: false });
         setAnnounce(text);
       },

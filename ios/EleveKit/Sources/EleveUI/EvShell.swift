@@ -125,6 +125,7 @@ public struct EvShell<Content: View>: View {
                     .onTapGesture { select(.jobs) }
                     .onLongPressGesture { onWordmarkHold?() }
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityAction(named: "Owner") { onWordmarkHold?() }
                 Spacer()
             }
             .padding(.horizontal, EvSpace.gutter)

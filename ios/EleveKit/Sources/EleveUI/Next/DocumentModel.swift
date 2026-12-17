@@ -169,6 +169,8 @@ public final class DocumentModel {
     var onToast: (String, Bool) -> Void = { _, _ in }
     /// Makes files to share; without it, Share isn't offered.
     var files: DocFileMaker?
+    /// The owner's sign-in, for Review with Claude.
+    var owner: OwnerModel?
 
     public private(set) var appID: String?
     private var generated: RawJSON?
@@ -185,6 +187,13 @@ public final class DocumentModel {
     public var sharing: URL?
     public private(set) var exporting = false
     private var history: [EvDocument] = []
+    /// The library's other wordings for each line, with Claude's suggestion first while it still applies.
+    public private(set) var alts: [String: [EvDocAlternative]] = [:]
+    /// Claude's note under each line it marked, while the line is as Claude read it.
+    public private(set) var claudeNotes: [String: String] = [:]
+    public private(set) var reviewing = false
+    /// The last review (`Reviewed` in review.ts): the document as Claude read it, and its notes.
+    private var reviewed: RawJSON?
 
     init(kind: DocKind, store: AppStore) {
         self.kind = kind
@@ -192,6 +201,8 @@ public final class DocumentModel {
     }
 
     public var canUndo: Bool { !history.isEmpty }
+    /// The owner is signed in with a key and a model.
+    public var canReview: Bool { owner?.canReview == true }
 
     public var sheet: Sheet? {
         switch mode {
@@ -246,13 +257,29 @@ public final class DocumentModel {
         card = nil
         scanning = false
         flash = nil
+        reviewed = nil
+        reviewing = false
+        alts = [:]
+        claudeNotes = [:]
     }
 
     /// The page around the lines, from the opportunity as saved now.
     private func refreshPage() async {
         guard let app, let generated else { return }
         page = try? await store.engine.call("docPage", [.value(kind.rawValue), .raw(app.raw), .raw(generated), .raw(store.library)], as: EvDocPage.self)
+        await refreshReview()
         await refreshCard()
+    }
+
+    private func refreshReview() async {
+        let library = page?.alts ?? [:]
+        guard let reviewed, let doc else {
+            alts = library
+            claudeNotes = [:]
+            return
+        }
+        alts = (try? await store.engine.call("reviewAlts", [.value(library), .raw(reviewed), .value(doc)], as: [String: [EvDocAlternative]].self)) ?? library
+        claudeNotes = (try? await store.engine.call("reviewLineNotes", [.raw(reviewed), .value(doc)], as: [String: String].self)) ?? [:]
     }
 
     private func refreshCard() async {
@@ -263,8 +290,8 @@ public final class DocumentModel {
     // MARK: Menus and choices
 
     public func openMenu(_ id: String) async {
-        guard let doc, let page else { return }
-        menuSections = (try? await store.engine.call("docMenu", [.value(doc), .value(id), .value(page.alts)], as: [EvMenuSection].self)) ?? []
+        guard let doc, page != nil else { return }
+        menuSections = (try? await store.engine.call("docMenu", [.value(doc), .value(id), .value(alts)], as: [EvMenuSection].self)) ?? []
         mode = .menu(id)
     }
 
@@ -289,7 +316,7 @@ public final class DocumentModel {
     }
 
     public func confirmReplace() async {
-        guard case .replace(let id, let pick?) = mode, let alt = page?.alts[id]?.first(where: { $0.id == pick }) else { return }
+        guard case .replace(let id, let pick?) = mode, let alt = alts[id]?.first(where: { $0.id == pick }) else { return }
         mode = .idle
         await apply(try? await outcome("replaceItem", id, .value(alt.text)))
     }
@@ -396,6 +423,35 @@ public final class DocumentModel {
             onToast("Couldn't scan this. Try again.", false)
             return nil
         }
+    }
+
+    // MARK: Review with Claude
+
+    private struct AppPosting: Decodable {
+        struct Job: Decodable { let posting: String }
+        let job: Job
+    }
+
+    /// Have Claude review the document as it is now, and return what to announce.
+    /// Its notes show under the lines, and its wordings come first under Replace.
+    @discardableResult
+    public func runReview() async -> String? {
+        guard !reviewing, let owner, let doc, let page, let app, let posting = try? app.raw.decode(AppPosting.self).job.posting else { return nil }
+        mode = .idle
+        reviewing = true
+        defer { reviewing = false }
+        let said: String
+        switch await owner.review(kind: kind, posting: posting, doc: doc) {
+        case .problem(let problem):
+            said = problem
+        case .notes(let notes):
+            guard let snapshot = try? JSONEncoder().encode(doc) else { return nil }
+            reviewed = RawJSON(#"{"snapshot":"# + String(decoding: snapshot, as: UTF8.self) + #","notes":"# + notes.text + "}")
+            await refreshReview()
+            said = (try? await store.engine.call("reviewedMessage", [.value(page.noun), .raw(notes)], as: String.self)) ?? "Claude's notes are on the page."
+        }
+        onToast(said, false)
+        return said
     }
 
     // MARK: Share

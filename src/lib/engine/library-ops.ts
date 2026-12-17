@@ -3,14 +3,21 @@ import {
   findSimilarAchievements,
   isStatusTag,
   newAchievement,
+  newCredential,
+  newProject,
+  newRole,
   newVariant,
   sortRoles,
   uniqueSkills,
   type Achievement,
   type CareerLibrary,
+  type Credential,
   type LetterParagraph,
   type LetterPart,
   type Origin,
+  type Profile,
+  type Project,
+  type Role,
 } from "./career.ts";
 import { canonicalSkill, skillsIn } from "./skills.ts";
 import { normalizeText, similarity } from "./text.ts";
@@ -244,4 +251,69 @@ export function similarTo(lib: CareerLibrary, text: string) {
 
 export function achievementCount(lib: CareerLibrary): number {
   return allAchievements(lib).length;
+}
+
+// ---------------------------------------------------------------------------
+// Typing a library in: profile, roles, projects, credentials
+// ---------------------------------------------------------------------------
+
+export type RoleFields = Pick<Role, "title" | "company" | "location" | "start" | "end">;
+export type ProjectFields = Pick<Project, "name" | "link" | "description">;
+export type CredentialFields = Pick<Credential, "kind" | "title" | "org" | "year">;
+
+const tidy = <T extends Record<string, unknown>>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? v.replace(/\s+/g, " ").trim() : v])) as T;
+
+export function setProfile(lib: CareerLibrary, profile: Profile): CareerLibrary {
+  const p = tidy({ ...profile, links: [] as string[] });
+  return touch({ ...lib, profile: { ...p, links: uniqueSkills(profile.links.map((l) => l.trim()).filter(Boolean)) } });
+}
+
+/** Add a role, kept in date order. */
+export function addRole(lib: CareerLibrary, fields: RoleFields): { library: CareerLibrary; role: Role } {
+  const role = newRole(tidy(fields));
+  return { library: touch({ ...lib, roles: sortRoles([...lib.roles, role]) }), role };
+}
+
+export function updateRole(lib: CareerLibrary, id: string, fields: Partial<RoleFields>): CareerLibrary {
+  if (!lib.roles.some((r) => r.id === id)) return lib;
+  return touch({ ...lib, roles: sortRoles(lib.roles.map((r) => (r.id === id ? { ...r, ...tidy(fields) } : r))) });
+}
+
+/** Remove a role. Its lines move to the unassigned list, so nothing written is lost. */
+export function removeRole(lib: CareerLibrary, id: string): CareerLibrary {
+  const role = lib.roles.find((r) => r.id === id);
+  if (!role) return lib;
+  return touch({ ...lib, roles: lib.roles.filter((r) => r.id !== id), loose: [...lib.loose, ...role.achievements] });
+}
+
+export function addProject(lib: CareerLibrary, fields: ProjectFields): { library: CareerLibrary; project: Project } {
+  const project = newProject(tidy(fields));
+  return { library: touch({ ...lib, projects: [...lib.projects, project] }), project };
+}
+
+export function updateProject(lib: CareerLibrary, id: string, fields: Partial<ProjectFields>): CareerLibrary {
+  if (!lib.projects.some((p) => p.id === id)) return lib;
+  return touch({ ...lib, projects: lib.projects.map((p) => (p.id === id ? { ...p, ...tidy(fields) } : p)) });
+}
+
+/** Remove a project. Its lines move to the unassigned list. */
+export function removeProject(lib: CareerLibrary, id: string): CareerLibrary {
+  const project = lib.projects.find((p) => p.id === id);
+  if (!project) return lib;
+  return touch({ ...lib, projects: lib.projects.filter((p) => p.id !== id), loose: [...lib.loose, ...project.achievements] });
+}
+
+export function addCredential(lib: CareerLibrary, fields: CredentialFields): CareerLibrary {
+  if (!fields.title.trim()) return lib;
+  return touch({ ...lib, credentials: [...lib.credentials, newCredential(fields.kind, fields.title, fields.org, fields.year)] });
+}
+
+export function updateCredential(lib: CareerLibrary, id: string, fields: Partial<CredentialFields>): CareerLibrary {
+  if (!lib.credentials.some((c) => c.id === id)) return lib;
+  return touch({ ...lib, credentials: lib.credentials.map((c) => (c.id === id ? { ...c, ...tidy(fields) } : c)) });
+}
+
+export function removeCredential(lib: CareerLibrary, id: string): CareerLibrary {
+  if (!lib.credentials.some((c) => c.id === id)) return lib;
+  return touch({ ...lib, credentials: lib.credentials.filter((c) => c.id !== id) });
 }

@@ -75,3 +75,30 @@ test("scanLetter flags a stock opening, a missing ask and blanks", () => {
   assert.equal(r.checks.find((c) => c.id === "blanks")!.status, "fail");
   assert.ok(r.score < 80);
 });
+
+import { addCredential, addProject, addRole, removeCredential, removeProject, removeRole, setProfile, updateRole } from "../src/lib/engine/library-ops.ts";
+
+test("roles, projects, credentials and the profile can be typed in", () => {
+  let lib = emptyLibrary();
+  const a = addRole(lib, { title: " Engineer ", company: "Acme", location: "", start: "2018", end: "2020" });
+  lib = a.library;
+  assert.equal(lib.roles[0].title, "Engineer");
+  const b = addRole(lib, { title: "Lead", company: "Beta", location: "Remote", start: "2021", end: "Present" });
+  lib = b.library;
+  assert.deepEqual(lib.roles.map((r) => r.company), ["Beta", "Acme"], "newest first");
+  lib = updateRole(lib, a.role.id, { end: "2022" });
+  assert.equal(lib.roles.find((r) => r.id === a.role.id)!.end, "2022");
+  lib.roles[0].achievements.push(newAchievement("Shipped 2 things.", "manual"));
+  lib = removeRole(lib, b.role.id);
+  assert.equal(lib.roles.length, 1);
+  assert.deepEqual(lib.loose.map((x) => x.text), ["Shipped 2 things."], "a removed role's lines are kept");
+  const p = addProject(lib, { name: "Tool", link: "", description: "A CLI" });
+  lib = removeProject(p.library, p.project.id);
+  assert.equal(lib.projects.length, 0);
+  lib = addCredential(lib, { kind: "education", title: "B.S.", org: "State", year: "2016" });
+  assert.equal(addCredential(lib, { kind: "education", title: " ", org: "", year: "" }), lib);
+  lib = removeCredential(lib, lib.credentials[0].id);
+  assert.equal(lib.credentials.length, 0);
+  lib = setProfile(lib, { name: " Sam  Lee ", email: "sam@example.com", phone: "", location: "Cebu", links: ["github.com/sam", " ", "github.com/sam"] });
+  assert.deepEqual(lib.profile, { name: "Sam Lee", email: "sam@example.com", phone: "", location: "Cebu", links: ["github.com/sam"] });
+});

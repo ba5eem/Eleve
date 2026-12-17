@@ -412,5 +412,5 @@ export function restoreFile(library: CareerLibrary, apps: Application[], text: s
 }
 
 /** What Erase everything leaves: an empty library and no opportunities. */
-export const ERASE_CONFIRM = "Erase your library and every opportunity on this device? Save a backup first if you might want them back. This can't be undone.";
+export const ERASE_CONFIRM = "Erase your library, every opportunity, and your sign-in and API key from this device? Save a backup first if you might want them back. This can't be undone.";
 export const erasedLibrary = (): CareerLibrary => emptyLibrary();

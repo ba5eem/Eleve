@@ -11,29 +11,32 @@ import { startOpportunity, useApplications, useOpen, useReady } from "@/app-stat
 import { JobsScreen, OpportunityScreen } from "./Jobs";
 import { LibraryScreen } from "./Library";
 import { StorageAlert } from "./StorageAlert";
+import { BackToSettings, SettingsScreen } from "./Settings";
+import { THEMES } from "@/ui/themes";
 import { LetterScreen, ResumeScreen, usePacket } from "./Packet";
 
 /* The new interface on real data. Its screens follow the approved mockup (src/app/mockup). */
 
-export type Screen = "jobs" | "opportunity" | "resume" | "letter" | "library" | "theme" | "admin";
-// #admin is the owner's screen: reached by its address, with no tab.
-const SCREENS: Screen[] = ["jobs", "opportunity", "resume", "letter", "library", "theme", "admin"];
+export type Screen = "jobs" | "opportunity" | "resume" | "letter" | "library" | "settings" | "signin" | "theme";
+// Settings (the gear in the top bar) leads to Sign in and Theme; none of the three is a tab.
+const SCREENS: Screen[] = ["jobs", "opportunity", "resume", "letter", "library", "settings", "signin", "theme"];
 
 const TABS: (Tab & { key: Screen; label: string })[] = [
   { key: "jobs", label: "Opportunities", short: "Jobs", icon: "opportunity", href: "#" },
   { key: "resume", label: "Resume", short: "Resume", icon: "resume", href: "#resume" },
   { key: "letter", label: "Cover letter", short: "Letter", icon: "letter", href: "#letter" },
   { key: "library", label: "Library", short: "Library", icon: "library", href: "#library" },
-  { key: "theme", label: "Theme", short: "Theme", icon: "theme", href: "#theme" },
 ];
-const HREF: Record<Screen, string> = { jobs: "#", opportunity: "#opportunity", resume: "#resume", letter: "#letter", library: "#library", theme: "#theme", admin: "#admin" };
-const tabOf = (s: Screen): Screen => (s === "opportunity" ? "jobs" : s);
+const HREF: Record<Screen, string> = { jobs: "#", opportunity: "#opportunity", resume: "#resume", letter: "#letter", library: "#library", settings: "#settings", signin: "#signin", theme: "#theme" };
+const tabOf = (s: Screen): Screen => (s === "opportunity" ? "jobs" : s === "signin" || s === "theme" ? "settings" : s);
 
 function useScreen(): [Screen, (s: Screen) => void, (s: Screen) => void] {
   const [screen, setScreen] = useState<Screen>("jobs");
   useEffect(() => {
     const read = () => {
-      const h = location.hash.slice(1) as Screen;
+      const raw = location.hash.slice(1);
+      // #admin was Sign in's old address.
+      const h = (raw === "admin" ? "signin" : raw) as Screen;
       // A posting handed over in the hash is read by useIncoming, which then moves on to #opportunity.
       setScreen(SCREENS.includes(h) ? h : "jobs");
     };
@@ -106,21 +109,15 @@ export function NextApp() {
             Elevé
           </a>
           <nav className="steps" aria-label="Sections">
-            {TABS.filter((t) => t.key !== "theme").map((t) => (
+            {TABS.map((t) => (
               <a key={t.key} {...link(t.key)}>
                 {t.label}
               </a>
             ))}
           </nav>
           <div className="bar__end">
-            {owner.state.kind === "open" && (
-              <a className="bar__theme" {...link("admin")}>
-                <span>Sign in</span>
-              </a>
-            )}
-            <a className="bar__theme" {...link("theme")}>
-              <TabIcon name="theme" />
-              <span>Theme</span>
+            <a className="bar__gear" {...link("settings")} aria-label="Settings">
+              <TabIcon name="settings" />
             </a>
           </div>
         </div>
@@ -150,8 +147,20 @@ export function NextApp() {
             </div>
           </>
         )}
-        <div className="screen" hidden={screen !== "admin"}>
-          {screen === "admin" && (
+        <div className="screen" hidden={screen !== "settings"}>
+          <SettingsScreen
+            signInDetail={owner.state.kind === "open" ? `Signed in as ${owner.state.email}${owner.state.model ? `, ${owner.state.model.label}` : ""}` : "Add your Claude API key for Review with Claude"}
+            themeName={THEMES.find((t) => t.id === theme)?.name ?? "Night Shift"}
+            signInHref={HREF.signin}
+            themeHref={HREF.theme}
+            onGo={go}
+          />
+        </div>
+        <div className="screen" hidden={screen !== "signin"}>
+          <div className="container settings__sub">
+            <BackToSettings href={HREF.settings} onGo={() => go("settings")} />
+          </div>
+          {screen === "signin" && (
             <AdminPanel
               key={owner.state.kind}
               state={owner.state}
@@ -167,6 +176,7 @@ export function NextApp() {
         </div>
         <div className="screen" hidden={screen !== "theme"}>
           <div className="container themes">
+            <BackToSettings href={HREF.settings} onGo={() => go("settings")} />
             <h1>Theme</h1>
             <p className="themes__lead">Pick how Elevé looks. Your resume and cover letter always print on white.</p>
             <ThemePicker theme={theme} onChoose={setTheme} sample={app?.job.title || "Senior Software Engineer"} />

@@ -4,7 +4,7 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
-- **iPhone Settings (owner's request):** a gear at the top right of the bar opens Settings: **Sign in**, **Theme** and **Erase everything**. Theme is no longer a tab, so the tab bar has four tabs. "Owner" is now **Sign in** everywhere people see it (web included), because anyone can add their own Claude API key. Erase everything also removes the sign-in and API key, from Settings and from the Library alike. The web keeps its Theme link for now; moving it behind a gear there too is open.
+- **iPhone Settings (owner's request):** a gear at the top right of the bar opens Settings: **Sign in**, **Theme** and **Erase everything**. Theme is no longer a tab, so the tab bar has four tabs. "Owner" is now **Sign in** everywhere people see it (web included), because anyone can add their own Claude API key. Erase everything also removes the sign-in and API key, from Settings and from the Library alike. The web matches (owner's request): a gear at the right of the top bar, on every width, opens Settings (`#settings`), which leads to Sign in (`#signin`; the old `#admin` address still works) and Theme (`#theme`), each with a link back. The web's tab bar also drops Theme.
 - **iPhone sign-in (I3):** the record is the web's, in the Keychain on this device only. "Remove the key from this browser" reads "Remove the sign-in and key from this phone" on iPhone, because that is what it does (on the web too).
 
 - **iPhone tests run by hand, not on every PR** (owner's request: the macOS jobs slowed PRs down). CI/CD checks the web only; `ios-checks.yml` and the release tour run from the Actions tab, and TestFlight releases (`ios.yml`) still run the checks first.

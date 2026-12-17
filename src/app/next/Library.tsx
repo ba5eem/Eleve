@@ -8,6 +8,7 @@ import { EditLine } from "@/ui/EditLine";
 import { ImportPanel } from "@/ui/ImportPanel";
 import { ItemMenu, ItemSheet } from "@/ui/menus";
 import { useApplications, useCareer, useOpen } from "@/app-state/store";
+import { eraseEverything, useErased } from "@/app-state/erase";
 import {
   addLibraryLine,
   addLibrarySkills,
@@ -15,7 +16,6 @@ import {
   editLibraryLine,
   emptyNote as emptyText,
   ERASE_CONFIRM,
-  erasedLibrary,
   importLibrary,
   libraryAction,
   libraryFilters,
@@ -45,6 +45,9 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
   const replaceLibrary = useCareer((s) => s.replaceLibrary);
   const v = useMemo(() => libraryView(library), [library]);
   const [history, setHistory] = useState<CareerLibrary[]>([]);
+  // Erase everything (here or in Settings) leaves nothing to undo back to.
+  const erased = useErased((s) => s.count);
+  useEffect(() => setHistory([]), [erased]);
   const [filter, setFilter] = useState<Filter>("all");
   const [menu, setMenu] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -126,10 +129,7 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
   };
   const erase = () => {
     setErasing(false);
-    useApplications.getState().clear();
-    useOpen.getState().open(null);
-    replaceLibrary(erasedLibrary());
-    setHistory([]);
+    eraseEverything();
     setToast({ text: "Everything on this device is erased.", undo: false });
   };
 

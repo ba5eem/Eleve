@@ -1,7 +1,7 @@
 "use client";
 
 /** The icons the tab bar and top bar use. */
-export type TabIconName = "opportunity" | "resume" | "letter" | "library" | "theme";
+export type TabIconName = "opportunity" | "resume" | "letter" | "library" | "theme" | "settings";
 
 export function TabIcon({ name }: { name: TabIconName }) {
   const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -32,6 +32,13 @@ export function TabIcon({ name }: { name: TabIconName }) {
         <svg {...common} aria-hidden="true">
           <path d="M5 4h4v16H5zM10 4h4v16h-4z" />
           <path d="m15.5 5.2 3.8-1 3.2 14.6-3.8 1z" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg {...common} aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
         </svg>
       );
     default:

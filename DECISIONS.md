@@ -4,6 +4,11 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
+- **Milestone 2 approved** by the owner.
+- **Opportunities:** pasted, or opened from Borderless ("Open in Elevé"). Owner's answer to open question 1.
+- **No public AI.** An email sign-in for the owner only unlocks a Claude API key field and a "Review with Claude" action. Owner's answer to open question 2. How the sign-in works is open (ARCHITECTURE.md, section 9).
+- **Library setup:** by hand, or by importing the Elevé career content library JSON. Public directions and a JSON Schema will let others use the format. The owner's own file is not imported or copied into the repository. Owner's answer to open question 4.
+
 - **Milestone 1 approved** by the owner.
 - **Design system in `src/ui/`,** scoped under `.ev` and `data-theme`, so it never touches the old app's styles. The mockup uses it as-is; the real screens will too.
 - **Open questions 3 (cover letter) and 5 (fit number) are settled by the approved mockup:** the cover letter is part of the flow, and the number shown is the ATS scan score.
@@ -19,4 +24,4 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 - **Visual direction for the mockup: "Ink".** White paper, black with no hue, one teal that means "backed by your library" or "selected", hairline rules, Instrument Sans (already self-hosted, so no font is fetched from a third party). Up for review in Milestone 2.
 - **No new dependencies.** Drag and drop, long press and menus are built on pointer events, so mouse, touch and keyboard share one model.
 - **Touch model:** a swipe scrolls; press and hold lifts a line; release to see its options, or move to drag it. Desktop: click for options, press and move to drag.
-- **Open:** how opportunities arrive; rules-only vs AI; first-time library setup. See [ROADMAP.md](ROADMAP.md), Milestone 0.
+- **Open:** the admin sign-in method and the Library screen's design (see NEXT.md).

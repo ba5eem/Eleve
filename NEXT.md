@@ -1,5 +1,8 @@
 # Next
 
-**Waiting on the owner:** review Milestone 2: the design system in [docs/DESIGN.md](docs/DESIGN.md) and the mockup at `/mockup/`, which now runs on the shared components in `src/ui/`. The open questions in [DECISIONS.md](DECISIONS.md) still stand and are needed for Milestone 3.
+**Waiting on the owner:** review the Milestone 3 architecture in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and decide:
 
-After approval: Milestone 3, application architecture (data for opportunities and the library, matching, generation, editing operations, persistence, privacy, loading and error states), presented for approval before any implementation.
+1. The admin sign-in: A, a local lock (recommended); B, GitHub login; or C, an email magic link with a server.
+2. The Library screen and the Opportunities list aren't in the approved mockup. Add them to the mockup for approval first (recommended), or design them during Milestone 4.
+
+After approval: Milestone 4, in the order in ARCHITECTURE.md, section 13.

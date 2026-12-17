@@ -6,8 +6,8 @@ The interface is being rebuilt from scratch on top of the existing engine. Backg
 | --- | --- |
 | 0. Repository inspection and planning | Done (findings below) |
 | 1. Interactive mockup | Done, approved 2026-12-17 |
-| 2. Design refinement | **Done, waiting for review** |
-| 3. Application architecture | Not started (needs approval of 2) |
+| 2. Design refinement | Done, approved 2026-12-17 |
+| 3. Application architecture | **Proposed, waiting for review**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | 4. Core implementation | Not started |
 | 5. Testing and polish | Not started |
 
@@ -62,3 +62,13 @@ At `/mockup/` (source: `src/app/mockup/`). Fictional data, no engine, no saving.
 - **Responsive behaviour** checked at seven widths (320 to 1440px): no sideways scrolling on any screen.
 - **Accessibility:** axe (WCAG 2 A and AA plus best practice) is clean on every screen in all seven themes, including scan results. Paper and Glacier's status colours were darkened to pass.
 - **Design system documented** in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Milestone 3: application architecture
+
+Proposed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):
+
+- Static site, no server; the engine runs in a worker; the library and applications live in IndexedDB.
+- Opportunities arrive pasted or from Borderless's "Open in Elevé".
+- The library is built by hand or imported from the Elevé career content library JSON, with its rules kept: ready-only, no automatic employer, one wording per accomplishment, placeholders filled before export. A public format guide and a JSON Schema are published.
+- The new app is built at `/next/` and moves to `/app/` at cutover.
+- Claude review is for the owner only, behind an admin sign-in.

@@ -34,7 +34,9 @@ export function docMenu(doc: Doc, id: string, alts: Alts): MenuSection[] {
     { action: "up", label: "Move up", hint: "Alt ↑", disabled: at.group === 0 && at.index === 0 },
     { action: "down", label: "Move down", hint: "Alt ↓", disabled: at.group === last && at.index === groupLen - 1 },
   );
-  const moveTo = doc.groups.length < 2 ? [] : doc.groups.map((g, i) => ({ action: `to:${i}`, label: g.org })).filter((_, i) => i !== at.group);
+  // Two roles at one employer are told apart by title.
+  const shared = (org: string) => doc.groups.filter((g) => g.org === org).length > 1;
+  const moveTo = doc.groups.length < 2 ? [] : doc.groups.map((g, i) => ({ action: `to:${i}`, label: g.kind === "role" && shared(g.org) && g.title ? `${g.org}, ${g.title}` : g.org })).filter((_, i) => i !== at.group);
   return [{ entries: main }, ...(moveTo.length ? [{ label: "Move to", entries: moveTo }] : []), { entries: [{ action: "remove", label: "Remove", danger: true }] }];
 }
 

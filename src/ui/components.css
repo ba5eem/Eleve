@@ -485,3 +485,27 @@ html, body { overflow-x: clip; }
 .ev .scan.is-done { animation: ev-enter var(--dur-short) var(--ease-out); }
 @keyframes ev-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (max-width: 40rem) { .ev .scan__flag-note { display: none; } }
+
+/* ---- The pasted posting, folded away under the opportunity ---- */
+.ev .opp__posting { margin-top: var(--space-xl); border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-md); }
+.ev .opp__posting summary { cursor: pointer; color: var(--color-ink-2); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.ev .opp__posting p { white-space: pre-wrap; font-size: var(--text-md); margin-top: var(--space-sm); }
+
+/* ---- Long-form guides (the library format) ---- */
+.ev .guide { max-width: 76ch; padding-block: var(--space-xl) var(--space-3xl); color: var(--color-ink-2); line-height: 1.6; }
+.ev .guide h1 { font-size: var(--text-3xl); color: var(--color-ink); margin-bottom: var(--space-md); }
+.ev .guide h2 { font-size: var(--text-xl); color: var(--color-ink); margin: var(--space-2xl) 0 var(--space-sm); }
+.ev .guide p, .ev .guide ul, .ev .guide ol { margin: 0 0 var(--space-md); }
+.ev .guide ol { padding-left: var(--space-lg); }
+.ev .guide ol li + li { margin-top: var(--space-xs); }
+.ev .guide strong { color: var(--color-ink); }
+.ev .guide a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+.ev .guide code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: var(--color-paper-2); border-radius: var(--radius-item); padding: 0 var(--space-3xs); color: var(--color-ink); }
+.ev .guide__code { background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-md); overflow-x: auto; margin: 0 0 var(--space-md); font-size: var(--text-sm); line-height: 1.5; }
+.ev .guide__code code { background: none; padding: 0; }
+.ev .guide__table { overflow-x: auto; margin: 0 0 var(--space-md); }
+.ev .guide table { border-collapse: collapse; font-size: var(--text-sm); min-width: 560px; }
+.ev .guide th, .ev .guide td { text-align: left; vertical-align: top; padding: var(--space-xs) var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.ev .guide th { color: var(--color-ink); }
+.ev .opp__link { margin-top: var(--space-sm); }
+.ev .opp h1 + section, .ev .opp__link + section { margin-top: var(--space-xl); }

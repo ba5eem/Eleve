@@ -77,3 +77,19 @@ Proposed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):
 
 - **Opportunities:** paste a posting, or open a saved one (it shows where it came from, when, and its resume and letter scores). An opened opportunity has a back link.
 - **Library:** filter by status; lines show their status and wordings; the same menu as the documents (Edit, Mark as, Move to a role, Remove, with undo). Lines with no employer get their own section. Skills show as chips. **Import JSON** previews a real file with the engine's importer (counts, statuses, what's left out) and saves nothing.
+
+Owner approved the Library and Opportunities screens and started Milestone 4.
+
+## Milestone 4: the experience on real data (in progress)
+
+At `/next/` (not indexed), with its own saved data, following the approved mockup. Order from docs/ARCHITECTURE.md, section 13:
+
+1. **Done.** State layer and adapter: separate storage keys for `/next/`, `src/app-state/adapt.ts` between the engine's draft and letter and the editor's document, `moveBulletTo` and `moveAchievement` in the engine, and line-level scan notes (`src/lib/engine/scan.ts`). All tested.
+2. **Done.** Opportunities: paste a posting, or arrive from Borderless's Open in Elevé (the posting leaves the address bar once read). The same posting or link opens the saved one instead of a copy. The opportunity screen shows what the engine read: duties, requirements and nice-to-haves marked against your library.
+3. **Part done.** Library: JSON import with preview (into an empty library it becomes the library; otherwise it merges and overwrites nothing; undo puts it back), status changes, edit, move to a role, remove. The format guide (`docs/LIBRARY-FORMAT.md`, also at `/next/library-format/`) and the JSON Schema (`/schema/career-library-1.0.json`) are published. **Next:** typing a library in by hand (profile, roles, lines, summaries, letter paragraphs, skills).
+4. **Done.** Resume on real data: built by the engine in the background, then edit, replace from the library, move, drag between roles, remove and undo. Your first change saves the resume with the opportunity; until then it follows your library.
+5. **Done.** ATS scan on the engine: the ATS text checks for the score, line notes for weak openings, first person in the summary, blanks to fill and required skills missing from the page. The score is saved with the opportunity and shown in the list.
+6. **Done.** Cover letter on real data, with the same flow and its own checks (stock opening, company named, a number, length, a closing ask, blanks).
+7. Export: PDF, Word and plain text, refusing a document with blanks to fill.
+8. Admin lock and Claude review. The screens are shown to the owner before they're built.
+

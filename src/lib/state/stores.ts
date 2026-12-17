@@ -63,9 +63,13 @@ export interface LoadState {
 export interface StoreOptions {
   /** Register a callback that reloads a store when another tab saves its key. */
   onExternalChange?: (key: string, reload: () => void) => void;
+  /** Storage keys, so a second app (the new interface at /next/) keeps its own data. Defaults to CAREER_KEY and APPS_KEY. */
+  keys?: { career: string; apps: string };
 }
 
 export function createStores(storage: AnyStorage, readRaw: (key: string) => Promise<string | null>, options: StoreOptions = {}) {
+  const careerKey = options.keys?.career ?? CAREER_KEY;
+  const appsKey = options.keys?.apps ?? APPS_KEY;
   const useLoad = create<LoadState>()(() => ({ career: false, apps: false }));
   const useCareer = create<CareerState>()(
     persist(
@@ -79,7 +83,7 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
         reset: () => set({ library: emptyLibrary(), migrated: true, migrationNote: null }),
       }),
       {
-        name: CAREER_KEY,
+        name: careerKey,
         // Version 3 added cover letter paragraphs; normalizeLibrary fills them in for older records.
         version: 3,
         migrate: (persisted) => persisted as CareerState,
@@ -109,7 +113,7 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
         clear: () => set({ apps: [] }),
       }),
       {
-        name: APPS_KEY,
+        name: appsKey,
         // Version 3 renamed the statuses; merge() converts older records as they load.
         version: 3,
         migrate: (persisted) => persisted as AppsState,
@@ -155,8 +159,8 @@ export function createStores(storage: AnyStorage, readRaw: (key: string) => Prom
     }
   }
 
-  options.onExternalChange?.(CAREER_KEY, () => void useCareer.persist.rehydrate());
-  options.onExternalChange?.(APPS_KEY, () => void useApplications.persist.rehydrate());
+  options.onExternalChange?.(careerKey, () => void useCareer.persist.rehydrate());
+  options.onExternalChange?.(appsKey, () => void useApplications.persist.rehydrate());
 
   return { useCareer, useApplications, useLoad, migrateIfNeeded };
 }

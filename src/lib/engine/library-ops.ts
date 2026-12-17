@@ -57,6 +57,21 @@ export function removeAchievement(lib: CareerLibrary, id: string): CareerLibrary
   return mapAchievements(lib, (list) => list.filter((a) => a.id !== id));
 }
 
+/** Move a line to a role, a project or the unassigned list, at the end. Unknown ids leave the library as it was. */
+export function moveAchievement(lib: CareerLibrary, id: string, target: Target): CareerLibrary {
+  const found = [...lib.roles.flatMap((r) => r.achievements), ...lib.projects.flatMap((p) => p.achievements), ...lib.loose].find((a) => a.id === id);
+  if (!found) return lib;
+  if (target.kind === "role" && !lib.roles.some((r) => r.id === target.id)) return lib;
+  if (target.kind === "project" && !lib.projects.some((p) => p.id === target.id)) return lib;
+  const without = mapAchievements(lib, (list) => list.filter((a) => a.id !== id));
+  return touch({
+    ...without,
+    roles: without.roles.map((r) => (target.kind === "role" && r.id === target.id ? { ...r, achievements: [...r.achievements, found] } : r)),
+    projects: without.projects.map((p) => (target.kind === "project" && p.id === target.id ? { ...p, achievements: [...p.achievements, found] } : p)),
+    loose: target.kind === "loose" ? [...without.loose, found] : without.loose,
+  });
+}
+
 export function markUsed(lib: CareerLibrary, ids: string[], appId: string): CareerLibrary {
   const set = new Set(ids);
   return mapAchievements(lib, (list) => list.map((a) => (set.has(a.id) && !a.usedIn.includes(appId) ? { ...a, usedIn: [...a.usedIn, appId] } : a)));

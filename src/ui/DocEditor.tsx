@@ -63,6 +63,8 @@ export interface DocEditorProps {
   /** False while the screen is hidden: keyboard shortcuts and open menus stand down. */
   active: boolean;
   onDragging: (d: boolean) => void;
+  /** Called after every change and undo, with the new document. */
+  onChange?: (doc: Doc) => void;
 }
 
 /**
@@ -70,7 +72,7 @@ export interface DocEditorProps {
  * options, edit inline, replace from the library with a preview, drag or
  * use Alt plus arrows to move, undo anything, and scan it.
  */
-export function DocEditor({ id: docId, initial, alts, noun, what, title, currentLabel, plain = false, scan: scanFn, movedMessage, renderBody, onDownload, active, onDragging }: DocEditorProps) {
+export function DocEditor({ id: docId, initial, alts, noun, what, title, currentLabel, plain = false, scan: scanFn, movedMessage, renderBody, onDownload, active, onDragging, onChange }: DocEditorProps) {
   const [doc, setDoc] = useState<Doc>(initial);
   const [history, setHistory] = useState<Doc[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "idle" });
@@ -93,6 +95,14 @@ export function DocEditor({ id: docId, initial, alts, noun, what, title, current
   const flipRef = useRef<Map<string, number> | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const shown = useRef(doc);
+  useEffect(() => {
+    if (shown.current === doc) return;
+    shown.current = doc;
+    onChangeRef.current?.(doc);
+  }, [doc]);
 
   /* ---- change, undo, FLIP ------------------------------------------ */
 

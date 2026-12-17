@@ -98,6 +98,11 @@ export function normalizeApplication(input: unknown, now = Date.now(), skipped?:
   if (typeof input.notes === "string" && input.notes) app.notes = input.notes;
   const letter = normalizeLetter(input.letter);
   if (letter) app.letter = letter;
+  if (isObj(input.scans)) {
+    const scans: NonNullable<Application["scans"]> = {};
+    for (const k of ["resume", "letter"] as const) if (typeof input.scans[k] === "number" && Number.isFinite(input.scans[k])) scans[k] = Math.max(0, Math.min(100, Math.round(input.scans[k] as number)));
+    if (scans.resume !== undefined || scans.letter !== undefined) app.scans = scans;
+  }
   const sent = normalizeSent(input.sent, createdAt);
   if (sent) app.sent = sent;
   else if (input.sent != null && skipped) skipped.count++;

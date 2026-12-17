@@ -66,6 +66,29 @@ export function moveBullet(d: Draft, ownerId: string, bulletId: string, delta: -
   return mapBullets(d, ownerId, (bs) => move(bs, bs.findIndex((b) => b.id === bulletId), delta));
 }
 
+/**
+ * Move a line to position `index` in another role or project (or the same
+ * one), where `index` counts the target's lines without the moved one. A line
+ * that isn't found, or a target that doesn't exist, leaves the draft as it was.
+ */
+export function moveBulletTo(d: Draft, bulletId: string, toOwnerId: string, index: number): Draft {
+  const all = [...d.roles.flatMap((r) => r.bullets), ...d.projects.flatMap((p) => p.bullets)];
+  const bullet = all.find((b) => b.id === bulletId);
+  const exists = d.roles.some((r) => r.roleId === toOwnerId) || d.projects.some((p) => p.projectId === toOwnerId);
+  if (!bullet || !exists) return d;
+  const strip = (bs: DraftBullet[]) => bs.filter((b) => b.id !== bulletId);
+  const put = (bs: DraftBullet[]) => {
+    const list = strip(bs);
+    const at = Math.max(0, Math.min(index, list.length));
+    return [...list.slice(0, at), bullet, ...list.slice(at)];
+  };
+  return {
+    ...d,
+    roles: d.roles.map((r) => ({ ...r, bullets: r.roleId === toOwnerId ? put(r.bullets) : strip(r.bullets) })),
+    projects: d.projects.map((p) => ({ ...p, bullets: p.projectId === toOwnerId ? put(p.bullets) : strip(p.bullets) })),
+  };
+}
+
 /** The user's own rewording. It keeps its link to the library line it started from. */
 export function editBullet(d: Draft, ownerId: string, bulletId: string, text: string): Draft {
   const clean = text.replace(/\s+/g, " ").trim();

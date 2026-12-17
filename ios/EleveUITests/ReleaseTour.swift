@@ -94,3 +94,53 @@ final class ReleaseTour: XCTestCase {
         }
     }
 }
+
+/// The new design while it's being built (`-next`): a screenshot of the
+/// shell in every theme, the Theme screen, the storage alert and a toast,
+/// for comparing with the web at phone width. CI keeps them as an artifact.
+@MainActor
+final class NextTour: XCTestCase {
+    private let themes = ["night-shift", "departures", "blueprint", "island-dusk", "terminal", "paper", "glacier"]
+
+    private func shot(_ name: String, _ args: [String], marker: String, scroll: Int = 0) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next"] + args
+        app.launch()
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch.waitForExistence(timeout: 30)
+        XCTAssertTrue(found, "“\(marker)” didn't show for \(args)")
+        Thread.sleep(forTimeInterval: 0.5)
+        for page in 0...scroll {
+            if page > 0 {
+                app.swipeUp()
+                Thread.sleep(forTimeInterval: 0.6)
+            }
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = page == 0 ? name : "\(name)-\(page + 1)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        app.terminate()
+    }
+
+    func testShell() {
+        for theme in themes {
+            shot("shell-\(theme)", ["-nextTheme", theme, "-nextScreen", "jobs"], marker: "Opportunities")
+        }
+        shot("theme-screen", ["-nextTheme", "night-shift", "-nextScreen", "theme"], marker: "Pick how Elevé looks", scroll: 3)
+        shot("alert-and-toast", ["-nextTheme", "paper", "-nextScreen", "library", "-nextAlert", "-nextToast"], marker: "Download a backup")
+    }
+
+    func testTabsAndThemeChoice() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Opportunities"].waitForExistence(timeout: 30))
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.staticTexts["Resume"].waitForExistence(timeout: 5))
+        app.buttons["Theme"].tap()
+        let paper = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Paper.'")).firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 5))
+        paper.tap()
+        XCTAssertTrue(paper.isSelected)
+    }
+}

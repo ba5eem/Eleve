@@ -1,6 +1,6 @@
 # Next
 
-**Waiting on the owner: iPhone I0 findings** ([docs/IOS-PARITY.md](docs/IOS-PARITY.md), section 7): the six "only one app has it" items, how to reach the owner screen on the phone, and Open in Elevé on the phone. Then I1 starts.
+**iPhone I1 (foundation) is built and waiting on CI.** The owner took every I0 recommendation. The new design runs behind the `-next` launch argument (Xcode: Product, Scheme, Edit Scheme, Run, Arguments; add `-next`, and optionally `-nextScreen theme` or `-nextTheme paper`). The shipped screens are unchanged until I2. Next: check the CI screenshots (artifact `ios-next-screenshots`), then I1 goes to the owner for approval. I2 does not start without it.
 
 **Also open: web Milestone 5.** A pass on your phone (long press, tab bar, downloads in Safari), then sign-off.
 

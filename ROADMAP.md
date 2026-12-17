@@ -116,7 +116,11 @@ Fixed so far:
 Approved by the owner: the iPhone app (SwiftUI, `ios/`) should look and act exactly like the new web app. Same milestone rules, each ending with the owner's approval. The engine stays shared.
 
 - **I0, findings (done, waiting on the owner):** [docs/IOS-PARITY.md](docs/IOS-PARITY.md) compares the apps screen by screen, lists what the iPhone keeps, rebuilds or removes, and asks about the things only one app has.
-- **I1, foundation:** design tokens and seven themes in SwiftUI; the web's document model, adapter, line notes and ATS checks bundled into `engine.js`; the tab bar, Theme screen and storage alert; shared components; CI screenshots.
+- **I1, foundation (built, awaiting approval):** design tokens and seven themes in SwiftUI; the web's document model, adapter, line notes and ATS checks bundled into `engine.js`; the tab bar, Theme screen and storage alert; shared components; CI screenshots.
+  - `Palettes.swift` is generated from `src/ui/tokens.css` by `npm run ios:engine`; CI fails if it is stale.
+  - `src/app-state/editor.ts` holds the editor rules both apps use (document to draft, scans). The web Packet screen now calls it; the iPhone calls the same code in `engine.js`. 117 golden cases cover it.
+  - `EleveUI`: `Ev.swift` (palette, themes, spacing, type), `EvComponents.swift` (icons, tags, buttons, toast, tab bar, theme cards), `EvShell.swift` (top bar, alert, Theme screen, the frame).
+  - Debug builds open the new shell with `-next`; the `NextTour` UI test screenshots it in all seven themes.
 - **I2, screens:** Opportunities and Library, then Resume and Letter (editing, Replace, drag, scan, share sheet).
 - **I3, owner:** sign-in, Keychain key, model list, Review with Claude.
 - **I4, testing and polish:** UI journeys, VoiceOver, Dynamic Type, iPad, side by side with the web.

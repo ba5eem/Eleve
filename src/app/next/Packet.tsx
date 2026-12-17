@@ -1,12 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { analyze, draftToResume, type Application } from "@/lib/engine/application";
+import type { Application } from "@/lib/engine/application";
 import { isLibraryEmpty } from "@/lib/engine/career";
 import type { Generated } from "@/lib/engine/generate";
-import { resumeLineFlags, scanLetter } from "@/lib/engine/scan";
-import { analyzeText } from "@/lib/ats-text";
-import { toPlainText } from "@/lib/export/text";
 import { generatePacket } from "@/lib/generate-client";
 import { reviewDoc, useCanReview } from "@/app-state/owner";
 import { BulletList, DocEditor, type RenderItem } from "@/ui/DocEditor";
@@ -15,7 +12,8 @@ import type { DownloadFormat, ScanResult } from "@/ui/scan";
 // Downloads load their PDF and Word code on first use.
 const exporter = () => import("@/app-state/export");
 import { useApplications, useCareer } from "@/app-state/store";
-import { docToDraft, docToLetter, draftToDoc, letterAlts, letterToDoc, resumeAlts } from "@/app-state/adapt";
+import { letterFromDoc, resumeFromDoc, scanLetterDoc, scanResumeDoc } from "@/app-state/editor";
+import { draftToDoc, letterAlts, letterToDoc, resumeAlts } from "@/app-state/adapt";
 
 /* The resume and the cover letter for the open opportunity, on the engine's data. */
 
@@ -134,22 +132,15 @@ function ResumeEditor({ app, generated, active, onDragging }: { app: Application
   baseRef.current = base;
   const initial = useMemo(() => draftToDoc(baseRef.current), []); // eslint-disable-line react-hooks/exhaustive-deps
   const alts = useMemo(() => resumeAlts(base, generated, library), [base, generated, library]);
-  const job = useMemo(() => analyze(app), [app.job.posting, app.job.title, app.job.company, app.ignored]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onChange = (doc: Doc) => {
-    const draft = docToDraft(doc, baseRef.current, generated.alternatives.pool);
+    const draft = resumeFromDoc(doc, baseRef.current, generated);
     save((a) => ({ ...a, draft }));
   };
   const scan = (doc: Doc): ScanResult => {
-    const draft = docToDraft(doc, baseRef.current, generated.alternatives.pool);
-    const report = analyzeText(toPlainText(draftToResume(draft, library, app)), app.job.posting, app.job.title);
-    save((a) => ({ ...a, scans: { ...a.scans, resume: report.score } }));
-    return {
-      score: report.score,
-      flags: resumeLineFlags(draft, job),
-      checks: report.checks.map((c) => ({ label: c.label, status: c.status, detail: c.detail })),
-      snapshot: doc,
-    };
+    const result = scanResumeDoc(doc, baseRef.current, generated, library, app);
+    save((a) => ({ ...a, scans: { ...a.scans, resume: result.score } }));
+    return result;
   };
 
   return (
@@ -267,16 +258,15 @@ function LetterEditor({ app, generated, active, onDragging }: { app: Application
   baseRef.current = base;
   const initial = useMemo(() => letterToDoc(baseRef.current), []); // eslint-disable-line react-hooks/exhaustive-deps
   const alts = useMemo(() => letterAlts(base, generated), [base, generated]);
-  const job = useMemo(() => analyze(app), [app.job.posting, app.job.title, app.job.company, app.ignored]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onChange = (doc: Doc) => {
-    const letter = docToLetter(doc, baseRef.current, generated.alternatives.letter);
+    const letter = letterFromDoc(doc, baseRef.current, generated);
     save((a) => ({ ...a, letter }));
   };
   const scan = (doc: Doc): ScanResult => {
-    const r = scanLetter(docToLetter(doc, baseRef.current, generated.alternatives.letter), job);
-    save((a) => ({ ...a, scans: { ...a.scans, letter: r.score } }));
-    return { score: r.score, flags: r.flags, checks: r.checks.map(({ label, status, detail }) => ({ label, status, detail })), snapshot: doc };
+    const result = scanLetterDoc(doc, baseRef.current, generated, app);
+    save((a) => ({ ...a, scans: { ...a.scans, letter: result.score } }));
+    return result;
   };
   const p = library.profile;
 

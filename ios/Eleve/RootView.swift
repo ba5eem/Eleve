@@ -7,7 +7,6 @@ struct RootView: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        @Bindable var router = router
         switch store.phase {
         case .loading:
             LaunchView()
@@ -20,7 +19,21 @@ struct RootView: View {
                 Button("Retry") { Task { await store.load() } }
             }
         case .ready:
-            NavigationStack(path: $router.path) {
+            #if DEBUG
+            if NextLaunch.on {
+                NextRoot()
+            } else {
+                classic
+            }
+            #else
+            classic
+            #endif
+        }
+    }
+
+    @ViewBuilder private var classic: some View {
+        @Bindable var router = router
+        NavigationStack(path: $router.path) {
                 HomeView()
                     .keyboardDoneButton()
                     .navigationDestination(for: Route.self) { route in
@@ -37,9 +50,54 @@ struct RootView: View {
                     }
             }
             .tint(Theme.accent)
+    }
+}
+
+#if DEBUG
+/// The new design (docs/IOS-PARITY.md), while it's being built: launch with
+/// `-next`. `-nextScreen theme` opens a tab, `-nextTheme paper` picks a theme,
+/// `-nextAlert` shows the storage alert and `-nextToast` a toast with Undo.
+enum NextLaunch {
+    static var on: Bool { ProcessInfo.processInfo.arguments.contains("-next") }
+
+    static func value(_ flag: String) -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    static func flag(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
+}
+
+struct NextRoot: View {
+    @State private var screen = NextLaunch.value("-nextScreen").flatMap(EvScreen.init(rawValue:)) ?? .jobs
+    @State private var toast = NextLaunch.flag("-nextToast")
+
+    init() {
+        if let theme = NextLaunch.value("-nextTheme"), EvThemeID(rawValue: theme) != nil {
+            UserDefaults.standard.set(theme, forKey: EvThemeID.storageKey)
+        }
+    }
+
+    var body: some View {
+        EvShell(
+            screen: $screen,
+            alert: NextLaunch.flag("-nextAlert")
+                ? EvAlertBanner("Elevé couldn't save your last change. Download a backup so nothing is lost, then try again.", actions: [("Download a backup", {}), ("Dismiss", {})])
+                : nil
+        ) { screen in
+            EvComingSoon(screen)
+        }
+        .overlay(alignment: .bottom) {
+            if toast {
+                EvToast("Removed Senior Engineer at Example Co, with its resume and letter.") { toast = false }
+                    .padding(.horizontal, EvSpace.gutter)
+                    .padding(.bottom, 96)
+            }
         }
     }
 }
+#endif
 
 /// Shown for the few hundred milliseconds the engine takes to start.
 struct LaunchView: View {

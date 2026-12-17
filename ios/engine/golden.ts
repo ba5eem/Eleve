@@ -19,6 +19,9 @@ import { sampleLibrary, SAMPLE_POSTING, PLATFORM_POSTING, LOW_MATCH_POSTING } fr
 import { toHtml } from "../../src/lib/export/html.ts";
 import { toPlainText } from "../../src/lib/export/text.ts";
 import type { CareerLibrary } from "../../src/lib/engine/career.ts";
+import { draftToDoc, letterToDoc, resumeAlts, letterAlts } from "../../src/app-state/adapt.ts";
+import { resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc } from "../../src/app-state/editor.ts";
+import { moveBullet as docMoveBullet, removeBullet as docRemoveBullet, setText as docSetText } from "../../src/ui/doc.ts";
 import { packetEdit, packetEdits, packetGenerate, packetSave, packetView } from "./packet.ts";
 
 export const NOW = Date.UTC(2026, 11, 1, 12);
@@ -38,7 +41,7 @@ interface Case {
   expected: string;
 }
 const cases: Case[] = [];
-const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave } as unknown as Record<string, (...a: unknown[]) => unknown>;
+const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText } as unknown as Record<string, (...a: unknown[]) => unknown>;
 
 /** Run one engine call the way Swift will (JSON in, JSON out) and record it. */
 function run<T>(name: string, fn: keyof typeof fns & string, ...args: unknown[]): T {
@@ -90,6 +93,28 @@ for (const [key, posting] of Object.entries(postings)) {
     const saved = run(`${key}: packet save`, "packetSave", generated, edited, lib, posting, "example.com/jobs/1", null, "applied", "pdf");
     run(`${key}: sent packet view`, "packetView", null, null, lib, posting, saved, null, null);
   }
+}
+
+// The web editor's rules, which the iPhone runs too: document, alternatives, edits and scans.
+for (const [key, posting] of Object.entries(postings)) {
+  type Doc = { singles: Record<string, string>; groups: { id: string; bullets: { id: string }[] }[] };
+  const g = run<{ draft: unknown; letter: unknown }>(`${key}: editor generate`, "generate", posting, lib, { id: `ed-${key}`, now: NOW });
+  const app = run<Application>(`${key}: editor application`, "createApplication", posting, `ed-app-${key}`);
+  const doc = run<Doc>(`${key}: resume document`, "draftToDoc", g.draft);
+  run(`${key}: resume alternatives`, "resumeAlts", g.draft, g, lib);
+  run(`${key}: resume scan`, "scanResumeDoc", doc, g.draft, g, lib, app);
+  const from = doc.groups.find((x) => x.bullets.length);
+  const to = doc.groups.findIndex((x) => x !== from);
+  if (from && to >= 0) {
+    const moved = run<Doc>(`${key}: move a line to another group`, "docMoveBullet", doc, from.bullets[0].id, to, 0);
+    run(`${key}: draft after a move`, "resumeFromDoc", moved, g.draft, g);
+    const removed = run<Doc>(`${key}: remove a line`, "docRemoveBullet", moved, from.bullets[0].id);
+    run(`${key}: scan after edits`, "scanResumeDoc", run<Doc>(`${key}: reword the summary`, "docSetText", removed, "summary", "I helped with things."), g.draft, g, lib, app);
+  }
+  const letter = run<Doc>(`${key}: letter document`, "letterToDoc", g.letter);
+  run(`${key}: letter alternatives`, "letterAlts", g.letter, g);
+  run(`${key}: letter scan`, "scanLetterDoc", letter, g.letter, g, app);
+  run(`${key}: letter after an edit`, "letterFromDoc", letter, g.letter, g);
 }
 
 mkdirSync("ios/EleveKit/Tests/EleveEngineTests/Golden", { recursive: true });

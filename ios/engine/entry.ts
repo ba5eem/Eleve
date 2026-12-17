@@ -21,6 +21,11 @@ import * as samples from "../../src/lib/engine/samples.ts";
 import * as exportText from "../../src/lib/export/text.ts";
 import * as exportHtml from "../../src/lib/export/html.ts";
 import * as packet from "./packet.ts";
+import * as adapt from "../../src/app-state/adapt.ts";
+import * as editor from "../../src/app-state/editor.ts";
+import * as doc from "../../src/ui/doc.ts";
+import * as lineScan from "../../src/lib/engine/scan.ts";
+import { analyzeText } from "../../src/lib/ats-text.ts";
 import { hasNumber } from "../../src/lib/engine/text.ts";
 import { canonicalSkill, skillsIn } from "../../src/lib/engine/skills.ts";
 import { fileBaseName, uid } from "../../src/lib/resume.ts";
@@ -29,7 +34,7 @@ import "./polyfills.ts";
 
 type Fn = (...args: unknown[]) => unknown;
 const api: Record<string, Fn> = {};
-const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml, packet };
+const modules = { application, career, flow, generator, imports, job, libraryOps, matching, migrate, score, exportText, exportHtml, packet, adapt, editor, lineScan };
 for (const [moduleName, mod] of Object.entries(modules)) {
   for (const [name, value] of Object.entries(mod)) {
     if (typeof value !== "function") continue;
@@ -38,6 +43,11 @@ for (const [moduleName, mod] of Object.entries(modules)) {
   }
 }
 
+// The web editor's document model (src/ui/doc.ts), named doc… so its moves don't clash with the draft's.
+for (const [name, value] of Object.entries(doc)) {
+  if (typeof value === "function") api[`doc${name[0].toUpperCase()}${name.slice(1)}`] = value as Fn;
+}
+api.analyzeText = analyzeText as Fn;
 api.sampleLibrary = samples.sampleLibrary as Fn;
 api.samplePostings = () => ({ sample: samples.SAMPLE_POSTING, platform: samples.PLATFORM_POSTING, lowMatch: samples.LOW_MATCH_POSTING });
 api.__setDeterministic = setDeterministic as Fn;

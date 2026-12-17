@@ -12,7 +12,8 @@ import { reviewDoc, useCanReview } from "@/app-state/owner";
 import { BulletList, DocEditor, type RenderItem } from "@/ui/DocEditor";
 import type { Doc } from "@/ui/doc";
 import type { DownloadFormat, ScanResult } from "@/ui/scan";
-import { downloadLetterAs, downloadResumeAs } from "@/app-state/export";
+// Downloads load their PDF and Word code on first use.
+const exporter = () => import("@/app-state/export");
 import { useApplications, useCareer } from "@/app-state/store";
 import { docToDraft, docToLetter, draftToDoc, letterAlts, letterToDoc, resumeAlts } from "@/app-state/adapt";
 
@@ -166,7 +167,7 @@ function ResumeEditor({ app, generated, active, onDragging }: { app: Application
       formats={FORMATS}
       onDownload={(format) => {
         const a = latest(app.id) ?? app;
-        return downloadResumeAs(format, a.draft ?? generated.draft, useCareer.getState().library, a);
+        return exporter().then((x) => x.downloadResumeAs(format, a.draft ?? generated.draft, useCareer.getState().library, a));
       }}
       active={active}
       onDragging={onDragging}
@@ -318,7 +319,7 @@ function LetterEditor({ app, generated, active, onDragging }: { app: Application
       formats={FORMATS}
       onDownload={(format) => {
         const a = latest(app.id) ?? app;
-        return downloadLetterAs(format, a.letter ?? generated.letter, a.draft ?? generated.draft, useCareer.getState().library, a);
+        return exporter().then((x) => x.downloadLetterAs(format, a.letter ?? generated.letter, a.draft ?? generated.draft, useCareer.getState().library, a));
       }}
       active={active}
       onDragging={onDragging}

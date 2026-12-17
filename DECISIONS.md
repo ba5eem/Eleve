@@ -4,6 +4,9 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
+- **Milestone 4 approved** by the owner. Milestone 5 (testing and polish) started.
+- **Downloads and Anthropic's SDK load when first used,** not with the page.
+- **The storage alert offers a backup** (the same format as the current app's backup) when a save fails or another tab changed the data, as the architecture's error table planned.
 - **Milestone 4 started** by the owner, after approving the Library and Opportunities screens.
 - **An untouched resume follows the library.** The engine's pick is shown until your first change; from then the resume is saved with the opportunity and library edits only change what's offered to swap in.
 - **Importing into a library that has content merges.** New lines are added, lines already there are skipped, nothing is overwritten, and undo restores the library as it was. No separate replace option, so an import can't wipe your edits.

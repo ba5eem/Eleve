@@ -569,3 +569,9 @@ html, body { overflow-x: clip; }
 .ev .check { display: flex; gap: var(--space-sm); align-items: flex-start; cursor: pointer; }
 .ev .check input { width: 20px; height: 20px; margin-top: var(--space-3xs); accent-color: var(--color-accent); flex: none; }
 .ev .check .form__hint { display: block; }
+
+/* Storage problems: a strip under the bar, above everything else on the page */
+.ev .alert { background: var(--color-warn-soft); color: var(--color-ink); border-bottom: var(--rule-hair) solid var(--color-warn); }
+.ev .alert__in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); padding-block: var(--space-sm); }
+.ev .alert__in p { flex: 1 1 24rem; margin: 0; font-size: var(--text-sm); }
+.ev .alert__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }

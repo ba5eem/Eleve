@@ -80,7 +80,7 @@ Proposed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):
 
 Owner approved the Library and Opportunities screens and started Milestone 4.
 
-## Milestone 4: the experience on real data (in progress)
+## Milestone 4: the experience on real data (approved)
 
 At `/next/` (not indexed), with its own saved data, following the approved mockup. Order from docs/ARCHITECTURE.md, section 13:
 
@@ -92,4 +92,19 @@ At `/next/` (not indexed), with its own saved data, following the approved mocku
 6. **Done.** Cover letter on real data, with the same flow and its own checks (stock opening, company named, a number, length, a closing ask, blanks).
 7. **Done.** Export: Download PDF after a scan, with Word and plain text beside it, for the resume and the letter. {company} and {role} are filled in; any other blank stops the download and says which. Also from the architecture's states: an empty library sends the Resume and Letter screens to the library, a Borderless link without the posting's text opens the paste box with what came, and a scan that fails says so.
 8. **Done.** Owner sign-in and Claude review at `/next/#admin` (hidden, no tab), as in the approved mockup. Set up once per browser with email and passphrase; the passphrase derives the key (PBKDF2-SHA256, 310,000 rounds) that seals the API key with AES-GCM, and only the sealed key is stored, and only if the owner ticks "Save". The model list comes from Anthropic for that key. Signed in, Review with Claude sends the posting and the document's lines straight from the browser to Anthropic (the one CSP change: `connect-src` adds `https://api.anthropic.com`); its notes mark lines and its wording comes first under Replace. A bad key, a rate limit, no connection, a refusal and an unreadable reply each get their own message. The key is never in a backup or an export.
+
+## Milestone 5: testing and polish (in progress)
+
+Verified on `/next/` with a real library (the owner's file, used locally and never committed) and in Chromium at desktop, tablet and phone sizes:
+
+- **The whole journey:** import, paste or Open in Elevé, opportunity, resume, scan, letter, scan, every download, reload. Works, and edits survive a reload.
+- **Editing and replacing, drag and drop, desktop and phone:** pass, including dragging a line to another role and long press on phones.
+- **Accessibility:** axe (WCAG 2 A and AA plus best practice) finds nothing on any `/next/` screen in the themes checked, the owner screen and the new storage alert (all seven themes).
+- **Edge cases:** a 100,000-character posting (ready in about 2 seconds), a Spanish posting with emoji, a posting with no requirements, unbroken 240-letter words and company names at 320px. None break the layout or throw.
+- **Resume relevance and accuracy:** nothing is invented; every line comes from the library. The closest matches come first. Open points are in NEXT.md.
+
+Fixed so far:
+
+1. **Saving fails (architecture, section 11) was missing on `/next/`.** A storage alert now appears under the bar when a save fails, another tab changed the data, the data is from a newer version, or saved data couldn't be read. It offers a backup download (library and opportunities, never the owner's key) or the kept copy, and Reload.
+2. **First load was 1.2 MB of script.** The Word and PDF code now loads on the first download, and Anthropic's SDK only when the owner uses it: 780 KB.
 

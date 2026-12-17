@@ -10,6 +10,7 @@ import { AdminPanel } from "@/ui/AdminPanel";
 import { startOpportunity, useApplications, useOpen, useReady } from "@/app-state/store";
 import { JobsScreen, OpportunityScreen } from "./Jobs";
 import { LibraryScreen } from "./Library";
+import { StorageAlert } from "./StorageAlert";
 import { LetterScreen, ResumeScreen, usePacket } from "./Packet";
 
 /* The new interface on real data. Its screens follow the approved mockup (src/app/mockup). */
@@ -124,6 +125,7 @@ export function NextApp() {
           </div>
         </div>
       </header>
+      <StorageAlert />
       <main aria-busy={!ready}>
         {!ready ? (
           <div className="container">

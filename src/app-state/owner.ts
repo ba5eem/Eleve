@@ -1,6 +1,6 @@
 "use client";
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { create } from "zustand";
 import type { AdminState, ModelChoice } from "@/ui/AdminPanel";
 import type { Doc } from "@/ui/doc";
@@ -38,11 +38,15 @@ const readStored = () => (typeof localStorage === "undefined" ? null : readRecor
 const write = (r: OwnerRecord) => localStorage.setItem(OWNER_KEY, JSON.stringify(r));
 const stateOf = (s: Session): AdminState => ({ kind: "open", email: s.email, key: s.apiKey ? { end: s.apiKey.slice(-4), remembered: s.remembered } : null, model: s.model });
 
-const client = (apiKey: string) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
+// The SDK is loaded only when the owner talks to Anthropic, so nobody else downloads it.
+type Sdk = typeof Anthropic;
+const sdk = (): Promise<Sdk> => import("@anthropic-ai/sdk").then((m) => m.default);
+const client = (A: Sdk, apiKey: string) => new A({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
 
 /** A message the owner can act on, for whatever went wrong talking to Anthropic. */
-export function problemText(e: unknown): string {
+export function problemText(e: unknown, Anthropic?: Sdk): string {
   if (e instanceof UnreadableReply) return e.message;
+  if (!Anthropic) return typeof navigator !== "undefined" && !navigator.onLine ? "Couldn't reach Anthropic. Check your connection and try again." : "Claude couldn't review this. Try again.";
   if (e instanceof Anthropic.AuthenticationError) return "Anthropic didn't accept this key. Check it in the Anthropic Console and paste it again.";
   if (e instanceof Anthropic.PermissionDeniedError) return "This key isn't allowed to use that. Check its workspace in the Anthropic Console.";
   if (e instanceof Anthropic.NotFoundError) return "Anthropic doesn't offer that model to this key any more. Choose another under Owner.";
@@ -81,12 +85,14 @@ export const useOwner = create<OwnerStore>((set, get) => ({
   loadModels: async (key) => {
     const apiKey = key?.trim() || get().session?.apiKey;
     if (!apiKey) return { error: "Paste your API key first." };
+    let A: Sdk | undefined;
     try {
+      A = await sdk();
       const models: ModelChoice[] = [];
-      for await (const m of client(apiKey).models.list({ limit: 100 })) models.push({ id: m.id, label: m.display_name || m.id });
+      for await (const m of client(A, apiKey).models.list({ limit: 100 })) models.push({ id: m.id, label: m.display_name || m.id });
       return models.length ? { models } : { error: "Anthropic lists no models for this key." };
     } catch (e) {
-      return { error: problemText(e) };
+      return { error: problemText(e, A) };
     }
   },
   saveKey: async (key, model, remember) => {
@@ -121,15 +127,17 @@ export async function reviewDoc(kind: ReviewKind, posting: string, doc: Doc): Pr
   const lines = reviewLines(doc);
   if (!lines.length) return [];
   let res: Anthropic.Message;
+  let A: Sdk | undefined;
   try {
-    res = await client(s.apiKey).messages.create({
+    A = await sdk();
+    res = await client(A, s.apiKey).messages.create({
       model: s.model.id,
       max_tokens: 16000,
       system: REVIEW_SYSTEM,
       messages: [{ role: "user", content: reviewPrompt(kind, posting, doc) }],
     });
   } catch (e) {
-    throw new Error(problemText(e));
+    throw new Error(problemText(e, A));
   }
   if (res.stop_reason === "refusal") throw new Error("Claude declined to review this one. Try again, or choose another model under Owner.");
   const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");

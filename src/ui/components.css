@@ -567,5 +567,5 @@ html, body { overflow-x: clip; }
 .ev .admin__sub { display: block; font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); }
 .ev .form__field select:disabled { color: var(--color-muted); }
 .ev .check { display: flex; gap: var(--space-sm); align-items: flex-start; cursor: pointer; }
-.ev .check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--color-accent); flex: none; }
+.ev .check input { width: 20px; height: 20px; margin-top: var(--space-3xs); accent-color: var(--color-accent); flex: none; }
 .ev .check .form__hint { display: block; }

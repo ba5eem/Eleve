@@ -289,6 +289,117 @@ final class NextTour: XCTestCase {
         XCTAssertTrue(setUp.waitForExistence(timeout: 5))
     }
 
+    private static let posting = "Senior Backend Engineer at Northwind Labs\n\nWhat you'll do:\n- Build and run APIs used by millions\n\nRequirements:\n- 5+ years with Node.js and PostgreSQL\n- Experience leading projects\n\nNice to have:\n- Kubernetes"
+
+    /// Paste the sample posting on the Opportunities screen and wait until it's read.
+    private func readPosting(_ app: XCUIApplication) {
+        let box = app.textViews["Paste a job posting"]
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        box.tap()
+        box.typeText(Self.posting)
+        app.buttons["Read posting"].tap()
+        XCTAssertTrue(app.staticTexts["Your resume is ready"].waitForExistence(timeout: 30))
+    }
+
+    /// Xcode's accessibility audit on every screen: missing labels and traits
+    /// fail the test; contrast, clipped text and small targets are written to
+    /// an attached report to review, since some are judgement calls (a
+    /// deliberately quiet caption, text that wraps rather than clips).
+    func testAccessibilityAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        var report: [String] = []
+        func audit(_ screen: String) throws {
+            Thread.sleep(forTimeInterval: 0.5)
+            try app.performAccessibilityAudit { issue in
+                let line = "\(screen): \(issue.compactDescription). \(issue.element?.label ?? "-") (\(issue.element?.identifier ?? ""))"
+                report.append(line)
+                switch issue.auditType {
+                case .sufficientElementDescription, .trait:
+                    return false
+                default:
+                    return true
+                }
+            }
+        }
+        readPosting(app)
+        try audit("opportunity")
+        app.buttons["Jobs"].tap()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 10))
+        try audit("opportunities")
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.buttons["Run ATS scan"].waitForExistence(timeout: 30))
+        try audit("resume")
+        app.buttons["Run ATS scan"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Score '")).firstMatch.waitForExistence(timeout: 15))
+        try audit("resume-scanned")
+        app.buttons["Letter"].tap()
+        XCTAssertTrue(app.staticTexts["Ready when you are"].waitForExistence(timeout: 15))
+        try audit("letter")
+        app.buttons["Library"].tap()
+        XCTAssertTrue(app.staticTexts["Your library"].waitForExistence(timeout: 15))
+        try audit("library")
+        app.buttons["settings"].tap()
+        XCTAssertTrue(app.buttons["Erase everything"].waitForExistence(timeout: 5))
+        try audit("settings")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in'")).firstMatch.tap()
+        XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 10))
+        try audit("sign-in")
+        let attachment = XCTAttachment(string: report.isEmpty ? "No issues." : report.joined(separator: "\n"))
+        attachment.name = "accessibility-audit"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// The largest text sizes: every screen at Accessibility XL and XXXL, to check nothing is cut off.
+    func testDynamicType() {
+        for size in ["AccessibilityXL", "AccessibilityXXXL"] {
+            let category = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"]
+            shot("type-\(size)-jobs", category + ["-resetData", "-demoSample", "-nextTheme", "paper", "-nextScreen", "jobs"], marker: "Opportunities", scroll: 1)
+            shot("type-\(size)-library", category + ["-resetData", "-demoSample", "-nextTheme", "paper", "-nextScreen", "library"], marker: "Your library", scroll: 2)
+
+            let app = XCUIApplication()
+            app.launchArguments = ["-next"] + category + ["-resetData", "-demoSample", "-nextTheme", "paper", "-nextScreen", "jobs"]
+            app.launch()
+            readPosting(app)
+            snap("type-\(size)-opportunity")
+            app.buttons["Resume"].tap()
+            XCTAssertTrue(app.buttons["Run ATS scan"].waitForExistence(timeout: 30))
+            snap("type-\(size)-resume")
+            app.swipeUp()
+            snap("type-\(size)-resume-2")
+            app.buttons["settings"].tap()
+            XCTAssertTrue(app.buttons["Erase everything"].waitForExistence(timeout: 5))
+            snap("type-\(size)-settings")
+            app.terminate()
+        }
+    }
+
+    /// What you paste stays after the app is closed, and Erase everything in Settings clears it.
+    func testKeepsWorkAndErases() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        readPosting(app)
+        app.terminate()
+        // Relaunch without -resetData: the opportunity and the library are still there.
+        app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Northwind'")).firstMatch.exists)
+        app.buttons["settings"].tap()
+        app.buttons["Erase everything"].tap()
+        XCTAssertTrue(app.staticTexts["Erase everything?"].waitForExistence(timeout: 5))
+        snap("settings-erase")
+        app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["Everything on this device is erased."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Saved"].exists)
+        app.buttons["Library"].tap()
+        XCTAssertTrue(app.staticTexts["Your library"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ready'")).firstMatch.exists)
+    }
+
     private func snap(_ name: String) {
         Thread.sleep(forTimeInterval: 0.5)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

@@ -91,6 +91,8 @@ public enum EvSpace {
     public static let xxl: CGFloat = 64
     /// Side margin on phones (--gutter under 40rem).
     public static let gutter: CGFloat = 16
+    /// Widest reading column on iPad (--doc-width, plus a gutter each side).
+    public static let wideColumn: CGFloat = 820
 }
 
 /// Corner radii (--radius-*).

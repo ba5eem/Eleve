@@ -96,6 +96,9 @@ public struct EvShell<Content: View>: View {
     let onSelect: ((EvScreen) -> Void)?
     let content: (EvScreen) -> Content
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
+    /// Regular width (iPad, or a wide window): tabs in the top bar and a narrower column, as the web on wide screens.
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// `onSelect` runs on every tap of a tab or the wordmark, also on the tab already open.
     public init(screen: Binding<EvScreen>, alert: EvAlertBanner? = nil, onSettings: (() -> Void)? = nil, onSelect: ((EvScreen) -> Void)? = nil, @ViewBuilder content: @escaping (EvScreen) -> Content) {
@@ -116,13 +119,40 @@ public struct EvShell<Content: View>: View {
     public var body: some View {
         let ev = theme.palette
         let tab = Binding(get: { screen.rawValue }, set: { select(EvScreen(rawValue: $0) ?? .jobs) })
+        let wide = sizeClass == .regular
+        // At the accessibility text sizes the four names no longer fit beside the wordmark: keep the floating bar.
+        let topTabs = wide && !typeSize.isAccessibilitySize
         VStack(spacing: 0) {
-            HStack {
-                Text("Elevé")
-                    .evDisplay(EvText.xl)
-                    .foregroundStyle(ev.ink)
-                    .onTapGesture { select(.jobs) }
-                    .accessibilityAddTraits(.isHeader)
+            HStack(spacing: EvSpace.md) {
+                Button { select(.jobs) } label: {
+                    Text("Elevé")
+                        .evDisplay(EvText.xl)
+                        .foregroundStyle(ev.ink)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint("Opens your opportunities")
+                if topTabs {
+                    HStack(spacing: EvSpace.xxs) {
+                        ForEach(EvScreen.allCases, id: \.self) { s in
+                            let on = s == screen
+                            Button { select(s) } label: {
+                                Text(s.title)
+                                    .evFont(EvText.sm, weight: on ? .semibold : .regular)
+                                    .foregroundStyle(on ? ev.ink : ev.muted)
+                                    .padding(.horizontal, EvSpace.sm)
+                                    .frame(minHeight: 40)
+                                    .background(on ? ev.paper3 : .clear, in: RoundedRectangle(cornerRadius: EvRadius.control, style: .continuous))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? [.isSelected] : [])
+                            // Same name as the phone tab, so UI tests and Voice Control find it either way.
+                            .accessibilityIdentifier(s.tab.short)
+                        }
+                    }
+                }
                 Spacer()
                 if let onSettings {
                     Button(action: onSettings) {
@@ -139,19 +169,23 @@ public struct EvShell<Content: View>: View {
                 }
             }
             .padding(.horizontal, EvSpace.gutter)
-            .frame(minHeight: 60)
+            .frame(maxWidth: wide ? 1200 : .infinity, minHeight: 60)
+            .frame(maxWidth: .infinity)
             .overlay(alignment: .bottom) { ev.rule.frame(height: 1) }
             if let alert { alert }
             ScrollView {
                 content(screen)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 104)
+                    .frame(maxWidth: wide ? EvSpace.wideColumn : .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, topTabs ? EvSpace.xxl : 104)
             }
             .id(screen)
         }
         .background(ev.paper.ignoresSafeArea())
         .overlay(alignment: .bottom) {
-            EvTabBar(tabs: EvScreen.allCases.map(\.tab), current: tab).padding(.bottom, EvSpace.sm)
+            if !topTabs {
+                EvTabBar(tabs: EvScreen.allCases.map(\.tab), current: tab).padding(.bottom, EvSpace.sm)
+            }
         }
         .evTheme(theme)
     }

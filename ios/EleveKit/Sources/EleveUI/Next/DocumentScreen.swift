@@ -221,7 +221,7 @@ struct EvScanCardView: View {
                 checksOpen.toggle()
             } label: {
                 HStack(spacing: EvSpace.xs) {
-                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).rotationEffect(.degrees(checksOpen ? 90 : 0))
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).rotationEffect(.degrees(checksOpen ? 90 : 0)).accessibilityHidden(true)
                     Text("All \(card.checks.count) checks").evFont(EvText.sm, weight: .semibold)
                 }
                 .foregroundStyle(ev.ink2)

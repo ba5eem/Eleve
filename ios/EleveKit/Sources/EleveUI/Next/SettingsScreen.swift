@@ -105,7 +105,7 @@ public struct SettingsScreen: View {
                     Text(detail).evFont(EvText.sm).foregroundStyle(ev.ink2).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(ev.muted)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(ev.muted).accessibilityHidden(true)
             }
             .padding(EvSpace.md)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

@@ -115,7 +115,7 @@ export function NextApp() {
           <div className="bar__end">
             {owner.state.kind === "open" && (
               <a className="bar__theme" {...link("admin")}>
-                <span>Owner</span>
+                <span>Sign in</span>
               </a>
             )}
             <a className="bar__theme" {...link("theme")}>

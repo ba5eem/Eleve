@@ -2,54 +2,135 @@ import SwiftUI
 import EleveCore
 
 /*
- * The owner's screen (src/ui/AdminPanel.tsx as a phone sheet), opened by
- * pressing and holding the wordmark: sign in (or set up the sign-in once on
- * this phone), then add a Claude API key and choose a model from the list the
- * key can use. Review with Claude then shows on the Resume and Cover letter
- * screens.
+ * Settings, behind the gear in the top bar: Sign in (anyone can add their own
+ * Claude API key for Review with Claude), Theme, and Erase everything.
+ * Sign in is src/ui/AdminPanel.tsx at phone width.
  */
 
-public struct OwnerScreen: View {
-    let model: OwnerModel
+private enum SettingsPage: Hashable {
+    case signIn, theme
+}
+
+public struct SettingsScreen: View {
+    let owner: OwnerModel
+    let onErase: @MainActor () async -> Void
     let onClose: () -> Void
+    @State private var path: [SettingsPage] = []
+    @State private var erasing = false
+    @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
     @Environment(\.ev) private var ev
 
-    public init(model: OwnerModel, onClose: @escaping () -> Void) {
-        self.model = model
+    public init(owner: OwnerModel, onErase: @escaping @MainActor () async -> Void, onClose: @escaping () -> Void) {
+        self.owner = owner
+        self.onErase = onErase
         self.onClose = onClose
     }
 
+    private var theme: EvThemeID { EvThemeID(rawValue: themeRaw) ?? .standard }
+
     public var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Owner").evDisplay(EvText.lg).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button("Done", action: onClose).buttonStyle(.evQuiet)
-            }
-            .padding(.leading, EvSpace.lg)
-            .padding(.trailing, EvSpace.md)
-            .padding(.top, EvSpace.md)
-            .padding(.bottom, EvSpace.sm)
+        NavigationStack(path: $path) {
             ScrollView {
-                Group {
-                    switch model.state {
-                    case .open:
-                        OwnerClaudeSettings(model: model)
-                            .id("\(model.keyEnd ?? ""):\(model.model?.id ?? "")")
-                    case .setup:
-                        OwnerSignIn(model: model, email: nil)
-                    case .locked(let email):
-                        OwnerSignIn(model: model, email: email)
+                VStack(alignment: .leading, spacing: EvSpace.md) {
+                    row("Sign in", detail: signInDetail, page: .signIn)
+                    row("Theme", detail: theme.name, page: .theme)
+                    VStack(alignment: .leading, spacing: EvSpace.xs) {
+                        Text("Start fresh").evFont(EvText.sm, weight: .semibold).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
+                        Text("Erase your library, every opportunity, and your sign-in and API key from this phone, as if you had never used Elevé.")
+                            .evFont(EvText.sm).foregroundStyle(ev.ink2)
+                        Button("Erase everything") { erasing = true }
+                            .buttonStyle(EvButtonStyle(.danger))
                     }
+                    .padding(.top, EvSpace.md)
                 }
                 .padding(.horizontal, EvSpace.lg)
-                .padding(.bottom, EvSpace.xl)
+                .padding(.vertical, EvSpace.md)
+            }
+            .background(ev.paper)
+            .navigationTitle("Settings")
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", action: onClose).foregroundStyle(ev.accent)
+                }
+            }
+            .navigationDestination(for: SettingsPage.self) { page in
+                Group {
+                    switch page {
+                    case .signIn:
+                        ScrollView {
+                            OwnerPanel(model: owner)
+                                .padding(.horizontal, EvSpace.lg)
+                                .padding(.vertical, EvSpace.md)
+                        }
+                        .navigationTitle("Sign in")
+                    case .theme:
+                        ScrollView {
+                            EvThemeScreen(theme: Binding(get: { theme }, set: { themeRaw = $0.rawValue }))
+                                .padding(.bottom, EvSpace.xl)
+                        }
+                        .navigationTitle("Theme")
+                    }
+                }
+                .background(ev.paper)
+                .toolbarTitleDisplayMode(.inline)
             }
         }
-        .background(ev.paper)
+        .tint(ev.accent)
         .presentationDetents([.large])
         .presentationBackground(ev.paper)
-        .onAppear { model.load() }
+        .onAppear { owner.load() }
+        .sheet(isPresented: $erasing) {
+            EvFormSheet(spec: EvFormSpec(title: "Erase everything?", lead: "Erase your library, every opportunity, and your sign-in and API key from this phone? Save a backup in the Library first if you might want them back. This can't be undone.", submit: "Erase everything", fields: []), danger: true, onSubmit: { _ in
+                erasing = false
+                Task {
+                    await onErase()
+                    onClose()
+                }
+            }, onClose: { erasing = false })
+            .environment(\.ev, ev)
+        }
+    }
+
+    private var signInDetail: String {
+        guard owner.state == .open, let email = owner.email else { return "Add your Claude API key for Review with Claude" }
+        return "Signed in as \(email)" + (owner.model.map { ", \($0.label)" } ?? "")
+    }
+
+    private func row(_ title: String, detail: String, page: SettingsPage) -> some View {
+        NavigationLink(value: page) {
+            HStack(spacing: EvSpace.sm) {
+                VStack(alignment: .leading, spacing: EvSpace.xxxs) {
+                    Text(title).evFont(EvText.md, weight: .semibold).foregroundStyle(ev.ink)
+                    Text(detail).evFont(EvText.sm).foregroundStyle(ev.ink2).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(ev.muted)
+            }
+            .padding(EvSpace.md)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(ev.paper2, in: RoundedRectangle(cornerRadius: EvRadius.card, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: EvRadius.card, style: .continuous).strokeBorder(ev.rule, lineWidth: 1) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Sign in, then the key and model.
+struct OwnerPanel: View {
+    let model: OwnerModel
+
+    var body: some View {
+        switch model.state {
+        case .open:
+            OwnerClaudeSettings(model: model)
+                .id("\(model.keyEnd ?? ""):\(model.model?.id ?? "")")
+        case .setup:
+            OwnerSignIn(model: model, email: nil)
+        case .locked(let email):
+            OwnerSignIn(model: model, email: email)
+        }
     }
 }
 
@@ -160,7 +241,7 @@ private struct OwnerSignIn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: EvSpace.md) {
-            Text(setup ? "Set up the owner's sign-in for this phone. Then you can add your Claude API key." : "Sign in to use Review with Claude.")
+            Text(setup ? "Set up a sign-in for this phone, then add your Claude API key. Review with Claude uses your key, and requests go from this phone straight to Anthropic." : "Sign in to use Review with Claude.")
                 .evFont(EvText.md).foregroundStyle(ev.ink2)
             OwnerField(label: "Email", kind: .email, text: clearing($typedEmail), focus: $focus, tag: .email)
             OwnerField(label: "Passphrase", hint: setup ? "At least 12 characters. It can't be recovered." : nil, kind: setup ? .newPassword : .password, text: clearing($pass), focus: $focus, tag: .pass)

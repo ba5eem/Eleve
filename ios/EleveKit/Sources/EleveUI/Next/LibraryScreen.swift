@@ -20,7 +20,7 @@ struct JSONFile: FileDocument {
     }
 }
 
-private let eraseConfirm = "Erase your library and every opportunity on this device? Save a backup first if you might want them back. This can't be undone."
+private let eraseConfirm = "Erase your library, every opportunity, and your sign-in and API key from this phone? Save a backup first if you might want them back. This can't be undone."
 private let partLabel = ["opening": "Opening", "body": "Body", "closing": "Closing"]
 
 public struct LibraryScreen: View {

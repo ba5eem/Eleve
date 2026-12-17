@@ -7,9 +7,9 @@ import SwiftUI
  * the shell runs only with the `-next` launch argument.
  */
 
-/// The five tabs, in the web's order.
+/// The four tabs, in the web's order. Theme is in Settings (the gear), not a tab.
 public enum EvScreen: String, CaseIterable, Sendable {
-    case jobs, resume, letter, library, theme
+    case jobs, resume, letter, library
 
     public var tab: EvTab {
         switch self {
@@ -17,7 +17,6 @@ public enum EvScreen: String, CaseIterable, Sendable {
         case .resume: EvTab(id: rawValue, short: "Resume", icon: .resume)
         case .letter: EvTab(id: rawValue, short: "Letter", icon: .letter)
         case .library: EvTab(id: rawValue, short: "Library", icon: .library)
-        case .theme: EvTab(id: rawValue, short: "Theme", icon: .theme)
         }
     }
 
@@ -28,7 +27,6 @@ public enum EvScreen: String, CaseIterable, Sendable {
         case .resume: "Resume"
         case .letter: "Cover letter"
         case .library: "Library"
-        case .theme: "Theme"
         }
     }
 }
@@ -68,14 +66,11 @@ public struct EvAlertBanner: View {
 public struct EvThemeScreen: View {
     @Binding var theme: EvThemeID
     let sample: String
-    /// Opens the owner's screen; without it, the link isn't shown.
-    let onOwner: (() -> Void)?
     @Environment(\.ev) private var ev
 
-    public init(theme: Binding<EvThemeID>, sample: String = "Senior Software Engineer", onOwner: (() -> Void)? = nil) {
+    public init(theme: Binding<EvThemeID>, sample: String = "Senior Software Engineer") {
         _theme = theme
         self.sample = sample
-        self.onOwner = onOwner
     }
 
     public var body: some View {
@@ -85,12 +80,6 @@ public struct EvThemeScreen: View {
                 .evFont(EvText.md).foregroundStyle(ev.muted)
             ForEach(EvThemeID.allCases) { id in
                 EvThemeCard(theme: id, on: id == theme, sample: sample) { theme = id }
-            }
-            if let onOwner {
-                Button("Owner sign-in", action: onOwner)
-                    .buttonStyle(.evQuiet)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityHint("Sign in to use Review with Claude")
             }
         }
         .padding(.horizontal, EvSpace.gutter)
@@ -102,19 +91,17 @@ public struct EvThemeScreen: View {
 public struct EvShell<Content: View>: View {
     @Binding var screen: EvScreen
     let alert: EvAlertBanner?
-    let onWordmarkHold: (() -> Void)?
-    /// Show an Owner link in the bar (once the owner is signed in, as on the web).
-    let ownerLink: Bool
+    /// Opens Settings (the gear in the top bar); without it, no gear.
+    let onSettings: (() -> Void)?
     let onSelect: ((EvScreen) -> Void)?
     let content: (EvScreen) -> Content
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
     /// `onSelect` runs on every tap of a tab or the wordmark, also on the tab already open.
-    public init(screen: Binding<EvScreen>, alert: EvAlertBanner? = nil, onWordmarkHold: (() -> Void)? = nil, ownerLink: Bool = false, onSelect: ((EvScreen) -> Void)? = nil, @ViewBuilder content: @escaping (EvScreen) -> Content) {
+    public init(screen: Binding<EvScreen>, alert: EvAlertBanner? = nil, onSettings: (() -> Void)? = nil, onSelect: ((EvScreen) -> Void)? = nil, @ViewBuilder content: @escaping (EvScreen) -> Content) {
         _screen = screen
         self.alert = alert
-        self.onWordmarkHold = onWordmarkHold
-        self.ownerLink = ownerLink
+        self.onSettings = onSettings
         self.onSelect = onSelect
         self.content = content
     }
@@ -134,19 +121,21 @@ public struct EvShell<Content: View>: View {
                 Text("Elevé")
                     .evDisplay(EvText.xl)
                     .foregroundStyle(ev.ink)
-                    // One gesture for both, so the tap can't swallow the hold.
-                    .gesture(
-                        LongPressGesture(minimumDuration: 0.6).onEnded { _ in onWordmarkHold?() }
-                            .exclusively(before: TapGesture().onEnded { select(.jobs) })
-                    )
+                    .onTapGesture { select(.jobs) }
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityAction(named: "Owner") { onWordmarkHold?() }
                 Spacer()
-                if ownerLink, let onWordmarkHold {
-                    Button("Owner", action: onWordmarkHold)
-                        .evFont(EvText.sm, weight: .semibold)
-                        .foregroundStyle(ev.ink2)
-                        .frame(minHeight: 44)
+                if let onSettings {
+                    Button(action: onSettings) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 20, weight: .regular))
+                            .foregroundStyle(ev.ink2)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, -EvSpace.xs)
+                    .accessibilityLabel("Settings")
+                    .accessibilityIdentifier("settings")
                 }
             }
             .padding(.horizontal, EvSpace.gutter)
@@ -154,13 +143,7 @@ public struct EvShell<Content: View>: View {
             .overlay(alignment: .bottom) { ev.rule.frame(height: 1) }
             if let alert { alert }
             ScrollView {
-                Group {
-                    if screen == .theme {
-                        EvThemeScreen(theme: Binding(get: { theme }, set: { themeRaw = $0.rawValue }), onOwner: onWordmarkHold)
-                    } else {
-                        content(screen)
-                    }
-                }
+                content(screen)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 104)
             }

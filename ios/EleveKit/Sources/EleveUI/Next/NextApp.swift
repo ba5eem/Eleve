@@ -4,7 +4,7 @@ import EleveCore
 /// The new app: the shell, its screens and the toast (src/app/next/NextApp.tsx).
 public struct NextApp: View {
     @State private var model: NextModel
-    @State private var showingOwner = false
+    @State private var showingSettings = false
     private let alert: EvAlertBanner?
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
@@ -17,9 +17,7 @@ public struct NextApp: View {
     }
 
     public var body: some View {
-        // The owner's screen: press and hold the wordmark, or Owner sign-in on the Theme tab;
-        // once signed in, an Owner link in the bar too, as on the web.
-        EvShell(screen: $model.screen, alert: alert, onWordmarkHold: { showingOwner = true }, ownerLink: model.owner.state == .open, onSelect: { picked in
+        EvShell(screen: $model.screen, alert: alert, onSettings: { showingSettings = true }, onSelect: { picked in
             if picked == .jobs { model.showingOpportunity = false }
         }) { screen in
             switch screen {
@@ -35,13 +33,11 @@ public struct NextApp: View {
                 DocumentScreen(model: model.letter, next: model)
             case .library:
                 LibraryScreen(model: model.library)
-            default:
-                EvComingSoon(screen)
             }
         }
         .overlay(alignment: .bottom) { toast.evTheme(EvThemeID(rawValue: themeRaw) ?? .standard) }
-        .sheet(isPresented: $showingOwner) {
-            OwnerScreen(model: model.owner) { showingOwner = false }
+        .sheet(isPresented: $showingSettings) {
+            SettingsScreen(owner: model.owner, onErase: { await model.library.eraseEverything() }, onClose: { showingSettings = false })
                 .evTheme(EvThemeID(rawValue: themeRaw) ?? .standard)
         }
         .task {

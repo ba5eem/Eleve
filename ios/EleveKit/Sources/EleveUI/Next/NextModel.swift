@@ -114,6 +114,7 @@ public final class NextModel {
         letter = DocumentModel(kind: .letter, store: store)
         owner = OwnerModel(store: store)
         openID = UserDefaults.standard.string(forKey: Self.openKey)
+        library.onErased = { [weak self] in self?.owner.forget() }
         library.onToast = { [weak self] text, undo in self?.toast = .changed(text, undo: undo) }
         for doc in [resume, letter] {
             let kind = doc.kind

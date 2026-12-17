@@ -43,7 +43,7 @@ export function AdminPanel({
 }) {
   return (
     <div className="container admin">
-      <h1>Owner</h1>
+      <h1>Sign in</h1>
       {state.kind === "open" ? (
         <ClaudeSettings key={`${state.key?.end ?? ""}:${state.model?.id ?? ""}`} state={state} onLoadModels={onLoadModels} onSaveKey={onSaveKey} onSignOut={onSignOut} onForget={onForget} />
       ) : (
@@ -84,7 +84,7 @@ function SignIn({ state, onSetup, onUnlock, onForget }: { state: Exclude<AdminSt
         if (err) setProblem(err);
       }}
     >
-      <p className="lib__lead">{setup ? "Set up the owner's sign-in for this browser. Then you can add your Claude API key." : "Sign in to use Review with Claude."}</p>
+      <p className="lib__lead">{setup ? "Set up a sign-in for this browser, then add your Claude API key. Review with Claude uses your key." : "Sign in to use Review with Claude."}</p>
       <div className="form">
         <div className="form__field">
           <label htmlFor={`${id}-email`}>Email</label>

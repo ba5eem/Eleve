@@ -126,7 +126,6 @@ final class NextTour: XCTestCase {
         for theme in themes {
             shot("shell-\(theme)", ["-nextTheme", theme, "-nextScreen", "jobs"], marker: "Opportunities")
         }
-        shot("theme-screen", ["-nextTheme", "night-shift", "-nextScreen", "theme"], marker: "Pick how Elevé looks", scroll: 3)
         shot("alert", ["-nextTheme", "paper", "-nextScreen", "library", "-nextAlert"], marker: "Download a backup")
     }
 
@@ -138,7 +137,10 @@ final class NextTour: XCTestCase {
         app.buttons["Resume"].tap()
         // "Resume" with nothing open, or the open opportunity's resume.
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == 'Resume' OR label BEGINSWITH 'Your resume'")).firstMatch.waitForExistence(timeout: 10))
-        app.buttons["Theme"].tap()
+        app.buttons["settings"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Theme'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Pick how Elevé looks. Your resume and cover letter always print on white."].waitForExistence(timeout: 5))
+        snap("settings-theme")
         let paper = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Paper.'")).firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
         paper.tap()
@@ -255,23 +257,23 @@ final class NextTour: XCTestCase {
         snap("letter-2")
     }
 
-    /// Press and hold the wordmark for the owner's screen, set up a sign-in, and reach the key step (no network).
-    func testOwner() {
+    /// Settings (the gear), then Sign in: set up a sign-in, reach the key step (no network), sign out and start over.
+    func testSettingsAndSignIn() {
         let app = XCUIApplication()
         app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
         app.launch()
-        let themeTab = app.buttons["Theme"]
-        XCTAssertTrue(themeTab.waitForExistence(timeout: 30))
-        themeTab.tap()
-        let ownerLink = app.buttons["Owner sign-in"]
-        for _ in 0..<6 where !ownerLink.isHittable { app.swipeUp() }
-        ownerLink.tap()
+        let gear = app.buttons["settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 30))
+        gear.tap()
+        XCTAssertTrue(app.buttons["Erase everything"].waitForExistence(timeout: 5))
+        snap("settings")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in'")).firstMatch.tap()
         // The Keychain outlives a reinstall: start over if an earlier run set one up.
         let startOver = app.buttons["Forgot the passphrase? Start over"]
         if startOver.waitForExistence(timeout: 3) { startOver.tap() }
         let setUp = app.buttons["Set up and sign in"]
         XCTAssertTrue(setUp.waitForExistence(timeout: 10))
-        snap("owner-setup")
+        snap("sign-in-setup")
         app.textFields["Email"].tap()
         app.textFields["Email"].typeText("owner@example.com")
         app.secureTextFields["Passphrase"].tap()
@@ -280,7 +282,7 @@ final class NextTour: XCTestCase {
         app.secureTextFields["Passphrase again"].typeText("correct horse battery")
         setUp.tap()
         XCTAssertTrue(app.buttons["Load models"].waitForExistence(timeout: 15))
-        snap("owner-key")
+        snap("sign-in-key")
         app.buttons["Sign out"].tap()
         XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
         app.buttons["Forgot the passphrase? Start over"].tap()

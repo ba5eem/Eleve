@@ -278,6 +278,9 @@ public final class LibraryModel {
         }
     }
 
+    /// Runs after Erase everything, to remove what isn't in the store (the sign-in and API key).
+    var onErased: () -> Void = {}
+
     public func eraseEverything() async {
         do {
             try await store.startFresh()
@@ -285,6 +288,7 @@ public final class LibraryModel {
             return onToast("Elevé couldn't erase everything. Try again.", false)
         }
         history = []
+        onErased()
         await refresh()
         onToast("Everything on this device is erased.", false)
     }

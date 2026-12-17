@@ -93,7 +93,7 @@ export function problemMessage(kind: ProblemKind, status?: number): string {
     case "permission":
       return "This key isn't allowed to use that. Check its workspace in the Anthropic Console.";
     case "notFound":
-      return "Anthropic doesn't offer that model to this key any more. Choose another under Owner.";
+      return "Anthropic doesn't offer that model to this key any more. Choose another under Sign in.";
     case "rateLimit":
       return "Anthropic says too many requests right now. Wait a minute and try again.";
     case "connection":
@@ -101,9 +101,9 @@ export function problemMessage(kind: ProblemKind, status?: number): string {
     case "server":
       return "Anthropic had a problem. Try again in a minute.";
     case "refused":
-      return `Anthropic refused the request${status ? ` (${status})` : ""}. Try again, or choose another model under Owner.`;
+      return `Anthropic refused the request${status ? ` (${status})` : ""}. Try again, or choose another model under Sign in.`;
     case "declined":
-      return "Claude declined to review this one. Try again, or choose another model under Owner.";
+      return "Claude declined to review this one. Try again, or choose another model under Sign in.";
     case "unreadable":
       return new UnreadableReply().message;
     case "noModels":

@@ -4,7 +4,8 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
-- **iPhone owner screen (I3):** opened from **Owner sign-in** at the bottom of the Theme tab, or by pressing and holding the wordmark (VoiceOver: the "Owner" action). Once signed in, an Owner link shows in the top bar, as on the web. The press and hold alone was too hard to find (owner's feedback). The sign-in record is the web's, in the Keychain on this device only. "Remove the key from this browser" reads "Remove the sign-in and key from this phone" on iPhone, because that is what it does (on the web too). Up for the owner's review.
+- **iPhone Settings (owner's request):** a gear at the top right of the bar opens Settings: **Sign in**, **Theme** and **Erase everything**. Theme is no longer a tab, so the tab bar has four tabs. "Owner" is now **Sign in** everywhere people see it (web included), because anyone can add their own Claude API key. Erase everything also removes the sign-in and API key, from Settings and from the Library alike. The web keeps its Theme link for now; moving it behind a gear there too is open.
+- **iPhone sign-in (I3):** the record is the web's, in the Keychain on this device only. "Remove the key from this browser" reads "Remove the sign-in and key from this phone" on iPhone, because that is what it does (on the web too).
 
 - **iPhone tests run by hand, not on every PR** (owner's request: the macOS jobs slowed PRs down). CI/CD checks the web only; `ios-checks.yml` and the release tour run from the Actions tab, and TestFlight releases (`ios.yml`) still run the checks first.
 - **iPhone Resume and Letter (I2c):** a tap opens a line's options, and press and hold starts a drag, using the system's drag and drop. The web on phones uses press and hold for both; on iPhone a tap is the expected way to open something, and the system drag gives the lift, haptics and auto-scroll for free. Up for the owner's review.

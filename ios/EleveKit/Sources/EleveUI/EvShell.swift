@@ -68,11 +68,14 @@ public struct EvAlertBanner: View {
 public struct EvThemeScreen: View {
     @Binding var theme: EvThemeID
     let sample: String
+    /// Opens the owner's screen; without it, the link isn't shown.
+    let onOwner: (() -> Void)?
     @Environment(\.ev) private var ev
 
-    public init(theme: Binding<EvThemeID>, sample: String = "Senior Software Engineer") {
+    public init(theme: Binding<EvThemeID>, sample: String = "Senior Software Engineer", onOwner: (() -> Void)? = nil) {
         _theme = theme
         self.sample = sample
+        self.onOwner = onOwner
     }
 
     public var body: some View {
@@ -82,6 +85,12 @@ public struct EvThemeScreen: View {
                 .evFont(EvText.md).foregroundStyle(ev.muted)
             ForEach(EvThemeID.allCases) { id in
                 EvThemeCard(theme: id, on: id == theme, sample: sample) { theme = id }
+            }
+            if let onOwner {
+                Button("Owner sign-in", action: onOwner)
+                    .buttonStyle(.evQuiet)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHint("Sign in to use Review with Claude")
             }
         }
         .padding(.horizontal, EvSpace.gutter)
@@ -94,15 +103,18 @@ public struct EvShell<Content: View>: View {
     @Binding var screen: EvScreen
     let alert: EvAlertBanner?
     let onWordmarkHold: (() -> Void)?
+    /// Show an Owner link in the bar (once the owner is signed in, as on the web).
+    let ownerLink: Bool
     let onSelect: ((EvScreen) -> Void)?
     let content: (EvScreen) -> Content
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
     /// `onSelect` runs on every tap of a tab or the wordmark, also on the tab already open.
-    public init(screen: Binding<EvScreen>, alert: EvAlertBanner? = nil, onWordmarkHold: (() -> Void)? = nil, onSelect: ((EvScreen) -> Void)? = nil, @ViewBuilder content: @escaping (EvScreen) -> Content) {
+    public init(screen: Binding<EvScreen>, alert: EvAlertBanner? = nil, onWordmarkHold: (() -> Void)? = nil, ownerLink: Bool = false, onSelect: ((EvScreen) -> Void)? = nil, @ViewBuilder content: @escaping (EvScreen) -> Content) {
         _screen = screen
         self.alert = alert
         self.onWordmarkHold = onWordmarkHold
+        self.ownerLink = ownerLink
         self.onSelect = onSelect
         self.content = content
     }
@@ -122,11 +134,20 @@ public struct EvShell<Content: View>: View {
                 Text("Elevé")
                     .evDisplay(EvText.xl)
                     .foregroundStyle(ev.ink)
-                    .onTapGesture { select(.jobs) }
-                    .onLongPressGesture { onWordmarkHold?() }
+                    // One gesture for both, so the tap can't swallow the hold.
+                    .gesture(
+                        LongPressGesture(minimumDuration: 0.6).onEnded { _ in onWordmarkHold?() }
+                            .exclusively(before: TapGesture().onEnded { select(.jobs) })
+                    )
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityAction(named: "Owner") { onWordmarkHold?() }
                 Spacer()
+                if ownerLink, let onWordmarkHold {
+                    Button("Owner", action: onWordmarkHold)
+                        .evFont(EvText.sm, weight: .semibold)
+                        .foregroundStyle(ev.ink2)
+                        .frame(minHeight: 44)
+                }
             }
             .padding(.horizontal, EvSpace.gutter)
             .frame(minHeight: 60)
@@ -135,7 +156,7 @@ public struct EvShell<Content: View>: View {
             ScrollView {
                 Group {
                     if screen == .theme {
-                        EvThemeScreen(theme: Binding(get: { theme }, set: { themeRaw = $0.rawValue }))
+                        EvThemeScreen(theme: Binding(get: { theme }, set: { themeRaw = $0.rawValue }), onOwner: onWordmarkHold)
                     } else {
                         content(screen)
                     }

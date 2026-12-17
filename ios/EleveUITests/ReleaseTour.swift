@@ -260,9 +260,12 @@ final class NextTour: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
         app.launch()
-        let wordmark = app.staticTexts["Elevé"]
-        XCTAssertTrue(wordmark.waitForExistence(timeout: 30))
-        wordmark.press(forDuration: 1.2)
+        let themeTab = app.buttons["Theme"]
+        XCTAssertTrue(themeTab.waitForExistence(timeout: 30))
+        themeTab.tap()
+        let ownerLink = app.buttons["Owner sign-in"]
+        for _ in 0..<6 where !ownerLink.isHittable { app.swipeUp() }
+        ownerLink.tap()
         // The Keychain outlives a reinstall: start over if an earlier run set one up.
         let startOver = app.buttons["Forgot the passphrase? Start over"]
         if startOver.waitForExistence(timeout: 3) { startOver.tap() }

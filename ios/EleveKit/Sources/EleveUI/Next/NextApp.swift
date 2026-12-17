@@ -17,8 +17,9 @@ public struct NextApp: View {
     }
 
     public var body: some View {
-        // Press and hold the wordmark for the owner's screen, as on the web's hidden Owner page.
-        EvShell(screen: $model.screen, alert: alert, onWordmarkHold: { showingOwner = true }, onSelect: { picked in
+        // The owner's screen: press and hold the wordmark, or Owner sign-in on the Theme tab;
+        // once signed in, an Owner link in the bar too, as on the web.
+        EvShell(screen: $model.screen, alert: alert, onWordmarkHold: { showingOwner = true }, ownerLink: model.owner.state == .open, onSelect: { picked in
             if picked == .jobs { model.showingOpportunity = false }
         }) { screen in
             switch screen {

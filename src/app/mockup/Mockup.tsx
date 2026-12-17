@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BulletList, DocEditor, useNarrow, type RenderItem } from "@/ui/DocEditor";
 import type { Doc } from "@/ui/doc";
-import { AdminPanel, type AdminState } from "@/ui/AdminPanel";
+import { AdminPanel, type AdminState, type ModelChoice } from "@/ui/AdminPanel";
 import type { ReviewNote } from "@/ui/scan";
 import { TabBar, TabIcon, type Tab } from "@/ui/TabBar";
 import { ThemePicker, useTheme } from "@/ui/ThemePicker";
@@ -24,8 +24,15 @@ const TABS: (Tab & { key: Screen; label: string })[] = [
   { key: "theme", label: "Theme", short: "Theme", icon: "theme", href: "#theme" },
 ];
 const HREF: Record<Screen, string> = { jobs: "#", opportunity: "#opportunity", resume: "#resume", letter: "#letter", library: "#library", theme: "#theme", admin: "#admin" };
-/** Which tab is lit for a screen: an opened opportunity belongs to Opportunities; the owner's screen has no tab. */
-const tabOf = (s: Screen): Screen => (s === "opportunity" ? "jobs" : s === "admin" ? "theme" : s);
+/** Which tab is lit for a screen: an opened opportunity belongs to Opportunities. The owner's screen has no tab. */
+const tabOf = (s: Screen): Screen => (s === "opportunity" ? "jobs" : s);
+
+/** Stand-ins for the list Anthropic returns for a key. */
+const SAMPLE_MODELS: ModelChoice[] = [
+  { id: "sample-1", label: "Sample model: most capable" },
+  { id: "sample-2", label: "Sample model: balanced" },
+  { id: "sample-3", label: "Sample model: fastest" },
+];
 
 /* The owner's Claude review, simulated: fixed notes on sample lines, after a pause. */
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -71,7 +78,10 @@ export function Mockup() {
   const [dragging, setDragging] = useState(false);
   const narrow = useNarrow();
   const [admin, setAdmin] = useState<AdminState>({ kind: "setup" });
-  const owner = admin.kind === "open";
+  const owner = admin.kind === "open" && !!admin.key && !!admin.model;
+  // What the mockup "remembers" between sign-ins, in memory only.
+  const savedKey = useRef<{ end: string; remembered: boolean } | null>(null);
+  const savedModel = useRef<ModelChoice | null>(null);
   const link = (s: Screen) => ({
     href: HREF[s],
     "aria-current": tabOf(screen) === s ? ("page" as const) : undefined,
@@ -96,7 +106,7 @@ export function Mockup() {
           </nav>
           <div className="bar__end">
             <span className="tag tag--out bar__note">Mockup with sample data</span>
-            {owner && (
+            {admin.kind === "open" && (
               <a className="bar__theme" {...link("admin")}>
                 <span>Owner</span>
               </a>
@@ -159,20 +169,36 @@ export function Mockup() {
           <AdminPanel
             key={admin.kind}
             state={admin}
-            note="Mockup: nothing is saved or sent. Any email and passphrase work; the review is simulated with fixed notes."
+            note="Mockup: nothing is saved or sent. Any email and passphrase sign in (except the passphrase “wrong”). Any key starting with sk-ant- loads three sample models; in the app the list comes from Anthropic, so it's always current. The review is simulated."
             onSetup={async (v) => {
               await wait(500);
-              setAdmin({ kind: "open", email: v.email, keyEnd: v.key.slice(-4), model: v.model });
+              setAdmin({ kind: "open", email: v.email, key: null, model: null });
               return null;
             }}
             onUnlock={async (v) => {
               await wait(500);
-              if (v.passphrase === "wrong") return "That passphrase doesn't unlock the key on this device.";
-              setAdmin({ kind: "open", email: v.email, keyEnd: "x7Qa", model: "(as set up)" });
+              if (v.passphrase === "wrong") return "That passphrase doesn't unlock this browser's sign-in.";
+              setAdmin({ kind: "open", email: v.email, key: savedKey.current, model: savedKey.current ? savedModel.current : null });
+              return null;
+            }}
+            onLoadModels={async (k) => {
+              await wait(700);
+              if (k && !k.startsWith("sk-ant-")) return { error: "Anthropic didn't accept this key. Check it in the Anthropic Console and paste it again." };
+              return { models: SAMPLE_MODELS };
+            }}
+            onSaveKey={async (v) => {
+              await wait(400);
+              const key = v.key ? { end: v.key.slice(-4), remembered: v.remember } : admin.kind === "open" && admin.key ? { ...admin.key, remembered: v.remember } : null;
+              savedKey.current = key?.remembered ? key : null;
+              savedModel.current = v.model;
+              setAdmin((a) => (a.kind === "open" ? { ...a, key, model: v.model } : a));
               return null;
             }}
             onSignOut={() => setAdmin((a) => ({ kind: "locked", email: a.kind === "open" ? a.email : "" }))}
-            onForget={() => setAdmin({ kind: "setup" })}
+            onForget={() => {
+              savedKey.current = null;
+              setAdmin({ kind: "setup" });
+            }}
           />
         </div>
         <div className="screen" hidden={screen !== "theme"}>

@@ -561,3 +561,11 @@ html, body { overflow-x: clip; }
 .ev .admin__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-lg); }
 .ev .admin__note { margin-top: var(--space-xl); color: var(--color-muted); font-size: var(--text-sm); }
 @media (max-width: 40rem) { .ev .admin__facts { grid-template-columns: minmax(0, 1fr); } }
+.ev .form--single { grid-template-columns: minmax(0, 1fr); }
+.ev .admin__inline { display: flex; gap: var(--space-xs); }
+.ev .admin__inline input { flex: 1; min-width: 0; }
+.ev .admin__sub { display: block; font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); }
+.ev .form__field select:disabled { color: var(--color-muted); }
+.ev .check { display: flex; gap: var(--space-sm); align-items: flex-start; cursor: pointer; }
+.ev .check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--color-accent); flex: none; }
+.ev .check .form__hint { display: block; }

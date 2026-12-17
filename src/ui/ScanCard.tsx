@@ -1,7 +1,7 @@
 "use client";
 
 import { textOf, type Doc } from "./doc";
-import { gradeOf, type CheckStatus, type ScanResult } from "./scan";
+import { FORMAT_LABEL, gradeOf, type CheckStatus, type DownloadFormat, type ScanResult } from "./scan";
 
 const STATUS_LABEL: Record<CheckStatus, string> = { pass: "Pass", warn: "Worth a look", fail: "Fix" };
 
@@ -15,6 +15,7 @@ export function ScanCard({
   onRun,
   onJump,
   onDownload,
+  formats = [],
 }: {
   /** "line" or "paragraph". */
   noun: string;
@@ -26,7 +27,8 @@ export function ScanCard({
   doc: Doc;
   onRun: () => void;
   onJump: (id: string) => void;
-  onDownload: () => void;
+  onDownload: (format: DownloadFormat) => void;
+  formats?: DownloadFormat[];
 }) {
   if (scanning) {
     return (
@@ -108,9 +110,22 @@ export function ScanCard({
         <button className={`btn${stale ? " btn--primary" : ""}`} onClick={onRun}>
           Re-scan
         </button>
-        <button className={`btn${stale ? "" : " btn--primary"}`} onClick={onDownload}>
+        <button className={`btn${stale ? "" : " btn--primary"}`} onClick={() => onDownload("pdf")}>
           Download PDF
         </button>
+        {formats.length > 0 && (
+          <p className="scan__formats">
+            Also as{" "}
+            {formats.map((f, i) => (
+              <span key={f}>
+                {i > 0 && (i === formats.length - 1 ? " or " : ", ")}
+                <button className="link" onClick={() => onDownload(f)}>
+                  {FORMAT_LABEL[f]}
+                </button>
+              </span>
+            ))}
+          </p>
+        )}
       </div>
     </section>
   );

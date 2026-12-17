@@ -6,7 +6,7 @@ import { EditLine } from "./EditLine";
 import { docMenu, ItemMenu, ItemSheet } from "./menus";
 import { ReplacePanel } from "./ReplacePanel";
 import { ScanCard } from "./ScanCard";
-import type { ScanResult } from "./scan";
+import type { DownloadFormat, ScanResult } from "./scan";
 
 type Mode = { kind: "idle" } | { kind: "menu"; id: string } | { kind: "edit"; id: string } | { kind: "replace"; id: string; pick: string | null };
 
@@ -59,7 +59,10 @@ export interface DocEditorProps {
   /** The announcement after a move. */
   movedMessage: (doc: Doc, group: number, index: number, count: number) => string;
   renderBody: (doc: Doc, renderItem: RenderItem) => React.ReactNode;
-  onDownload: () => string;
+  /** Download in a format; returns what to tell the user. Without `formats`, only PDF is offered. */
+  onDownload: (format: DownloadFormat) => string | Promise<string>;
+  /** Formats offered beside PDF, e.g. Word and plain text. */
+  formats?: DownloadFormat[];
   /** False while the screen is hidden: keyboard shortcuts and open menus stand down. */
   active: boolean;
   onDragging: (d: boolean) => void;
@@ -72,7 +75,7 @@ export interface DocEditorProps {
  * options, edit inline, replace from the library with a preview, drag or
  * use Alt plus arrows to move, undo anything, and scan it.
  */
-export function DocEditor({ id: docId, initial, alts, noun, what, title, currentLabel, plain = false, scan: scanFn, movedMessage, renderBody, onDownload, active, onDragging, onChange }: DocEditorProps) {
+export function DocEditor({ id: docId, initial, alts, noun, what, title, currentLabel, plain = false, scan: scanFn, movedMessage, renderBody, onDownload, active, onDragging, onChange, formats }: DocEditorProps) {
   const [doc, setDoc] = useState<Doc>(initial);
   const [history, setHistory] = useState<Doc[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "idle" });
@@ -474,7 +477,15 @@ export function DocEditor({ id: docId, initial, alts, noun, what, title, current
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(
       () => {
-        const result = scanFn(docRef.current);
+        let result: ScanResult;
+        try {
+          result = scanFn(docRef.current);
+        } catch {
+          setScanning(false);
+          setToast({ text: "Couldn't scan this. Try again.", undo: false });
+          setAnnounce("Couldn't scan this. Try again.");
+          return;
+        }
         setScan(result);
         setScanning(false);
         const n = result.flags.length;
@@ -586,7 +597,7 @@ export function DocEditor({ id: docId, initial, alts, noun, what, title, current
             <span className="hint-touch">Press and hold any {noun} to change it or move it.</span>
           </p>
         </div>
-        <ScanCard noun={noun} what={what} scanning={scanning} result={scan} stale={stale} doc={doc} onRun={runScan} onJump={jumpTo} onDownload={() => setToast({ text: onDownload(), undo: false })} />
+        <ScanCard noun={noun} what={what} scanning={scanning} result={scan} stale={stale} doc={doc} onRun={runScan} onJump={jumpTo} formats={formats} onDownload={(f) => void Promise.resolve(onDownload(f)).then((text) => text && setToast({ text, undo: false }), () => setToast({ text: "That download didn't work. Try again, or another format.", undo: false }))} />
         <p id={`ev-help-${docId}`} className="visually-hidden">
           Press Enter for options. Alt plus arrow keys moves the {noun}.
         </p>

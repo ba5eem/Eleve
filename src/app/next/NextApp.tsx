@@ -45,7 +45,7 @@ function useScreen(): [Screen, (s: Screen) => void, (s: Screen) => void] {
 }
 
 /** "Open in Elevé" from Borderless: #title=…&company=…&url=…&jd=… */
-function useIncoming(ready: boolean, show: (s: Screen) => void) {
+function useIncoming(ready: boolean, show: (s: Screen) => void, prefill: (text: string) => void) {
   const open = useOpen((s) => s.open);
   useEffect(() => {
     if (!ready) return;
@@ -53,15 +53,17 @@ function useIncoming(ready: boolean, show: (s: Screen) => void) {
       if (!/(^#|&)(jd|title)=/.test(location.hash)) return;
       const link = fromLink(location.hash);
       // The posting leaves the address bar, so a reload or a shared link doesn't carry it.
-      const to: Screen = link ? "opportunity" : "jobs";
+      // Without the posting's text there's nothing to build from: the paste box opens with what came.
+      const to: Screen = link?.posting ? "opportunity" : "jobs";
       history.replaceState(history.state, "", `${location.pathname}${location.search}${to === "jobs" ? "" : `#${to}`}`);
-      if (link) open(startOpportunity(link.posting || link.title, { title: link.title, company: link.company, url: link.url }));
+      if (link?.posting) open(startOpportunity(link.posting, { title: link.title, company: link.company, url: link.url }));
+      else if (link) prefill([link.title, link.company, link.url].filter(Boolean).join("\n") + "\n\n");
       show(to);
     };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
-  }, [ready, show, open]);
+  }, [ready, show, open, prefill]);
 }
 
 export function NextApp() {
@@ -73,7 +75,8 @@ export function NextApp() {
   const openId = useOpen((s) => s.id);
   const app = useApplications((s) => s.apps.find((a) => a.id === openId) ?? null);
   useEffect(() => useOpen.getState().load(), []);
-  useIncoming(ready, show);
+  const [prefilled, setPrefilled] = useState<string | null>(null);
+  useIncoming(ready, show, setPrefilled);
   const packet = usePacket(app);
 
   const link = (s: Screen) => ({
@@ -119,16 +122,16 @@ export function NextApp() {
         ) : (
           <>
             <div className="screen" hidden={screen !== "jobs"}>
-              <JobsScreen openId={openId} onOpen={openApp} onLibrary={() => go("library")} />
+              <JobsScreen openId={openId} onOpen={openApp} onLibrary={() => go("library")} prefill={prefilled} />
             </div>
             <div className="screen" hidden={screen !== "opportunity"}>
               <OpportunityScreen app={app} packet={packet} onContinue={() => go("resume")} onBack={() => go("jobs")} onLibrary={() => go("library")} />
             </div>
             <div className="screen" hidden={screen !== "resume"}>
-              <ResumeScreen app={app} packet={packet} active={screen === "resume"} onDragging={setDragging} onJobs={() => go("jobs")} />
+              <ResumeScreen app={app} packet={packet} active={screen === "resume"} onDragging={setDragging} onJobs={() => go("jobs")} onLibrary={() => go("library")} />
             </div>
             <div className="screen" hidden={screen !== "letter"}>
-              <LetterScreen app={app} packet={packet} active={screen === "letter"} onDragging={setDragging} onJobs={() => go("jobs")} />
+              <LetterScreen app={app} packet={packet} active={screen === "letter"} onDragging={setDragging} onJobs={() => go("jobs")} onLibrary={() => go("library")} />
             </div>
             <div className="screen" hidden={screen !== "library"}>
               <LibraryScreen active={screen === "library"} narrow={narrow} />

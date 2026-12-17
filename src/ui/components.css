@@ -537,3 +537,12 @@ html, body { overflow-x: clip; }
 .ev .lib-skills__add input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-focus); }
 .ev .lib-profile { color: var(--color-ink-2); display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); }
 .ev .lib-profile strong { color: var(--color-ink); }
+
+/* ---- Other download formats, under Download PDF ---- */
+.ev .scan__formats { font-size: var(--text-sm); color: var(--color-muted); text-align: center; }
+.ev .link { background: none; border: 0; padding: var(--space-3xs) 0; min-height: 32px; font: inherit; color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ev .link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+@media (max-width: 40rem) {
+  .ev .scan__actions { flex-wrap: wrap; }
+  .ev .scan__formats { flex-basis: 100%; }
+}

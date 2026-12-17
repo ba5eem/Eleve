@@ -102,3 +102,10 @@ test("roles, projects, credentials and the profile can be typed in", () => {
   lib = setProfile(lib, { name: " Sam  Lee ", email: "sam@example.com", phone: "", location: "Cebu", links: ["github.com/sam", " ", "github.com/sam"] });
   assert.deepEqual(lib.profile, { name: "Sam Lee", email: "sam@example.com", phone: "", location: "Cebu", links: ["github.com/sam"] });
 });
+
+import { blanksIn } from "../src/lib/engine/scan.ts";
+
+test("blanksIn finds blanks still to fill, not the ones filled per job", () => {
+  assert.deepEqual(blanksIn("Dear {manager_name}, I love {company} and the {role}. {manager_name}"), ["manager_name"]);
+  assert.deepEqual(blanksIn("No blanks {here is not one}"), []);
+});

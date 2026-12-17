@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { analyze, appLabel, type Application } from "@/lib/engine/application";
 import { isLibraryEmpty } from "@/lib/engine/career";
 import type { RequirementScore } from "@/lib/engine/score";
@@ -22,11 +22,18 @@ const dayOf = (at: number) => {
   return d.toDateString() === today.toDateString() ? "today" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
-export function JobsScreen({ openId, onOpen, onLibrary }: { openId: string | null; onOpen: (id: string) => void; onLibrary: () => void }) {
+export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: string | null; onOpen: (id: string) => void; onLibrary: () => void; prefill: string | null }) {
   const apps = useApplications((s) => s.apps);
   const empty = useCareer((s) => isLibraryEmpty(s.library));
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
+  // A Borderless link that came without the posting's text: start the paste box with what it had.
+  useEffect(() => {
+    if (prefill == null) return;
+    setText(prefill);
+    setNote("Borderless sent the title but not the posting. Paste the posting's text under it to continue.");
+    document.getElementById("ev-paste")?.focus();
+  }, [prefill]);
   const score = (label: string, n: number | undefined) =>
     n === undefined ? <span className="tag tag--out">{label} not scanned</span> : <span className={`tag ${n >= 90 ? "tag--good" : "tag--in"}`}>{`${label} ${n}`}</span>;
   const sorted = [...apps].sort((a, b) => b.updatedAt - a.updatedAt);

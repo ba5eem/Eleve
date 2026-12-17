@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { analyze, draftToResume, type Application } from "@/lib/engine/application";
+import { isLibraryEmpty } from "@/lib/engine/career";
 import type { Generated } from "@/lib/engine/generate";
 import { resumeLineFlags, scanLetter } from "@/lib/engine/scan";
 import { analyzeText } from "@/lib/ats-text";
@@ -9,7 +10,8 @@ import { toPlainText } from "@/lib/export/text";
 import { generatePacket } from "@/lib/generate-client";
 import { BulletList, DocEditor, type RenderItem } from "@/ui/DocEditor";
 import type { Doc } from "@/ui/doc";
-import type { ScanResult } from "@/ui/scan";
+import type { DownloadFormat, ScanResult } from "@/ui/scan";
+import { downloadLetterAs, downloadResumeAs } from "@/app-state/export";
 import { useApplications, useCareer } from "@/app-state/store";
 import { docToDraft, docToLetter, draftToDoc, letterAlts, letterToDoc, resumeAlts } from "@/app-state/adapt";
 
@@ -53,7 +55,9 @@ export function usePacket(app: Application | null): Packet {
   return state;
 }
 
-const DOWNLOAD_LATER = () => "Downloads arrive later in this milestone: PDF, Word and plain text.";
+const FORMATS: DownloadFormat[] = ["docx", "txt"];
+/** The opportunity as saved now: the editors save every change, so this is what's on screen. */
+const latest = (id: string) => useApplications.getState().apps.find((a) => a.id === id);
 
 function NoOpportunity({ what, onJobs }: { what: string; onJobs: () => void }) {
   return (
@@ -63,6 +67,20 @@ function NoOpportunity({ what, onJobs }: { what: string; onJobs: () => void }) {
       <p>
         <button className="btn btn--primary" onClick={onJobs}>
           Go to opportunities
+        </button>
+      </p>
+    </div>
+  );
+}
+
+function EmptyLibrary({ what, onLibrary }: { what: string; onLibrary: () => void }) {
+  return (
+    <div className="container jobs">
+      <h1>{what}</h1>
+      <p className="lib__lead">Your library is empty. Elevé builds the {what.toLowerCase()} only from what you&apos;ve put in it, so import your library or type it in first.</p>
+      <p>
+        <button className="btn btn--primary" onClick={onLibrary}>
+          Go to your library
         </button>
       </p>
     </div>
@@ -95,9 +113,11 @@ function useSave(appId: string) {
   return useCallback((fn: (a: Application) => Application) => update(appId, fn), [update, appId]);
 }
 
-export function ResumeScreen({ app, packet, active, onDragging, onJobs }: { app: Application | null; packet: Packet; active: boolean; onDragging: (d: boolean) => void; onJobs: () => void }) {
+export function ResumeScreen({ app, packet, active, onDragging, onJobs, onLibrary }: { app: Application | null; packet: Packet; active: boolean; onDragging: (d: boolean) => void; onJobs: () => void; onLibrary: () => void }) {
+  const empty = useCareer((s) => isLibraryEmpty(s.library));
   const key = useEditorKey(app, !!app?.draft, packet.seq);
   if (!app) return <NoOpportunity what="Resume" onJobs={onJobs} />;
+  if (empty) return <EmptyLibrary what="Resume" onLibrary={onLibrary} />;
   if (!packet.generated) return <Waiting packet={packet} what="Resume" />;
   return <ResumeEditor key={key} app={app} generated={packet.generated} active={active} onDragging={onDragging} />;
 }
@@ -141,7 +161,11 @@ function ResumeEditor({ app, generated, active, onDragging }: { app: Application
       scan={scan}
       movedMessage={(d, g, i, n) => `Moved to ${d.groups[g].org}, line ${i + 1} of ${n}.`}
       renderBody={(d, item) => <ResumeBody doc={d} app={app} draft={base} renderItem={item} />}
-      onDownload={DOWNLOAD_LATER}
+      formats={FORMATS}
+      onDownload={(format) => {
+        const a = latest(app.id) ?? app;
+        return downloadResumeAs(format, a.draft ?? generated.draft, useCareer.getState().library, a);
+      }}
       active={active}
       onDragging={onDragging}
       onChange={onChange}
@@ -221,9 +245,11 @@ function ResumeBody({ doc, app, draft, renderItem }: { doc: Doc; app: Applicatio
   );
 }
 
-export function LetterScreen({ app, packet, active, onDragging, onJobs }: { app: Application | null; packet: Packet; active: boolean; onDragging: (d: boolean) => void; onJobs: () => void }) {
+export function LetterScreen({ app, packet, active, onDragging, onJobs, onLibrary }: { app: Application | null; packet: Packet; active: boolean; onDragging: (d: boolean) => void; onJobs: () => void; onLibrary: () => void }) {
+  const empty = useCareer((s) => isLibraryEmpty(s.library));
   const key = useEditorKey(app, !!app?.letter, packet.seq);
   if (!app) return <NoOpportunity what="Cover letter" onJobs={onJobs} />;
+  if (empty) return <EmptyLibrary what="Cover letter" onLibrary={onLibrary} />;
   if (!packet.generated) return <Waiting packet={packet} what="Cover letter" />;
   return <LetterEditor key={key} app={app} generated={packet.generated} active={active} onDragging={onDragging} />;
 }
@@ -285,7 +311,11 @@ function LetterEditor({ app, generated, active, onDragging }: { app: Application
           </article>
         );
       }}
-      onDownload={DOWNLOAD_LATER}
+      formats={FORMATS}
+      onDownload={(format) => {
+        const a = latest(app.id) ?? app;
+        return downloadLetterAs(format, a.letter ?? generated.letter, a.draft ?? generated.draft, useCareer.getState().library, a);
+      }}
       active={active}
       onDragging={onDragging}
       onChange={onChange}

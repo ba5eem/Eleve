@@ -90,6 +90,6 @@ At `/next/` (not indexed), with its own saved data, following the approved mocku
 4. **Done.** Resume on real data: built by the engine in the background, then edit, replace from the library, move, drag between roles, remove and undo. Your first change saves the resume with the opportunity; until then it follows your library.
 5. **Done.** ATS scan on the engine: the ATS text checks for the score, line notes for weak openings, first person in the summary, blanks to fill and required skills missing from the page. The score is saved with the opportunity and shown in the list.
 6. **Done.** Cover letter on real data, with the same flow and its own checks (stock opening, company named, a number, length, a closing ask, blanks).
-7. Export: PDF, Word and plain text, refusing a document with blanks to fill.
+7. **Done.** Export: Download PDF after a scan, with Word and plain text beside it, for the resume and the letter. {company} and {role} are filled in; any other blank stops the download and says which. Also from the architecture's states: an empty library sends the Resume and Letter screens to the library, a Borderless link without the posting's text opens the paste box with what came, and a scan that fails says so.
 8. Admin lock and Claude review. The screens are shown to the owner before they're built.
 

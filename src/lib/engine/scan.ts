@@ -106,3 +106,8 @@ export function scanLetter(letter: Letter, job: Pick<JobProfile, "company" | "re
   ];
   return { score: Math.max(0, score), checks, flags };
 }
+
+/** Blanks still to fill in a text, like "{manager_name}". {company} and {role} don't count: they're filled for each job. */
+export function blanksIn(text: string): string[] {
+  return [...new Set([...text.matchAll(/\{([a-z_]+)\}/gi)].map((m) => m[1]).filter((k) => !/^(company|role|title|position)$/i.test(k)))];
+}

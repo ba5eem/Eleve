@@ -16,4 +16,7 @@ export interface ScanResult {
   snapshot: Doc;
 }
 
+export type DownloadFormat = "pdf" | "docx" | "txt";
+export const FORMAT_LABEL: Record<DownloadFormat, string> = { pdf: "PDF", docx: "Word", txt: "plain text" };
+
 export const gradeOf = (score: number) => (score >= 90 ? "Strong" : score >= 75 ? "Good" : "Needs work");

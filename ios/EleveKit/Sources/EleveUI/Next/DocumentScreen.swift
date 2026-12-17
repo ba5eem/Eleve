@@ -62,7 +62,7 @@ public struct DocumentScreen: View {
                     EvMenuSheet(quote: model.doc?.text(id) ?? "", sections: model.menuSections) { action in Task { await model.act(action) } }
                 case .replace(let id):
                     if let page = model.page {
-                        EvReplaceSheet(noun: page.noun, label: page.currentLabel, current: model.doc?.text(id) ?? "", alts: page.alts[id] ?? [], pick: model.replacePick, onPick: { model.pick($0) }, onConfirm: { Task { await model.confirmReplace() } }, onClose: { model.closeMode() })
+                        EvReplaceSheet(noun: page.noun, label: page.currentLabel, current: model.doc?.text(id) ?? "", alts: model.alts[id] ?? [], pick: model.replacePick, onPick: { model.pick($0) }, onConfirm: { Task { await model.confirmReplace() } }, onClose: { model.closeMode() })
                     }
                 }
             }
@@ -137,6 +137,7 @@ struct EvScanCardView: View {
                     .buttonStyle(EvButtonStyle(.primary, large: true))
                     .frame(maxWidth: .infinity)
                     .padding(.top, EvSpace.xxs)
+                reviewButton
             }
         }
         .padding(EvSpace.md)
@@ -150,6 +151,21 @@ struct EvScanCardView: View {
     private func run() {
         Task {
             if let said = await model.runScan(reduceMotion: reduceMotion) { announce(said) }
+        }
+    }
+
+    /// Owner only: Review with Claude, once signed in with a key and a model.
+    @ViewBuilder private var reviewButton: some View {
+        if model.canReview {
+            Button(model.reviewing ? "Claude is reading…" : "Review with Claude") {
+                announce("Claude is reading it.")
+                Task {
+                    if let said = await model.runReview() { announce(said) }
+                }
+            }
+            .buttonStyle(EvButtonStyle(.standard))
+            .frame(maxWidth: .infinity)
+            .disabled(model.reviewing)
         }
     }
 
@@ -175,6 +191,7 @@ struct EvScanCardView: View {
                     .disabled(model.exporting)
             }
         }
+        reviewButton
         VStack(alignment: .leading, spacing: EvSpace.xxs) {
             Text(card.heading).evDisplay(EvText.lg).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
             Text(card.body).evFont(EvText.sm).foregroundStyle(ev.ink2)
@@ -431,11 +448,11 @@ struct DocLineRow: View {
 
     private var preview: String? {
         guard model.mode.id == id, let pick = model.replacePick else { return nil }
-        return model.page?.alts[id]?.first { $0.id == pick }?.text
+        return model.alts[id]?.first { $0.id == pick }?.text
     }
 
     @ViewBuilder private var row: some View {
-        let note = model.card?.notes[id]
+        let note = lineNote
         let flagged = note != nil && note?.stale == false
         let selected = model.mode.id == id && model.sheet != nil
         let shown = preview ?? text
@@ -488,6 +505,13 @@ struct DocLineRow: View {
         } else {
             base
         }
+    }
+
+    /// The scan's note and Claude's, as DocEditor.tsx's flagOf puts them together.
+    private var lineNote: (text: String, stale: Bool)? {
+        let scan = model.card?.notes[id]
+        guard let claude = model.claudeNotes[id] else { return scan.map { ($0.text, $0.stale) } }
+        return ([scan?.stale == false ? scan?.text : nil, claude].compactMap { $0 }.joined(separator: " "), false)
     }
 
     private func fill(selected: Bool, flagged: Bool) -> Color {

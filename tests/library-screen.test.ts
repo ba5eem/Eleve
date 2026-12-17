@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addLibraryLine, backupFile, editLibraryLine, libraryAction, libraryFilters, libraryMenu, libraryView, restoreFile, saveLibraryForm } from "../src/app-state/library.ts";
+import { addLibraryLine, backupFile, editLibraryLine, importLibrary, libraryAction, libraryFilters, libraryMenu, libraryView, readResumeText, restoreFile, saveLibraryForm } from "../src/app-state/library.ts";
+import { sampleResume } from "../src/lib/sample.ts";
+import { toPlainText } from "../src/lib/export/text.ts";
 import { emptyLibrary } from "../src/lib/engine/career.ts";
 import { createApplication } from "../src/lib/engine/application.ts";
 
@@ -55,4 +57,32 @@ test("a backup restores into an empty device, and junk is refused", () => {
   assert.equal(r.library.roles.length, 1);
   assert.deepEqual(r.changed.map((a) => a.id), ["x1"]);
   assert.equal(restoreFile(lib, [], "nope").ok, false);
+});
+
+test("a resume's text imports like a library file, with a preview first", () => {
+  const r = readResumeText(toPlainText(sampleResume()));
+  assert.ok(r.preview.ok && r.library);
+  assert.equal(r.preview.format, "a resume, read on this device");
+  assert.equal(r.preview.counts.find((c) => c.label === "roles")?.n, 3);
+  assert.ok((r.preview.counts.find((c) => c.label === "resume lines")?.n ?? 0) >= 10);
+  assert.ok(r.preview.notes[0].startsWith("Read from the resume's text"));
+  const o = importLibrary(emptyLibrary(), r.library);
+  assert.equal(o.kind, "commit");
+  assert.equal(o.kind === "commit" && o.library.roles[0].company, "Northwind Analytics");
+});
+
+test("a resume with too little text, or nothing Elevé can place, says why", () => {
+  const short = readResumeText("Alex Rivera\nEngineer");
+  assert.equal(short.preview.ok, false);
+  assert.match(short.preview.problem ?? "", /couldn't read much text/);
+  const prose = readResumeText(Array(40).fill("lorem").join(" "));
+  assert.equal(prose.library, null);
+  assert.match(prose.preview.problem ?? "", /couldn't find roles, lines or skills/);
+});
+
+test("a resume whose bullet marks were lost (PDF, Word) still reads its lines as lines, not roles", () => {
+  const text = "Alex Rivera\nalex@example.com\n\nEXPERIENCE\nSenior Software Engineer, Northwind Analytics Mar 2022 – Present | Remote\nLed the rebuild of the customer dashboard in React and Node.js, cutting page load time by 45%.\nMigrated legacy jQuery pages to React components, shrinking bundle size by 30%.\nSoftware Engineer, Bluefin Labs Jun 2019 – Feb 2022 | Austin, TX\nAutomated infrastructure provisioning with Bash and Ansible scripts.\n\nSKILLS\nJavaScript, Node.js, React, PostgreSQL, Docker, Bash, Ansible, Linux, Express, HTML, CSS, MySQL";
+  const r = readResumeText(text);
+  assert.ok(r.library);
+  assert.deepEqual(r.library.roles.map((x) => [x.company, x.achievements.length]), [["Northwind Analytics", 2], ["Bluefin Labs", 1]]);
 });

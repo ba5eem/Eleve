@@ -5,6 +5,7 @@ import { create } from "zustand";
 import type { AdminState, ModelChoice } from "@/ui/AdminPanel";
 import type { Doc } from "@/ui/doc";
 import type { ReviewNote } from "@/ui/scan";
+import { problemMessage, type ProblemKind } from "./review";
 import { newRecord, open, OWNER_KEY, parseReview, readRecord, REVIEW_SYSTEM, reviewLines, reviewPrompt, seal, unlock, UnreadableReply, type OwnerRecord, type ReviewKind } from "./owner-core";
 
 /*
@@ -45,16 +46,21 @@ const client = (A: Sdk, apiKey: string) => new A({ apiKey, dangerouslyAllowBrows
 
 /** A message the owner can act on, for whatever went wrong talking to Anthropic. */
 export function problemText(e: unknown, Anthropic?: Sdk): string {
-  if (e instanceof UnreadableReply) return e.message;
-  if (!Anthropic) return typeof navigator !== "undefined" && !navigator.onLine ? "Couldn't reach Anthropic. Check your connection and try again." : "Claude couldn't review this. Try again.";
-  if (e instanceof Anthropic.AuthenticationError) return "Anthropic didn't accept this key. Check it in the Anthropic Console and paste it again.";
-  if (e instanceof Anthropic.PermissionDeniedError) return "This key isn't allowed to use that. Check its workspace in the Anthropic Console.";
-  if (e instanceof Anthropic.NotFoundError) return "Anthropic doesn't offer that model to this key any more. Choose another under Owner.";
-  if (e instanceof Anthropic.RateLimitError) return "Anthropic says too many requests right now. Wait a minute and try again.";
-  if (e instanceof Anthropic.APIConnectionError || (typeof navigator !== "undefined" && !navigator.onLine)) return "Couldn't reach Anthropic. Check your connection and try again.";
-  if (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500) return "Anthropic had a problem. Try again in a minute.";
-  if (e instanceof Anthropic.APIError) return `Anthropic refused the request${e.status ? ` (${e.status})` : ""}. Try again, or choose another model under Owner.`;
-  return "Claude couldn't review this. Try again.";
+  return problemMessage(problemKind(e, Anthropic), e && typeof e === "object" && "status" in e ? Number((e as { status?: number }).status) || undefined : undefined);
+}
+
+function problemKind(e: unknown, Anthropic?: Sdk): ProblemKind {
+  const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  if (e instanceof UnreadableReply) return "unreadable";
+  if (!Anthropic) return offline ? "connection" : "other";
+  if (e instanceof Anthropic.AuthenticationError) return "auth";
+  if (e instanceof Anthropic.PermissionDeniedError) return "permission";
+  if (e instanceof Anthropic.NotFoundError) return "notFound";
+  if (e instanceof Anthropic.RateLimitError) return "rateLimit";
+  if (e instanceof Anthropic.APIConnectionError || offline) return "connection";
+  if (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500) return "server";
+  if (e instanceof Anthropic.APIError) return "refused";
+  return "other";
 }
 
 export const useOwner = create<OwnerStore>((set, get) => ({
@@ -84,13 +90,13 @@ export const useOwner = create<OwnerStore>((set, get) => ({
   },
   loadModels: async (key) => {
     const apiKey = key?.trim() || get().session?.apiKey;
-    if (!apiKey) return { error: "Paste your API key first." };
+    if (!apiKey) return { error: problemMessage("noKey") };
     let A: Sdk | undefined;
     try {
       A = await sdk();
       const models: ModelChoice[] = [];
       for await (const m of client(A, apiKey).models.list({ limit: 100 })) models.push({ id: m.id, label: m.display_name || m.id });
-      return models.length ? { models } : { error: "Anthropic lists no models for this key." };
+      return models.length ? { models } : { error: problemMessage("noModels") };
     } catch (e) {
       return { error: problemText(e, A) };
     }
@@ -139,7 +145,7 @@ export async function reviewDoc(kind: ReviewKind, posting: string, doc: Doc): Pr
   } catch (e) {
     throw new Error(problemText(e, A));
   }
-  if (res.stop_reason === "refusal") throw new Error("Claude declined to review this one. Try again, or choose another model under Owner.");
+  if (res.stop_reason === "refusal") throw new Error(problemMessage("declined"));
   const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
   try {
     return parseReview(text, lines.map((l) => l.id));

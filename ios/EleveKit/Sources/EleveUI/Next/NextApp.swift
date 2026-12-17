@@ -4,6 +4,7 @@ import EleveCore
 /// The new app: the shell, its screens and the toast (src/app/next/NextApp.tsx).
 public struct NextApp: View {
     @State private var model: NextModel
+    @State private var showingSettings = false
     private let alert: EvAlertBanner?
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
@@ -16,7 +17,7 @@ public struct NextApp: View {
     }
 
     public var body: some View {
-        EvShell(screen: $model.screen, alert: alert, onSelect: { picked in
+        EvShell(screen: $model.screen, alert: alert, onSettings: { showingSettings = true }, onSelect: { picked in
             if picked == .jobs { model.showingOpportunity = false }
         }) { screen in
             switch screen {
@@ -32,11 +33,13 @@ public struct NextApp: View {
                 DocumentScreen(model: model.letter, next: model)
             case .library:
                 LibraryScreen(model: model.library)
-            default:
-                EvComingSoon(screen)
             }
         }
         .overlay(alignment: .bottom) { toast.evTheme(EvThemeID(rawValue: themeRaw) ?? .standard) }
+        .sheet(isPresented: $showingSettings) {
+            SettingsScreen(owner: model.owner, onErase: { await model.library.eraseEverything() }, onClose: { showingSettings = false })
+                .evTheme(EvThemeID(rawValue: themeRaw) ?? .standard)
+        }
         .task {
             await model.refresh()
             await model.library.refresh()

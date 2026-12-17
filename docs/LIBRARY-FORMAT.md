@@ -6,7 +6,7 @@ This guide describes that file. The [JSON schema](/schema/career-library-1.0.jso
 
 ## How an import works
 
-1. On the Library screen, press **Import JSON** and choose the file.
+1. On the Library screen, press **Import**, choose **A career library file (JSON)**, then choose the file.
 2. Elevé reads it on your device and shows what it found: how many roles, lines, summaries and skills, and their statuses. Nothing is saved yet.
 3. Press **Import**. Into an empty library, the file becomes your library. Into one that already has content, it's merged: new lines are added, lines you already have are skipped, and nothing is overwritten. Undo puts things back.
 

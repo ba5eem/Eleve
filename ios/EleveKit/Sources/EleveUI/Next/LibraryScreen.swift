@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import EleveCore
 
 /*
  * The library: what Elevé can put on a resume or letter (LibraryScreen in
@@ -20,7 +21,7 @@ struct JSONFile: FileDocument {
     }
 }
 
-private let eraseConfirm = "Erase your library and every opportunity on this device? Save a backup first if you might want them back. This can't be undone."
+private let eraseConfirm = "Erase your library, every opportunity, and your sign-in and API key from this phone? Save a backup first if you might want them back. This can't be undone."
 private let partLabel = ["opening": "Opening", "body": "Body", "closing": "Closing"]
 
 public struct LibraryScreen: View {
@@ -28,12 +29,13 @@ public struct LibraryScreen: View {
     @State private var skillText = ""
     @State private var picking: Picking?
     @State private var importName = ""
+    @State private var readingResume = false
     @State private var exportFile: JSONFile?
     @State private var exportName = ""
     @State private var erasing = false
     @Environment(\.ev) private var ev
 
-    private enum Picking { case importLibrary, restore }
+    private enum Picking { case importLibrary, importResume, restore }
 
     public init(model: LibraryModel) { self.model = model }
 
@@ -122,10 +124,12 @@ public struct LibraryScreen: View {
         .sheet(isPresented: Binding(get: { model.importPreview != nil }, set: { if !$0 { model.cancelImport() } })) {
             if let preview = model.importPreview { importSheet(preview).environment(\.ev, ev) }
         }
-        .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), allowedContentTypes: [.json]) { result in
+        .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), allowedContentTypes: picking == .importResume ? Self.resumeTypes : [.json]) { result in
             let mode = picking
             picking = nil
-            guard case .success(let url) = result, let text = read(url) else { return }
+            guard case .success(let url) = result else { return }
+            if mode == .importResume { return readResume(url) }
+            guard let text = read(url) else { return }
             Task {
                 if mode == .restore {
                     await model.restore(text)
@@ -138,6 +142,26 @@ public struct LibraryScreen: View {
         .fileExporter(isPresented: Binding(get: { exportFile != nil }, set: { if !$0 { exportFile = nil } }), document: exportFile, contentType: .json, defaultFilename: exportName) { result in
             if case .success = result { model.onToast("Backup saved as \(exportName).", false) }
             exportFile = nil
+        }
+    }
+
+    static let resumeTypes: [UTType] = [.pdf, UTType("org.openxmlformats.wordprocessingml.document") ?? .data, .plainText, UTType("net.daringfireball.markdown") ?? .plainText]
+
+    /// Read a resume on the device (PDFKit, the bundled Word reader), then show what Elevé found.
+    private func readResume(_ url: URL) {
+        importName = url.lastPathComponent
+        readingResume = true
+        Task {
+            let read = await Task.detached(priority: .userInitiated) { () -> Result<String, ResumeText.Failure> in
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                do { return .success(try ResumeText.extract(from: url)) } catch { return .failure((error as? ResumeText.Failure) ?? .unreadable) }
+            }.value
+            readingResume = false
+            switch read {
+            case .success(let text): await model.readResume(text)
+            case .failure(let failure): model.resumeProblem(failure.description)
+            }
         }
     }
 
@@ -156,15 +180,27 @@ public struct LibraryScreen: View {
                 Text("Everything Elevé can put on a resume or letter. Only items marked Ready are used.").evFont(EvText.md).foregroundStyle(ev.ink2)
             }
             HStack(spacing: EvSpace.xs) {
-                Button("Import JSON") { picking = .importLibrary }
-                    .buttonStyle(EvButtonStyle(v.empty ? .primary : .standard))
+                Menu {
+                    Button("A resume (PDF or Word)") { picking = .importResume }
+                    Button("A career library file (JSON)") { picking = .importLibrary }
+                } label: {
+                    HStack(spacing: EvSpace.xxs) {
+                        Text(readingResume ? "Reading…" : "Import")
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
+                    }
                     .frame(maxWidth: .infinity)
+                }
+                .menuStyle(.button)
+                .buttonStyle(EvButtonStyle(v.empty ? .primary : .standard))
+                .frame(maxWidth: .infinity)
+                .disabled(readingResume)
+                .accessibilityHint("A resume, or a career library file")
                 Button("Add a role") { Task { await model.openForm("role") } }
                     .buttonStyle(EvButtonStyle(v.empty ? .standard : .primary))
                     .frame(maxWidth: .infinity)
             }
             if v.empty {
-                Text("Start by importing a career library file, or type it in below. The format guide on the Elevé website shows how to write a file.")
+                Text("Start by importing your resume (PDF or Word) or a career library file, or type it in below. The format guide on the Elevé website shows how to write a file.")
                     .evFont(EvText.md).foregroundStyle(ev.ink2)
             }
         }
@@ -350,7 +386,7 @@ public struct LibraryScreen: View {
     private func importSheet(_ p: LibImportPreview) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Import your library").evDisplay(EvText.lg).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
+                Text(model.importingResume ? "Import a resume" : "Import your library").evDisplay(EvText.lg).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Close") { model.cancelImport() }.buttonStyle(.evQuiet)
             }
@@ -388,15 +424,18 @@ public struct LibraryScreen: View {
                         }
                         ForEach(p.notes, id: \.self) { Text($0).evFont(EvText.sm).foregroundStyle(ev.ink2) }
                     }
-                    Text("How to write a file: the format guide and the JSON Schema, on the Elevé website.")
-                        .evFont(EvText.sm).foregroundStyle(ev.muted).padding(.top, EvSpace.xs)
+                    if !model.importingResume {
+                        Text("How to write a file: the format guide and the JSON Schema, on the Elevé website.")
+                            .evFont(EvText.sm).foregroundStyle(ev.muted).padding(.top, EvSpace.xs)
+                    }
                 }
                 .padding(.horizontal, EvSpace.lg)
             }
             HStack(spacing: EvSpace.xs) {
                 Button("Choose another") {
+                    let resume = model.importingResume
                     model.cancelImport()
-                    picking = .importLibrary
+                    picking = resume ? .importResume : .importLibrary
                 }
                 .buttonStyle(.ev)
                 Button("Import") { Task { await model.confirmImport() } }

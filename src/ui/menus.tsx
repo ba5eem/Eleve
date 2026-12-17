@@ -143,3 +143,46 @@ export function ItemSheet({ quote, label, sections, onAction, onClose }: { quote
     </>
   );
 }
+
+/**
+ * A button that opens a short menu under it (a dropdown), e.g. Import: a
+ * resume, or a career library file.
+ */
+export function MenuButton({ label, className, sections, onAction }: { label: string; className?: string; sections: MenuSection[]; onAction: (a: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  return (
+    <span className="menu-button">
+      <button ref={buttonRef} className={className} aria-haspopup="menu" aria-expanded={open} data-item="menu-button" onClick={() => setOpen((o) => !o)}>
+        {label}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <DropMenu
+          label={label}
+          sections={sections}
+          onAction={(a) => {
+            setOpen(false);
+            onAction(a);
+          }}
+          onClose={(focus) => {
+            setOpen(false);
+            if (focus) buttonRef.current?.focus();
+          }}
+        />
+      )}
+    </span>
+  );
+}
+
+function DropMenu({ label, sections, onAction, onClose }: { label: string; sections: MenuSection[]; onAction: (a: string) => void; onClose: (focus: boolean) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useMenuKeys(ref, onClose);
+  return (
+    <div ref={ref} className="menu menu--drop" role="menu" aria-label={label}>
+      <MenuItems sections={sections} onAction={onAction} />
+    </div>
+  );
+}

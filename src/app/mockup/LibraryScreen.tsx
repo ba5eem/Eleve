@@ -338,7 +338,7 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
       )}
       {importing && (
         <ImportPanel
-          read={readFile}
+          read={async (f) => readFile(await f.text())}
           onClose={() => setImporting(false)}
           onImport={() => {
             setImporting(false);

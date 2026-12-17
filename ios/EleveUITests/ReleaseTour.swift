@@ -20,7 +20,7 @@ final class ReleaseTour: XCTestCase {
 
     private func open(_ args: [String], showing marker: String, timeout: TimeInterval = 30) -> Bool {
         app.terminate()
-        app.launchArguments = args
+        app.launchArguments = ["-classic"] + args
         app.launch()
         let match = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch
         let found = match.waitForExistence(timeout: timeout)

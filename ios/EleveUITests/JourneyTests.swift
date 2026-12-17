@@ -14,7 +14,7 @@ final class JourneyTests: XCTestCase {
     }
 
     private func launch(_ args: String...) {
-        app.launchArguments = args
+        app.launchArguments = ["-classic"] + args
         app.launch()
     }
 
@@ -282,7 +282,7 @@ final class JourneyTests: XCTestCase {
             ("Saved", ["-demo", "-demoSample", "-demoRoute", "applications"]),
         ]
         for (marker, args) in screens {
-            app.launchArguments = ["-resetData"] + args
+            app.launchArguments = ["-classic", "-resetData"] + args
             app.launch()
             expectText(marker)
             for button in app.buttons.allElementsBoundByIndex where button.exists && button.isHittable {

@@ -54,11 +54,12 @@ struct RootView: View {
 }
 
 #if DEBUG
-/// The new design (docs/IOS-PARITY.md), while it's being built: launch with
-/// `-next`. `-nextScreen theme` opens a tab, `-nextTheme paper` picks a theme,
+/// The new design (docs/IOS-PARITY.md), while it's being built: debug builds
+/// open it by default; `-classic` opens the old screens (the journey tests use
+/// it). `-nextScreen theme` opens a tab, `-nextTheme paper` picks a theme,
 /// `-nextAlert` shows the storage alert and `-nextToast` a toast with Undo.
 enum NextLaunch {
-    static var on: Bool { ProcessInfo.processInfo.arguments.contains("-next") }
+    static var on: Bool { !ProcessInfo.processInfo.arguments.contains("-classic") }
 
     static func value(_ flag: String) -> String? {
         let args = ProcessInfo.processInfo.arguments

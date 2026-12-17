@@ -1,6 +1,6 @@
 # Next
 
-**iPhone I1 (foundation) is built and waiting on CI.** The owner took every I0 recommendation. The new design runs behind the `-next` launch argument (Xcode: Product, Scheme, Edit Scheme, Run, Arguments; add `-next`, and optionally `-nextScreen theme` or `-nextTheme paper`). The shipped screens are unchanged until I2. Next: check the CI screenshots (artifact `ios-next-screenshots`), then I1 goes to the owner for approval. I2 does not start without it.
+**iPhone I1 (foundation) is built and waiting on CI.** The owner took every I0 recommendation. Debug builds run from Xcode now open the new design by default (`-classic` opens the old screens; `-nextScreen theme` or `-nextTheme paper` are optional). The shipped screens are unchanged until I2. Next: check the CI screenshots (artifact `ios-next-screenshots`), then I1 goes to the owner for approval. I2 does not start without it.
 
 **Also open: web Milestone 5.** A pass on your phone (long press, tab bar, downloads in Safari), then sign-off.
 

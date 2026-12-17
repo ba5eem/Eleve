@@ -92,7 +92,7 @@ A file is one JSON object. `library_type` and `schema_version` are required; eve
 | `professional_headlines` | Headlines under your name. |
 | `professional_summaries`, `career_positioning`, `professional_strengths` | Summaries. |
 | `cover_letter_openings`, `cover_letter_closings` | Letter openings and closings. |
-| `interview_stories` | `situation`, `task`, `action` and `result`, joined into one letter paragraph. |
+| `interview_stories` | `situation`, `task`, `action` and `result`, joined into one letter paragraph and marked for review whatever their `status`: they stay out of generated letters until you reword one and mark it ready. |
 | `technical_skills`, `domain_expertise` | Skills. `years`, `proficiency` and `experience_type` are shown with the skill. |
 | `education_and_certifications` | Education (`"type": "education"`) and certifications (anything else), with `name`, `organization` and `end` or `year`. |
 | `entrepreneurship` | A line under the role with the same company name, or under No employer yet, and a letter paragraph. |

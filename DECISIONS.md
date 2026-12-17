@@ -4,6 +4,7 @@ Product and architecture decisions for the new interface, newest first. "Open" m
 
 ## 2026-12-17
 
+- **Owner chose the recommended options** on the three Milestone 5 questions: interview stories imported for review, roles with no lines left out of the generated resume, and Remove (with Undo) on saved opportunities.
 - **Milestone 4 approved** by the owner. Milestone 5 (testing and polish) started.
 - **Downloads and Anthropic's SDK load when first used,** not with the page.
 - **The storage alert offers a backup** (the same format as the current app's backup) when a save fails or another tab changed the data, as the architecture's error table planned.

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { analyze, appLabel, type Application } from "@/lib/engine/application";
 import { isLibraryEmpty } from "@/lib/engine/career";
 import type { RequirementScore } from "@/lib/engine/score";
-import { startOpportunity, useApplications, useCareer } from "@/app-state/store";
+import { startOpportunity, useApplications, useCareer, useOpen } from "@/app-state/store";
 import type { Packet } from "./Packet";
 
 /* Opportunities: paste a posting, or open a saved one. Then what Elevé read from it. */
@@ -37,6 +37,23 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
   const score = (label: string, n: number | undefined) =>
     n === undefined ? <span className="tag tag--out">{label} not scanned</span> : <span className={`tag ${n >= 90 ? "tag--good" : "tag--in"}`}>{`${label} ${n}`}</span>;
   const sorted = [...apps].sort((a, b) => b.updatedAt - a.updatedAt);
+  // Remove one, with Undo while the toast shows. Its resume, letter and scores go with it.
+  const [removed, setRemoved] = useState<Application | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const t = window.setTimeout(() => setRemoved(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [removed]);
+  const remove = (a: Application) => {
+    useApplications.getState().remove(a.id);
+    if (useOpen.getState().id === a.id) useOpen.getState().open(null);
+    setRemoved(a);
+  };
+  const undo = () => {
+    if (!removed) return;
+    useApplications.getState().add(removed);
+    setRemoved(null);
+  };
   return (
     <div className="container jobs">
       <h1>Opportunities</h1>
@@ -79,7 +96,7 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
           <h2 className="jobs__label">Saved</h2>
           <ul className="jobs__list">
             {sorted.map((a) => (
-              <li key={a.id}>
+              <li key={a.id} className="jobs__item">
                 <button className="job" aria-current={a.id === openId ? "true" : undefined} onClick={() => onOpen(a.id)}>
                   <span className="job__title">{a.job.title || appLabel(a)}</span>
                   <span className="job__company">{a.job.company || "Company not found in the posting"}</span>
@@ -91,10 +108,21 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
                     {score("Letter", a.scans?.letter)}
                   </span>
                 </button>
+                <button type="button" className="btn btn--quiet jobs__remove" aria-label={`Remove ${a.job.title || appLabel(a)}${a.job.company ? ` at ${a.job.company}` : ""}`} onClick={() => remove(a)}>
+                  Remove
+                </button>
               </li>
             ))}
           </ul>
         </>
+      )}
+      {removed && (
+        <div className="toast" role="status">
+          <span>{`Removed ${removed.job.title || appLabel(removed)}, with its resume and letter.`}</span>
+          <button className="btn" onClick={undo}>
+            Undo
+          </button>
+        </div>
       )}
     </div>
   );

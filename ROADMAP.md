@@ -107,4 +107,7 @@ Fixed so far:
 
 1. **Saving fails (architecture, section 11) was missing on `/next/`.** A storage alert now appears under the bar when a save fails, another tab changed the data, the data is from a newer version, or saved data couldn't be read. It offers a backup download (library and opportunities, never the owner's key) or the kept copy, and Reload.
 2. **First load was 1.2 MB of script.** The Word and PDF code now loads on the first download, and Anthropic's SDK only when the owner uses it: 780 KB.
+3. **Interview stories stay out of generated letters until reworded** (owner's choice). They're imported marked for review, because joined situation, task, action and result read as notes.
+4. **Roles with no lines are left out of the generated resume** (owner's choice), instead of showing an empty heading. In the engine, so the iPhone app does the same.
+5. **Saved opportunities can be removed,** with Undo (owner's choice). The resume, letter and scores go with it.
 

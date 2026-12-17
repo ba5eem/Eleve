@@ -79,9 +79,12 @@ public final class NextModel {
     public enum Toast: Equatable {
         case removed(label: String, raw: RawJSON)
         case note(String)
+        /// A library change, with Undo when it can be undone.
+        case changed(String, undo: Bool)
     }
 
     public let store: AppStore
+    public let library: LibraryModel
     public var screen: EvScreen = .jobs
     /// On the Jobs tab: the open opportunity instead of the list.
     public var showingOpportunity = false
@@ -100,7 +103,9 @@ public final class NextModel {
 
     public init(store: AppStore) {
         self.store = store
+        library = LibraryModel(store: store)
         openID = UserDefaults.standard.string(forKey: Self.openKey)
+        library.onToast = { [weak self] text, undo in self?.toast = .changed(text, undo: undo) }
     }
 
     /// The open application, if it still exists.

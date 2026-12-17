@@ -123,7 +123,9 @@ Approved by the owner: the iPhone app (SwiftUI, `ios/`) should look and act exac
   - Debug builds open the new shell by default (`-classic` for the old screens, which the journey tests use); the `NextTour` UI test screenshots it in all seven themes.
 - **I2, screens (in progress):** Opportunities and Library, then Resume and Letter (editing, Replace, drag, scan, share sheet).
   - **I2a, Opportunities (built):** paste with the 40-character rule and the duplicate check, the saved list with source, date and scan scores, Remove with Undo, and the Opportunity screen (what you'll do, asks with In your library / Partly / Not in, the posting, What Elevé found). What both apps show comes from `src/app-state/opportunity.ts`; the web's Jobs screen now uses it too. 129 golden cases.
-  - I2b, Library (with Save a backup, Restore and Erase everything on both apps). I2c, Resume and Letter.
+  - **I2b, Library (built):** filters, every section, each item's menu as a sheet, inline editing and adding, the forms, JSON import with its preview, skills, and a new "Your data" section on both apps: Save a backup, Restore from a backup, Erase everything (behind a confirmation). The rules are in `src/app-state/library.ts`, which the web Library now uses too. 169 golden cases.
+  - Fixed on the web while testing: a long menu (many roles to move a line to) opened partly above the window; it now stays inside and scrolls.
+  - I2c, Resume and Letter.
 - **I3, owner:** sign-in, Keychain key, model list, Review with Claude.
 - **I4, testing and polish:** UI journeys, VoiceOver, Dynamic Type, iPad, side by side with the web.
 

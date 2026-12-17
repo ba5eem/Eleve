@@ -139,8 +139,10 @@ export function ItemMenu({
         const top = Math.max(72, Math.min(r.top - 6, window.innerHeight - menuH - 12));
         setPos({ top: top - s.top, left: s.width + 12 });
       } else {
+        // Under the line when it fits, else above it; a long menu stays inside the window (it scrolls past its max height).
         const below = r.bottom + menuH + 12 < window.innerHeight;
-        setPos({ top: below ? r.bottom - s.top + 6 : r.top - s.top - menuH - 6, left: Math.max(0, Math.min(r.left - s.left + 8, s.width - 256)) });
+        const top = below ? r.bottom + 6 : Math.max(12, r.top - menuH - 6);
+        setPos({ top: top - s.top, left: Math.max(0, Math.min(r.left - s.left + 8, s.width - 256)) });
       }
     };
     place();

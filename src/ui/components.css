@@ -259,7 +259,7 @@ html, body { overflow-x: clip; }
 
 /* Context menu: a popover on wide screens, a sheet on phones */
 .ev .menu {
-  position: absolute; z-index: var(--z-dropdown); width: 248px; padding: 6px;
+  position: absolute; z-index: var(--z-dropdown); width: 248px; padding: 6px; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain;
   background: var(--color-paper); border-radius: var(--radius-card);
   box-shadow: var(--shadow-card), 0 0 0 var(--rule-hair) var(--color-rule-2);
   transform-origin: top left; animation: ev-pop var(--dur-short) var(--ease-out);
@@ -532,6 +532,8 @@ html, body { overflow-x: clip; }
 
 /* ---- Adding to the library ---- */
 .ev .lib-add { margin-top: var(--space-xs); margin-left: calc(var(--space-md) * -1); display: flex; width: fit-content; }
+.ev .lib__data { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-sm); }
+.ev .lib__erase { color: var(--color-warn); }
 .ev .lib-group__head[role="button"] { cursor: pointer; border-radius: var(--radius-item); }
 .ev .lib-group__head[role="button"]:hover { background: var(--color-veil-hover); }
 .ev .lib-group__head[role="button"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

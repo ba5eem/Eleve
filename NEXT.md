@@ -1,6 +1,6 @@
 # Next
 
-**iPhone I2 is in progress (owner approved I1).** I2a, Opportunities, is built: paste, the saved list, Remove with Undo, and the Opportunity screen, on the same shared code as the web. Debug builds from Xcode open the new design (`-classic` for the old screens). Next: I2b, the Library, then I2c, Resume and Letter. CI compiles the Swift; the `NextTour` test pastes a posting and keeps screenshots (artifact `ios-next-screenshots`).
+**iPhone I2 is in progress (owner approved I1).** I2a (Opportunities) and I2b (Library, with backup, restore and erase on both apps) are built, on the same shared code as the web. Debug builds from Xcode open the new design (`-classic` for the old screens). Next: I2c, Resume and Letter. CI compiles the Swift; the `NextTour` test pastes a posting and keeps screenshots (artifact `ios-next-screenshots`).
 
 **Also open: web Milestone 5.** A pass on your phone (long press, tab bar, downloads in Safari), then sign-off.
 

@@ -25,21 +25,29 @@ public struct NextApp: View {
                 } else {
                     JobsScreen(model: model)
                 }
+            case .library:
+                LibraryScreen(model: model.library)
             default:
                 EvComingSoon(screen)
             }
         }
         .overlay(alignment: .bottom) { toast.evTheme(EvThemeID(rawValue: themeRaw) ?? .standard) }
-        .task { await model.refresh() }
+        .task {
+            await model.refresh()
+            await model.library.refresh()
+        }
         .onChange(of: model.store.revision) {
             Task { await model.refresh() }
         }
         .onChange(of: model.store.library) {
-            if model.openID != nil { Task { await model.pick() } }
+            Task {
+                await model.library.refresh()
+                if model.openID != nil { await model.pick() }
+            }
         }
         .task(id: model.toast) {
             guard model.toast != nil else { return }
-            try? await Task.sleep(for: .seconds(8))
+            if case .changed = model.toast { try? await Task.sleep(for: .seconds(6)) } else { try? await Task.sleep(for: .seconds(8)) }
             if !Task.isCancelled { model.toast = nil }
         }
     }
@@ -51,6 +59,12 @@ public struct NextApp: View {
                 .padding(.horizontal, EvSpace.gutter)
                 .padding(.bottom, 96)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+        case .changed(let text, let undo):
+            let library = model.library
+            let action: (() -> Void)? = undo && library.canUndo ? { Task { await library.undo() } } : nil
+            EvToast(text, undo: action)
+                .padding(.horizontal, EvSpace.gutter)
+                .padding(.bottom, 96)
         case .note(let text):
             EvToast(text)
                 .padding(.horizontal, EvSpace.gutter)

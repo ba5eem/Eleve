@@ -129,7 +129,8 @@ public struct EvTag: View {
 
 /// `.btn`, `.btn--primary` and `.btn--quiet`.
 public struct EvButtonStyle: ButtonStyle {
-    public enum Kind: Sendable { case standard, primary, quiet }
+    /// `danger` is a quiet button in the warning colour (Erase everything).
+    public enum Kind: Sendable { case standard, primary, quiet, danger }
     let kind: Kind
     let large: Bool
     @Environment(\.ev) private var ev
@@ -146,6 +147,7 @@ public struct EvButtonStyle: ButtonStyle {
         case .standard: (ev.ink, pressed ? ev.paper3 : ev.paper2, ev.rule)
         case .primary: (ev.paper, pressed ? ev.ink2 : ev.ink, pressed ? ev.ink2 : ev.ink)
         case .quiet: (ev.ink, pressed ? ev.paper3 : .clear, .clear)
+        case .danger: (ev.warn, pressed ? ev.paper3 : .clear, .clear)
         }
         configuration.label
             .evFont(large ? EvText.md : EvText.sm, weight: .semibold)

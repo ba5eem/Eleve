@@ -188,6 +188,25 @@ public final class AppStore {
         }
     }
 
+    /// Save the career library as given: an edit from the new Library screen, or Undo.
+    public func putLibrary(_ raw: RawJSON) async throws {
+        try await serializedThrowing { [self] in
+            guard raw != library else { return }
+            try await saveLibrary(raw)
+        }
+    }
+
+    /// Save what a restored backup gives (src/app-state/library.ts `restoreFile`):
+    /// the merged library and the applications that are new or newer.
+    public func applyRestore(library lib: RawJSON, changed: [RawJSON]) async throws {
+        try await serializedThrowing { [self] in
+            await takeSnapshot("restore")
+            if lib != library { try await saveLibrary(lib) }
+            for app in changed { try await saveApplication(app) }
+            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
+        }
+    }
+
     /// Save an application as given: an edit from the new screens, or one put back by Undo.
     public func putApplication(_ raw: RawJSON) async throws {
         try await serializedThrowing { [self] in
@@ -342,7 +361,8 @@ public final class AppStore {
         return record
     }
 
-    private func elements(of list: RawJSON) async throws -> [RawJSON] {
+    /// The elements of a JSON list, each as its own JSON.
+    public func elements(of list: RawJSON) async throws -> [RawJSON] {
         let count = try await engine.call("__length", [.raw(list)], as: Int.self)
         var out: [RawJSON] = []
         for i in 0..<count { out.append(try await engine.call("__pick", [.raw(list), .value(i)])) }

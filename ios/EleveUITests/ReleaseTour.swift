@@ -180,4 +180,40 @@ final class NextTour: XCTestCase {
         app.buttons["Undo"].tap()
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 10))
     }
+
+    /// The library: filters, a line's menu, marking it for review with Undo, and the data section.
+    func testLibrary() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "library"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Your library"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ready'")).firstMatch.waitForExistence(timeout: 10))
+        var shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "library-1"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let line = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ready' AND NOT (label BEGINSWITH 'Ready')")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        line.tap()
+        let review = app.buttons["Mark as: Needs review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "library-menu"
+        shot.lifetime = .keepAlways
+        add(shot)
+        review.tap()
+        XCTAssertTrue(app.staticTexts["Marked needs review. It stays out of resumes until it's ready."].waitForExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Change undone."].waitForExistence(timeout: 5))
+        let erase = app.buttons["Erase everything"]
+        for _ in 0..<12 where !erase.isHittable { app.swipeUp() }
+        shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "library-data"
+        shot.lifetime = .keepAlways
+        add(shot)
+        erase.tap()
+        XCTAssertTrue(app.staticTexts["Erase everything?"].waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["Everything on this device is erased."].waitForExistence(timeout: 10))
+    }
 }

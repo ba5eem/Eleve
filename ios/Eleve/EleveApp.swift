@@ -11,6 +11,7 @@ struct EleveApp: App {
         #if DEBUG
         TestLaunch.resetIfAsked()
         #endif
+        NextLaunch.applyTheme()
         TintFont.register()
         _store = State(initialValue: AppStore.live())
     }

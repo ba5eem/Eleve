@@ -4,9 +4,11 @@ import EleveUI
 
 struct RootView: View {
     @Environment(AppStore.self) private var store
-    @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
-    private var theme: EvThemeID { EvThemeID(rawValue: themeRaw) ?? .standard }
+    /// Read once, not watched: these screens show before the app does.
+    private var theme: EvThemeID {
+        UserDefaults.standard.string(forKey: EvThemeID.storageKey).flatMap(EvThemeID.init(rawValue:)) ?? .standard
+    }
 
     var body: some View {
         switch store.phase {
@@ -31,17 +33,20 @@ enum NextLaunch {
     }
 
     static func flag(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
+
+    /// `-nextTheme`: saved once at launch, before any view reads the theme.
+    /// (Saving it while views are drawn redraws whatever watches the theme,
+    /// which then saves it again, forever.)
+    static func applyTheme() {
+        if let theme = value("-nextTheme"), EvThemeID(rawValue: theme) != nil {
+            UserDefaults.standard.set(theme, forKey: EvThemeID.storageKey)
+        }
+    }
 }
 
 /// The app: the design in docs/IOS-PARITY.md, the same as the web's.
 struct NextRoot: View {
     @Environment(AppStore.self) private var store
-
-    init() {
-        if let theme = NextLaunch.value("-nextTheme"), EvThemeID(rawValue: theme) != nil {
-            UserDefaults.standard.set(theme, forKey: EvThemeID.storageKey)
-        }
-    }
 
     var body: some View {
         NextApp(

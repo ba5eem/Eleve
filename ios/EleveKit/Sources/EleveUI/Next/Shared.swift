@@ -191,6 +191,8 @@ struct EvFormSheet: View {
             }
             Button(spec.submit) { submit() }
                 .buttonStyle(.evPrimary)
+                // UI tests: the submit button can share its name with the button that opened the sheet.
+                .accessibilityIdentifier("form-submit")
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, EvSpace.md)
                 .padding(.top, EvSpace.sm)

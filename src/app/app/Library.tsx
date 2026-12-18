@@ -141,8 +141,7 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
   };
   const erase = () => {
     setErasing(false);
-    eraseEverything();
-    setToast({ text: "Everything on this device is erased.", undo: false });
+    void eraseEverything().then(() => setToast({ text: "Everything on this device is erased.", undo: false }));
   };
 
   const show = (s: Status) => filter === "all" || filter === s;

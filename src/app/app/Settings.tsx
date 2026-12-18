@@ -57,8 +57,7 @@ export function SettingsScreen({ signInDetail, themeName, signInHref, themeHref,
           onClose={() => setErasing(false)}
           onSubmit={() => {
             setErasing(false);
-            eraseEverything();
-            setErased(true);
+            void eraseEverything().then(() => setErased(true));
           }}
         />
       )}

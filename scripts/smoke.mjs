@@ -28,7 +28,7 @@ async function get(path) {
   }
 }
 
-for (const path of ["/", "/app/", "/library/", "/applications/", "/apply/", "/scan/", "/privacy/"]) {
+for (const path of ["/", "/app/", "/app/library-format/", "/library/", "/next/", "/scan/", "/privacy/"]) {
   const { res, body } = await get(path);
   check(res.status === 200, `${path}: status ${res.status}`);
   check((res.headers.get("content-type") || "").includes("text/html"), `${path}: content-type ${res.headers.get("content-type")}`);

@@ -32,7 +32,7 @@ after(async () => {
 test("the build's service worker lists every page and the PDF reader", () => {
   const sw = readFileSync("out/sw.js", "utf8");
   const list = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]);
-  for (const url of ["./", "app/", "library/", "applications/", "apply/", "packet/", "scan/", `pdf.worker.${pdfVersion}.min.mjs`, `fonts/${fontVersion}/dejavu-coverage.json`, "docx-reader.js", "manifest.webmanifest"]) assert.ok(list.includes(url), url);
+  for (const url of ["./", "app/", "app/library-format/", "library/", "packet/", "next/", "view/", "scan/", `pdf.worker.${pdfVersion}.min.mjs`, `fonts/${fontVersion}/dejavu-coverage.json`, "docx-reader.js", "manifest.webmanifest"]) assert.ok(list.includes(url), url);
   assert.ok(list.some((u) => u.startsWith("_next/static/")));
   assert.match(sw, /^const BUILD = "[0-9a-f]{12}";$/m);
 });
@@ -47,20 +47,20 @@ test("after one visit to the home page, pages never visited open offline (ELV-09
   });
   await context.setOffline(true);
 
+  await page.goto(`${BASE}/app/#library`);
+  await page.locator("main[aria-busy=false]").waitFor();
+  await page.getByRole("button", { name: /your details$/ }).click();
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Offline Ada");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await page.locator(".lib-profile strong", { hasText: "Offline Ada" }).waitFor();
+  await page.waitForTimeout(400);
+
+  // An old address forwards to the app, offline too.
   await page.goto(`${BASE}/library/`);
-  await page.getByLabel("Full name").waitFor();
-  await page.getByLabel("Full name").fill("Offline Ada");
-
-  await page.goto(`${BASE}/app/`);
-  await page.getByLabel("Job description").waitFor();
-  await page.goto(`${BASE}/packet/?id=missing`);
-  assert.ok(await page.locator("body").textContent());
-
-  // Client-side navigation works offline too.
-  await page.goto(`${BASE}/applications/`);
-  await page.getByRole("link", { name: /Career library|Library/ }).first().click();
-  await page.getByLabel("Full name").waitFor();
-  assert.equal(await page.getByLabel("Full name").inputValue(), "Offline Ada");
+  await page.waitForURL(/\/app\/#library$/);
+  await page.locator(".lib-profile strong", { hasText: "Offline Ada" }).waitFor();
+  await page.goto(`${BASE}/scan/`);
+  await page.locator("input[type=file]").waitFor({ state: "attached" });
   await context.close();
 });
 

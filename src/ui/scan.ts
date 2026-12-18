@@ -1,6 +1,6 @@
 import type { Doc } from "./doc";
 
-/** What a scan returns. The mockup fills it from simple rules; the app will fill it from the engine's ATS checks. */
+/** What a scan returns. The app fills it from the engine's ATS checks. */
 export type CheckStatus = "pass" | "warn" | "fail";
 export interface Check {
   label: string;

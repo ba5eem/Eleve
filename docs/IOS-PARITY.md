@@ -45,7 +45,7 @@ The engine is shared and stays shared. Everything below is about the interface.
 - **Storage:** `FileStore` and `AppStore`'s one-change-at-a-time model. The records don't change, so today's iPhone data opens in the new screens.
 - **Exports:** PDF through WebKit, Word through `docx.js`, text.
 - **Keyboard Done button, the `-demo` launch flags, the UI test target, Dynamic Type and VoiceOver work.**
-- **Fonts:** Instrument Sans is already bundled. Bricolage Grotesque was the old display font; the new design uses Instrument Sans for both (the Terminal theme uses the system monospace), so Bricolage can go.
+- **Fonts:** Instrument Sans is already bundled. The new design uses it for both display and text (the Terminal theme uses the system monospace). Bricolage Grotesque, the old display font, has been removed from the app.
 
 ## 5. How the iPhone will act the same, not just look the same
 

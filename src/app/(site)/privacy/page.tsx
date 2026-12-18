@@ -52,7 +52,7 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
             sealed with your passphrase, or in the iPhone&apos;s Keychain.
           </li>
           <li>
-            <strong>Share links</strong> carry the resume inside the link, after the <code>#</code>. Browsers don&apos;t send that part to our
+            <strong>Share links</strong> from earlier versions of Elevé carry the resume inside the link, after the <code>#</code>. Browsers don&apos;t send that part to our
             host. Anyone who has the link can read the resume. If you post the link through another service, such as LinkedIn,
             WhatsApp, Telegram, X or email, that service handles it under its own privacy policy.
           </li>

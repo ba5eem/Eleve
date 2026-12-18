@@ -123,6 +123,7 @@ The owner asked for the web app to run on eleve.cyclebyte.dev with the new desig
 - **Kept:** the `/mockup/` page, the public site, and the engine's migration of older saved data.
 - **Home page redesigned** in the app's design (Night Shift): the hero shows the app's own reading of the sample posting and the scanned resume, then how it works, the documents and themes, the library, iPhone, privacy, the scanner, Hire me and questions. Copy updated for the new app (no more board or follow-up nudges; Review with Claude is mentioned as optional).
 - **Scanner and privacy pages redesigned** in the same design, sharing the home page's header and footer (one `(site)` layout). The scanner keeps its behaviour (file read in the browser, optional posting, latest file wins) and shows the score, keyword match, keywords, checks and the extracted text in the app's tags and panels. The privacy policy now says what happens when you ask Claude for a review with your own key.
+- **Shared resume page redesigned and the last of the old design removed.** `/view/` (share links from earlier versions) now uses the same layout, shows the resume on the app's paper, and keeps Add to my library, PDF, Word and Print. With it went Tailwind, `globals.css` (the Tint styles), the old `components/ui.tsx`, `ExportMenus.tsx` and `ResumePreview.tsx`, the `/mockup/` route the design was approved from, the unused share-link encoder and the Bricolage Grotesque font (web and iPhone, which used only Instrument Sans).
 
 ## iPhone: the same design and behaviour as the web
 

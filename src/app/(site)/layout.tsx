@@ -6,7 +6,7 @@ import { MAKER } from "@/lib/maker";
 
 const REPO = "https://github.com/ba5eem/Eleve";
 
-/** The public pages (home, scanner, privacy) in the app's own design (Night Shift), so the site and the app read as one thing. */
+/** The public pages (home, scanner, privacy, shared resumes) in the app's own design (Night Shift), so the site and the app read as one thing. */
 export default function HomeLayout({ children }: { children: React.ReactNode }) {
   return (
     <div data-theme="night-shift" className="ev site">

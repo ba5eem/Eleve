@@ -121,6 +121,7 @@ The owner asked for the web app to run on eleve.cyclebyte.dev with the new desig
 - **Removed from the web:** the `(app)` routes, `src/components/app` and `src/components/packet`, the old store hooks, session and snapshot helpers. The browser journeys were rewritten for the new app.
 - **Removed from the iPhone app (I7):** the old flow's views and store actions in EleveKit (`FlowView`, `StepViews`, `Packet`, `FlowActions`, `Theme`, `Components`), the engine's `flow.ts` and the iPhone packet module, the flow-only helpers in `application.ts` (steps, story questions, section advice, improvements, versions) and their tests. The letter page moved to `ios/engine/letter.ts`.
 - **Kept:** the `/mockup/` page, the public site, and the engine's migration of older saved data.
+- **Home page redesigned** in the app's design (Night Shift): the hero shows the app's own reading of the sample posting and the scanned resume, then how it works, the documents and themes, the library, iPhone, privacy, the scanner, Hire me and questions. Copy updated for the new app (no more board or follow-up nudges; Review with Claude is mentioned as optional). Still in the old design: `/scan/` and `/privacy/`.
 
 ## iPhone: the same design and behaviour as the web
 

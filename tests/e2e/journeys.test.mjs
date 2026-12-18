@@ -53,27 +53,25 @@ const { compressToEncodedURIComponent } = createRequire(import.meta.url)("lz-str
 
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
-test("landing page: the posting-to-resume picture draws its lines, and every header link lands", async () => {
+test("landing page: the app's picture on sample data, header links that land, and a phone layout that fits", async () => {
   const page = await newPage({ width: 1440 });
   await page.goto(`${BASE}/`);
   await page.getByRole("heading", { level: 1, name: /Paste a job/ }).waitFor();
-  // One line per requirement: four reach the resume, the missing one stops short.
-  await page.locator("svg.demo-links path").nth(4).waitFor({ state: "attached" });
-  assert.equal(await page.locator("svg.demo-links circle").count(), 4);
-  await page.getByText("not added").waitFor();
-  assert.match(await page.getByRole("figure", { name: /tailored resume/ }).textContent(), /Alex Rivera/);
+  const picture = await page.getByRole("figure", { name: /Platform Engineer posting/ }).textContent();
+  assert.match(picture, /Alex Rivera/);
+  assert.match(picture, /4 of 7 asks backed by your library/);
   for (const id of ["how", "private", "hire-me"]) {
     assert.equal(await page.locator(`header a[href="/#${id}"]`).count(), 1, `header links to #${id}`);
     assert.equal(await page.locator(`#${id}`).count(), 1, `#${id} exists`);
   }
-  await page.getByRole("link", { name: /Start an application/ }).first().click();
+  await page.locator("header").getByRole("link", { name: "Open the app" }).click();
   await page.waitForURL(/\/app\/$/);
   await page.getByRole("heading", { name: "Opportunities" }).waitFor();
-  // On a phone the picture stacks and draws no lines.
-  await page.setViewportSize({ width: 390, height: 800 });
+  // On a phone the picture stacks and nothing scrolls sideways.
+  await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(`${BASE}/`);
-  await page.getByText("5 shown · 4 partly · 1 missing").waitFor();
-  assert.equal(await page.locator("svg.demo-links").count(), 0);
+  await page.getByRole("heading", { level: 1, name: /Paste a job/ }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   assert.deepEqual(page.errors, []);
 });
 

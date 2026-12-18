@@ -19,6 +19,8 @@ struct EleveApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // The largest text size checked on every screen (Accessibility XL).
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .environment(store)
                 .environment(router)
                 .task {

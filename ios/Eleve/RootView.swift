@@ -18,8 +18,7 @@ struct RootView: View {
         case .ready:
             #if DEBUG
             if NextLaunch.classic {
-                // Beyond this the old packet's tiles can't fit a line on screen.
-                classic.dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                classic
             } else {
                 NextRoot()
             }

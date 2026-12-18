@@ -14,12 +14,14 @@ export const useErased = create<{ count: number }>()(() => ({ count: 0 }));
  * sign-in with its API key, and the records the app no longer reads (version 1
  * data, the /next/ copies, unreadable copies kept by the storage).
  */
-export function eraseEverything(): void {
+export async function eraseEverything(): Promise<void> {
   useApplications.getState().clear();
   useOpen.getState().open(null);
   useCareer.getState().replaceLibrary(erasedLibrary());
   useOwner.getState().forget();
   useErased.setState((s) => ({ count: s.count + 1 }));
   // After the stores are emptied: their saves go first (eraseKeys settles them), then the rest goes.
-  void eraseKeys([...LEFTOVER_KEYS, ...[...Object.values(APP_KEYS), ...LEFTOVER_KEYS].map(unreadableKey)]);
+  // Resolves once that has reached storage, so "erased" is only said when a reload can't bring anything back
+  // (version 1 data left in storage would otherwise be migrated again).
+  await eraseKeys([...LEFTOVER_KEYS, ...[...Object.values(APP_KEYS), ...LEFTOVER_KEYS].map(unreadableKey)]);
 }

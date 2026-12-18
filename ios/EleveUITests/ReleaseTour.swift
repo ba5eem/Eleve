@@ -274,11 +274,17 @@ final class NextTour: XCTestCase {
         let setUp = app.buttons["Set up and sign in"]
         XCTAssertTrue(setUp.waitForExistence(timeout: 10))
         snap("sign-in-setup")
-        app.textFields["Email"].tap()
-        app.textFields["Email"].typeText("owner@example.com")
-        type("correct horse battery", into: app.secureTextFields["Passphrase"], in: app)
-        type("correct horse battery", into: app.secureTextFields["Passphrase again"], in: app)
-        setUp.tap()
+        // Return moves from field to field, so the test never taps a secure field (see typeKeys).
+        let email = app.textFields["Email"]
+        email.tap()
+        email.typeText("owner@example.com")
+        pressReturn(app)
+        typeKeys("correct horse battery", in: app)
+        pressReturn(app)
+        typeKeys("correct horse battery", in: app)
+        XCTAssertEqual(email.value as? String, "owner@example.com", "The passphrase went into the email field")
+        snap("sign-in-typed")
+        pressReturn(app)
         XCTAssertTrue(app.buttons["Load models"].waitForExistence(timeout: 15))
         snap("sign-in-key")
         app.buttons["Sign out"].tap()
@@ -400,19 +406,23 @@ final class NextTour: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ready'")).firstMatch.exists)
     }
 
-    /// Type lowercase letters and spaces into a field by tapping the keyboard's keys, which works
-    /// on a real phone too: there XCUITest can't see that a SwiftUI SecureField has the keyboard
-    /// (the focus is on a text view inside it), so `typeText` refuses. The check after makes sure
-    /// the text went into this field (a secure field's value is one dot per character).
-    private func type(_ text: String, into field: XCUIElement, in app: XCUIApplication) {
-        field.tap()
+    /// Type lowercase letters and spaces by tapping the keyboard's keys, into whichever field has
+    /// the keyboard. On a real phone XCUITest can't see that a SwiftUI SecureField has the keyboard
+    /// (the focus is on a text view inside it), so `typeText` refuses, and tapping the field didn't
+    /// reliably move the keyboard to it; the app's Return-to-next-field moves it instead.
+    private func typeKeys(_ text: String, in app: XCUIApplication) {
         let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "No keyboard for \(field)")
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "No keyboard")
         Thread.sleep(forTimeInterval: 0.5)
         for ch in text {
             keyboard.keys[ch == " " ? "space" : String(ch)].tap()
         }
-        XCTAssertEqual((field.value as? String)?.count, text.count, "The text didn't go into \(field)")
+    }
+
+    private func pressReturn(_ app: XCUIApplication) {
+        let key = app.keyboards.buttons["Return"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5), "No Return key")
+        key.tap()
     }
 
     private func snap(_ name: String) {

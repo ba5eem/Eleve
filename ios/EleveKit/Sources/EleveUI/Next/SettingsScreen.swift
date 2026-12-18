@@ -265,7 +265,14 @@ private struct OwnerSignIn: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .onSubmit { submit() }
+        // Return moves on to the next field, and submits from the last one.
+        .onSubmit {
+            switch focus {
+            case .email?: focus = .pass
+            case .pass? where setup: focus = .confirm
+            default: submit()
+            }
+        }
         .onAppear { focus = setup ? .email : .pass }
     }
 

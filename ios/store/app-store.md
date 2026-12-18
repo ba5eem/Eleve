@@ -62,17 +62,22 @@ A new look, the same as Elevé on the web, with your data just as you left it.
 
 ## Screenshots
 
-Version 2.0.0 needs new screenshots: the ones in [`screenshots/`](screenshots/) show the old design. Take them with the `StoreShots` UI test (`ios/EleveUITests/StoreShots.swift`), which uses the fictional sample profile and the default theme:
+Version 2.0.0 has new screenshots in [`screenshots/`](screenshots/), in the App Store style: a two-line headline (the second line in the accent colour) and a short line under it, over the app in a frame.
 
-1. In Xcode, pick the **iPhone 17 Pro Max** simulator (6.9", 1320 × 2868; App Store Connect scales these for smaller iPhones). Boot it, then set the status bar:
-   `xcrun simctl status_bar booted override --time 9:41 --batteryLevel 100 --cellularBars 4`
-2. Run `StoreShots` (Test navigator, or Product, Test with it selected). The six screenshots are its attachments in the Report navigator, numbered in App Store order: Opportunity, Resume, Letter, Library, Opportunities, Themes. Save them into `screenshots/iphone-6.9/`.
-3. Do the same on the **iPad Pro 13-inch** simulator (2048 × 2732) into `screenshots/ipad-13/`. This is also the first run of the iPad layout: look at each one.
+- `iphone-6.9/`: 1320 × 2868 (6.9" display; App Store Connect scales these for smaller iPhones).
+- `ipad-13/`: 2048 × 2732 (13" display).
+
+Six of each, in order: Opportunity, Resume (scanned), Cover letter, Library, Opportunities, Themes.
+
+To retake them:
+
+1. The **iOS App Store screenshots** workflow runs the `StoreShots` UI test (`ios/EleveUITests/StoreShots.swift`) on an iPhone 17 Pro Max and an iPad Pro 13-inch simulator with the status bar at 9:41, and uploads the raw screenshots as artifacts (`store-iphone-6.9`, `store-ipad-13`). It runs when the workflow or `StoreShots.swift` changes on a push, or from the Actions tab.
+2. `node scripts/store-frames.mjs <artifact folder> iphone-6.9 ios/store/screenshots/iphone-6.9` (and the same with `ipad-13`) adds the headlines and frame. The headlines are in the script.
 
 ## Release checklist
 
 1. The version (`MARKETING_VERSION` in the Xcode project) is raised: 2.0.0 for the new design. Build numbers come from the time.
-2. New screenshots (above), uploaded to the version in App Store Connect.
+2. The screenshots (above) uploaded to the version in App Store Connect.
 3. The description, promotional text, keywords and release notes above are pasted into App Store Connect.
 4. App Privacy: check that "Data Not Collected" still fits (see below), and update it in App Store Connect if not.
 5. Run **iOS release (TestFlight)** from the Actions tab, or push a tag `ios-v2.0.0`. It runs the iOS checks first, then signs and uploads.

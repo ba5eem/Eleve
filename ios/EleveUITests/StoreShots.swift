@@ -11,26 +11,27 @@ import XCTest
 /// then each attachment), named in App Store order. The iOS checks skip it.
 @MainActor
 final class StoreShots: XCTestCase {
+    /// A role that suits the sample profile (Alex Rivera, a full-stack engineer), so the
+    /// screenshots show matches rather than gaps.
     private static let posting = """
-    Senior Operations Analyst
-    Northwind Labs
-
-    About the role
-    Northwind Labs moves freight for 2,000 retailers. You'll own the reporting our operations teams run on every day.
+    Senior Full-Stack Engineer
+    Harborline
 
     What you'll do:
-    - Build and run the weekly operations reports for five regional depots
-    - Find the causes of late deliveries and work with depot managers to fix them
-    - Automate manual spreadsheets with SQL and scheduled jobs
+    - Build and ship features across our React front end and Node.js services
+    - Design REST APIs and PostgreSQL schemas for new products
+    - Mentor engineers and lead projects from plan to launch
 
     Requirements:
-    - 4+ years in operations or data analysis
-    - Strong SQL and Excel
-    - Experience presenting findings to managers
+    - 5+ years of professional experience with JavaScript and TypeScript
+    - Strong experience with React and Node.js
+    - Solid PostgreSQL and SQL skills
+    - CI/CD pipelines (GitHub Actions preferred)
+    - Experience mentoring engineers
 
     Nice to have:
-    - Tableau or another BI tool
-    - Logistics or supply chain experience
+    - Docker and Kubernetes
+    - Testing with Jest and Playwright
     """
 
     func testStoreScreenshots() {

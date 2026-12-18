@@ -160,13 +160,10 @@ Suggested lines are marked "Suggested by Claude", and never become library facts
 
 ## 12. Routes and cutover
 
-- **While it's being built:** the new app lives at `/next/` (marked noindex) beside the old one, using its own IndexedDB stores, so the old app is untouched.
-- **Cutover**, once you approve Milestone 5:
-  - the new app moves to `/app/`, the address Borderless already opens;
-  - the old `(app)` routes and components are removed;
-  - your existing library and applications are read through the existing migration.
-
-  This gets a file-level plan before anything is deleted.
+- **Cutover (done, 2026-12-18):**
+  - the new app is at `/app/`, the address Borderless already opens, on the main storage keys (`eleve:career:v2`, `eleve:applications:v2`);
+  - what was saved at `/next/` while it was being built is merged in on first load, then its keys are removed;
+  - the old `(app)` routes and components are removed. `/next/`, `/library/`, `/applications/`, `/packet/`, `/apply/` and `/edit/` redirect to the matching place in `/app/`; `/view/` (shared links) still works.
 - The public site (`/`, `/scan`, `/privacy`) is outside this plan.
 - **iPhone app:** it keeps using the same engine, and nothing in this plan changes it.
 

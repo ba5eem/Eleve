@@ -1,6 +1,6 @@
 # Elevé design: Tint
 
-One visual world for the app, the public site and the iPhone app. The tokens live in the `.tint` class in `src/app/globals.css`. Both `src/app/(app)/layout.tsx` and `src/app/(site)/layout.tsx` wrap their pages in it. The iPhone app keeps the same tokens and fonts in `ios/EleveKit/Sources/EleveUI` (`Theme.swift`, `Fonts.swift`); change both together.
+One visual world for the app, the public site and the iPhone app. The tokens live in the `.tint` class in `src/app/globals.css`. The public site (`src/app/(site)/layout.tsx`) wraps its pages in it. The app itself uses the new design system in `src/ui/` (see docs/DESIGN.md); the iPhone app keeps the same tokens in `ios/EleveKit/Sources/EleveUI` (`Ev.swift` and `Palettes.swift`, generated from `src/ui/tokens.css`).
 
 ## Color
 

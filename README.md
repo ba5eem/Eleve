@@ -169,12 +169,12 @@ Everything runs client-side in TypeScript. There is no backend, so the site is p
 
 | Path | What it does |
 | --- | --- |
-| `src/lib/engine/` | The engine: `job.ts`, `match.ts`, `score.ts`, `application.ts`, `flow.ts`, `career.ts`, `import.ts`, `migrate.ts` |
+| `src/lib/engine/` | The engine: `job.ts`, `match.ts`, `score.ts`, `application.ts`, `generate.ts`, `career.ts`, `import.ts`, `migrate.ts` |
 | `src/lib/skills-dictionary.ts` | Known skills, aliases and families. Add your own here. |
-| `src/lib/state/` | Store factories and the `useFlow` hook for the web |
+| `src/lib/state/`, `src/app-state/` | Store factories, and the screen state and editing rules both apps share |
 | `src/lib/ats.ts`, `src/lib/ats-text.ts` | Format and content checks, and the text-based scanner |
 | `src/lib/export/` | PDF, DOCX, Markdown and plain text, loaded on demand |
-| `src/components/app/` | Web UI: home, the five steps, career library, applications |
+| `src/app/app/`, `src/ui/` | Web app (Opportunities, Library, Resume, Cover letter, Settings) and its design system |
 | `ios/` | Native iPhone app: `Eleve/` screens, `EleveKit/` engine bridge, storage and UI kit |
 | [`ats-scanner/`](ats-scanner/README.md) | A standalone rule-based résumé scanner (plain ES modules, O*NET data, its own site and 187 tests). Moved here from the Borderless repo; not yet wired into the app. Run it with `cd ats-scanner && npm ci && npm test`. |
 | `tests/`, `tests/e2e/` | Unit tests and browser journeys |

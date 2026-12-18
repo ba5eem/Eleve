@@ -14,54 +14,78 @@ Copy these into App Store Connect for the native app (`ios/`), which ships as a 
 
 ## Promotional text (170 chars)
 
-Paste a job, see the experience you already have that fits, and build a tailored resume step by step. Free and private: no ads, no in-app purchases, no data collected.
+Paste a job and get a resume and cover letter built only from your own experience, with an ATS scan. Free and private: no ads, no in-app purchases, no data collected.
 
 ## Description
 
-Elevé (French for "elevated") guides you from a job posting to a tailored resume.
+Elevé (French for "elevated") turns a job posting into a resume and cover letter for that job, built only from what you've already done.
 
-Paste a job description. Elevé shows what the role asks for, finds the roles, achievements and projects from your history that support each requirement, and asks about the gaps one question at a time. It never adds anything you didn't write. Then refine each section and export a clean PDF or Word file.
-
-Your career history is saved once in a reusable library, so every application starts further ahead.
+Paste a job posting. Elevé reads what the role asks for and shows, for each ask, whether your library covers it, partly covers it or doesn't. Then it builds a resume and a cover letter from your own lines, closest matches first. It never invents anything.
 
 FREE IS A CORE FEATURE
 • No ads. Ever.
 • No in-app purchases, no subscription, no premium tier.
-• No account or sign-up.
+• No account needed.
 • Every feature is free.
 
 HOW IT WORKS
-• The job: title, company, skills, requirements, years and education, ready to correct if needed.
-• Your matches: evidence from your own experience for each requirement, with the reason shown.
-• Your story: short questions about gaps. Pick an example, write a new one, or skip.
-• Refine: summary, experience, skills, projects and education, one section at a time.
-• Review: alignment from start to finish, supported requirements, remaining gaps, format checks, and PDF, Word or text export.
-• Career library: import the resume you already have (PDF, Word or pasted text), read on your iPhone.
-• Applications: track each one as Draft, Ready, Applied, Interviewing, Offer or Closed.
+• Opportunities: paste a posting to see what you'll do, what they're looking for, and what Elevé found in your library. Every posting you read is saved, with its scores.
+• Resume and cover letter: tap a line to edit it, replace it with another wording from your library, move it or remove it. Press and hold to drag. Undo any change.
+• ATS scan: a score, notes under the lines that need work, and checks for what applicant tracking systems look for. Re-scan after each change.
+• Share: PDF, Word or plain text, through the share sheet.
+• Library: your roles, achievements, projects, skills and education, written once and used for every job. Import the resume you already have (PDF or Word) or a library file, and save or restore a backup.
+• Seven themes, light and dark. Your resume and cover letter always print on white.
+• Optional: Review with Claude. Add your own Claude API key in Settings to get Claude's notes and wordings on the resume and letter.
 
-Scores are transparent estimates that explain every change. They are not a prediction of any employer's decision.
+Scores are transparent estimates, not a prediction of any employer's decision.
 
-PRIVATE BY DESIGN: NO DATA COLLECTED
-Your career library and applications are stored only on your iPhone and are never uploaded. Elevé has no account, no analytics, no trackers and no ads, and makes no network requests of its own. We collect nothing.
+PRIVATE BY DESIGN
+Your library and opportunities are stored only on your iPhone and are never uploaded. Elevé has no analytics, no trackers and no ads, and we collect nothing. The only network request is Review with Claude, which is off until you add your own API key: it sends the job posting and the document's lines from your phone straight to Anthropic.
 
 Also on the web, free, at eleve.cyclebyte.dev.
 
 ## Keywords (100 chars)
 
-resume,cv,ats,job,tailor,career,builder,match,pdf,application,interview,library
+resume,cv,ats,job,tailor,career,builder,cover letter,pdf,application,library,scan
 
-## Release notes
+## Release notes (What's New), version 2.0.0
 
-The first version of a new app has no "What's new" text. For later versions, write it here. The earlier Expo app is a separate app, so its data doesn't come across by itself; a backup file restored from Career library in the new app moves it.
+A new look, the same as Elevé on the web, with your data just as you left it.
+
+• Opportunities: paste a job to see what it asks for and what your library covers.
+• Edit the resume and cover letter right on the page: tap a line to change, replace or move it, or press and hold to drag it.
+• ATS scan with notes under the lines that need work.
+• Seven themes, light and dark, in Settings (the gear at the top right).
+• Import your resume from PDF or Word, and save or restore a backup.
+• iPad: the four screens sit in the top bar.
+• Optional Review with Claude, using your own API key.
 
 ## Screenshots
 
-In [`screenshots/`](screenshots/), from the simulator with the fictional sample profile, in light mode at the default text size:
+Version 2.0.0 has new screenshots in [`screenshots/`](screenshots/), in the App Store style: a two-line headline (the second line in the accent colour) and a short line under it, over the app in a frame.
 
-- `iphone-6.9/`: 1320 × 2868 (6.9" display; App Store Connect scales these for smaller iPhones). Home, Job, Matches, Story, Refine, Review.
-- `ipad-13/`: 2048 × 2732 (13" display). Home, Matches, Refine, Review.
+- `iphone-6.9/`: 1320 × 2868 (6.9" display; App Store Connect scales these for smaller iPhones).
+- `ipad-13/`: 2048 × 2732 (13" display).
 
-To retake them, launch with the Debug flags in `EleveApp.swift` (`-resetData -demo -demoSample -demoStep matches`, and `-demoPrefill` for Home) and override the status bar with `xcrun simctl status_bar <device> override --time 9:41`.
+Six of each, in order: Opportunity, Resume (scanned), Cover letter, Library, Opportunities, Themes.
+
+To retake them:
+
+1. The **iOS App Store screenshots** workflow runs the `StoreShots` UI test (`ios/EleveUITests/StoreShots.swift`) on an iPhone 17 Pro Max and an iPad Pro 13-inch simulator with the status bar at 9:41, and uploads the raw screenshots as artifacts (`store-iphone-6.9`, `store-ipad-13`). It runs when the workflow or `StoreShots.swift` changes on a push, or from the Actions tab.
+2. `node scripts/store-frames.mjs <artifact folder> iphone-6.9 ios/store/screenshots/iphone-6.9` (and the same with `ipad-13`) adds the headlines and frame. The headlines are in the script.
+
+## Release checklist
+
+1. The version (`MARKETING_VERSION` in the Xcode project) is raised: 2.0.0 for the new design. Build numbers come from the time.
+2. The screenshots (above) uploaded to the version in App Store Connect.
+3. The description, promotional text, keywords and release notes above are pasted into App Store Connect.
+4. App Privacy: check that "Data Not Collected" still fits (see below), and update it in App Store Connect if not.
+5. Run **iOS release (TestFlight)** from the Actions tab, or push a tag `ios-v2.0.0`. It runs the iOS checks first, then signs and uploads.
+6. Install the build from TestFlight on an iPhone (and an iPad if you have one) and open each screen with your own data before submitting it for review.
+
+**App Privacy and Review with Claude.** Elevé itself collects nothing. Review with Claude, when the person adds their own API key, sends the job posting and the document's lines to Anthropic under that person's own Anthropic account. Apple counts data as "collected" when it's sent off the device and kept by the developer or its partners; Anthropic isn't Elevé's partner here, and the person sends it with their own key. Whether that still means "Data Not Collected" is the owner's call; the alternative is to declare "Other User Content", not linked to the user and not used for tracking.
+
+For App Review: there's no login to demo. Review with Claude needs the reviewer's own Claude API key, so mention in the review notes that it's optional and off by default.
 
 ## URLs
 

@@ -88,6 +88,10 @@ test("the scan card follows the document: stale after a change, the changed line
   assert.equal(scanned.scans?.resume, scan.score);
   const fresh = scanCard("line", scan, doc);
   assert.equal(fresh.stale, false);
+  // The iPhone sends the document back re-encoded: other key order, no nulls. Still the same document.
+  const reorder = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(reorder) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null).reverse().map(([k, x]) => [k, reorder(x)])) : v;
+  assert.equal(scanCard("line", scan, reorder(doc) as typeof doc).stale, false);
   assert.equal(fresh.open.length, scan.flags.length);
   assert.equal(fresh.checks.length, scan.checks.length);
   const flagged = scan.flags[0];

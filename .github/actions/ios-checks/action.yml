@@ -36,7 +36,7 @@ runs:
         xcrun simctl boot "$id" || true
     - name: Build the app and run its tests (the UI tests are in the next step)
       shell: bash
-      run: xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination "platform=iOS Simulator,id=$SIMULATOR" -skip-testing:EleveUITests/NextTour CODE_SIGNING_ALLOWED=NO -quiet
+      run: xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination "platform=iOS Simulator,id=$SIMULATOR" -skip-testing:EleveUITests/NextTour -skip-testing:EleveUITests/StoreShots CODE_SIGNING_ALLOWED=NO -quiet
     - name: Screenshots of the new design
       shell: bash
       run: |

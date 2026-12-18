@@ -6,7 +6,7 @@ import UIKit
 
 /*
  * The Resume and Cover letter screens (ResumeScreen and LetterScreen in
- * src/app/next/Packet.tsx, drawn like src/ui/DocEditor.tsx at phone width):
+ * src/app/app/Packet.tsx, drawn like src/ui/DocEditor.tsx at phone width):
  * the scan card, then the white document. Tap a line for its options (a
  * sheet); press and hold to drag it somewhere new. Replace opens the library's
  * wordings in a sheet, with the pick previewed on the page.

@@ -4,7 +4,7 @@ import EleveCore
 
 /*
  * The library: what Elevé can put on a resume or letter (LibraryScreen in
- * src/app/next/Library.tsx). Tapping an item opens its menu as a sheet, as on
+ * src/app/app/Library.tsx). Tapping an item opens its menu as a sheet, as on
  * the web at phone width.
  */
 

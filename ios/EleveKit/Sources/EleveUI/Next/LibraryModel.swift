@@ -3,7 +3,7 @@ import EleveCore
 import EleveEngine
 
 /*
- * The Library screen's state (LibraryScreen in src/app/next/Library.tsx).
+ * The Library screen's state (LibraryScreen in src/app/app/Library.tsx).
  * What it lists, each menu and what a choice does come from
  * src/app-state/library.ts, run in engine.js.
  */

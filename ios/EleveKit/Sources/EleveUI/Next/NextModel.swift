@@ -3,7 +3,7 @@ import EleveCore
 import EleveEngine
 
 /*
- * The new screens' state, as on the web (src/app/next/NextApp.tsx and
+ * The new screens' state, as on the web (src/app/app/EleveApp.tsx and
  * src/app-state/store.ts): which tab is showing, the opportunity being worked
  * on, and the engine's pick for it. What the screens show comes from the
  * shared code in src/app-state/opportunity.ts, run in engine.js.

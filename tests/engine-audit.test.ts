@@ -5,7 +5,7 @@ import { matchCareer, matchRequirement } from "../src/lib/engine/match.ts";
 import { scoreResume } from "../src/lib/engine/score.ts";
 import { emptyLibrary, mergeLibraries, newCredential, newProject, newRole, sameRole, type CareerLibrary } from "../src/lib/engine/career.ts";
 import { createApplication, draftToResume } from "../src/lib/engine/application.ts";
-import { rejectEvidence, startResume, syncDraft } from "../src/lib/engine/flow.ts";
+import { generate } from "../src/lib/engine/generate.ts";
 import { backupProblem, readBackup, restoreMessage } from "../src/lib/engine/backup.ts";
 import { sampleLibrary } from "../src/lib/engine/samples.ts";
 import { normalizeResume } from "../src/lib/resume.ts";
@@ -140,7 +140,7 @@ function projectApp() {
   lib.roles.push(newRole({ company: "Acme", title: "Engineer", start: "2020", end: "present" }, ["Wrote services in Go"]));
   lib.projects.push(newProject({ name: "Homelab", description: "A self-hosted platform" }, ["Deployed Kubernetes to three clusters"]));
   const app = createApplication("Platform Engineer\n\nRequirements\n- Kubernetes in production\n- Go services\n", "p1");
-  return { lib, app: startResume(app, lib) };
+  return { lib, app: { ...app, draft: generate(app.job.posting, lib, { id: app.id }).draft } };
 }
 
 test("a project's examples reach the exported resume alongside its description", () => {
@@ -153,17 +153,6 @@ test("a project's examples reach the exported resume alongside its description",
   assert.match(items, /self-hosted platform/);
   assert.match(items, /three clusters/);
 });
-
-test("rejecting a project example removes it from the draft", () => {
-  const { lib, app } = projectApp();
-  const id = app.draft!.projects[0].bullets[0].sourceId!;
-  const synced = syncDraft(rejectEvidence(app, id), lib);
-  assert.ok(!synced.draft!.projects[0].bullets.some((b) => b.sourceId === id));
-  const resume = draftToResume(synced.draft!, lib, synced);
-  assert.doesNotMatch(resume.sections.find((s) => s.id === "projects")?.items.join("\n") ?? "", /three clusters/);
-});
-
-// --- ELV-07: backup detection ------------------------------------------------
 
 test("unrelated JSON and future versions are refused with a reason", () => {
   assert.equal(readBackup({ app: "other", version: 99, library: {} }), null);
@@ -207,22 +196,6 @@ test("the match report still connects projects", () => {
   const { lib, app } = projectApp();
   const report = matchCareer(parseJob(app.job.posting), lib, { now: NOW });
   assert.ok(report.projects.length > 0);
-});
-
-// --- ELV-12: export snapshot -------------------------------------------------
-
-test("the saved version is the resume that was exported, even if the draft changed meanwhile", async () => {
-  const { saveVersion } = await import("../src/lib/engine/application.ts");
-  const { finishExport } = await import("../src/lib/engine/flow.ts");
-  const { lib, app } = projectApp();
-  const exportedDraft = structuredClone(app.draft!);
-  const exported = draftToResume(exportedDraft, lib, app);
-  // The user edits the summary while the file is being generated.
-  const edited = { ...app, draft: { ...app.draft!, summary: "Changed while exporting" } };
-  const saved = finishExport({ app: saveVersion(edited, lib, "PDF export", exported), lib }, exportedDraft);
-  assert.deepEqual(saved.app.versions[0].resume, exported);
-  assert.notEqual(saved.app.versions[0].resume.basics.summary, "Changed while exporting");
-  assert.ok(!saved.lib.summaries.some((s) => s.text === "Changed while exporting"), "only what was exported is remembered");
 });
 
 test("explicit skill tenure wins over the longer role span (RE-04)", () => {

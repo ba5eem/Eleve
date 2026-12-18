@@ -2,7 +2,7 @@ import SwiftUI
 import EleveCore
 
 /*
- * Opportunities: paste a posting, or open a saved one (src/app/next/Jobs.tsx).
+ * Opportunities: paste a posting, or open a saved one (src/app/app/Jobs.tsx).
  */
 
 extension NextSavedItem {

@@ -22,10 +22,10 @@ public final class AppStore {
     public private(set) var librarySummary: LibrarySummary = .empty
     /// Most recently changed first.
     public private(set) var applications: [AppRecord] = []
-    /// Goes up with every saved change. Screens that derive views from the
-    /// data (`flowView`) recompute when it changes.
+    /// Goes up with every saved change, so screens that derive views from
+    /// the data recompute.
     public private(set) var revision = 0
-    /// Shown once on Home after data was brought over from the Expo app.
+    /// Set after data was brought over from the Expo app.
     public private(set) var importNote: String?
 
     public let engine: EngineService
@@ -69,124 +69,13 @@ public final class AppStore {
         }
     }
 
-    public func dismissImportNote() { importNote = nil }
-
     // MARK: Reading
 
     public func application(_ id: String) -> AppRecord? {
         applications.first { $0.id == id }
     }
 
-    /// The application furthest from done that was touched most recently, for "Pick up where you left off".
-    public var inProgress: AppRecord? {
-        applications.first { $0.summary.status == .saved && $0.summary.step != .review }
-    }
-
     // MARK: Changing
-
-    /// Parse a posting into a new application and save it. Returns its id.
-    @discardableResult
-    public func createApplication(posting: String) async throws -> String {
-        try await serializedThrowing { [self] in
-            let raw = try await engine.call("createApplication", [.value(posting)])
-            let record = try AppRecord(raw: raw)
-            try await files.writeApplication(id: record.id, raw.text)
-            applications.insert(record, at: 0)
-            return record.id
-        }
-    }
-
-    /// Run an engine function that returns a new application, such as
-    /// `goTo(app, step)` or `startResume(app, lib)`. `args` builds the argument
-    /// list from the current application and library.
-    public func updateApplication(_ id: String, _ function: String, args: @escaping @Sendable (_ app: RawJSON, _ library: RawJSON) -> [EngineArg]) async throws {
-        try await serializedThrowing { [self] in
-            guard let current = application(id) else { throw StoreError.noSuchApplication(id) }
-            let raw = try await engine.call(function, args(current.raw, library))
-            try await saveApplication(raw)
-        }
-    }
-
-    /// Run an engine function that returns an application, new or already
-    /// saved, and save it. Returns its id. For the packet screen, which makes
-    /// an application only once the packet is sent.
-    @discardableResult
-    public func storeApplication(_ function: String, args: @escaping @Sendable (_ library: RawJSON) -> [EngineArg]) async throws -> String {
-        try await serializedThrowing { [self] in
-            let raw = try await engine.call(function, args(library))
-            try await saveApplication(raw)
-            return try AppRecord(raw: raw).id
-        }
-    }
-
-    /// Run a flow function that changes the application and the library
-    /// together, such as `finishExport({ app, lib })`. `extra` follows the state.
-    public func transition(_ id: String, _ function: String, _ extra: [EngineArg] = []) async throws {
-        try await serializedThrowing { [self] in
-            guard let current = application(id) else { throw StoreError.noSuchApplication(id) }
-            let state = RawJSON(#"{"app":\#(current.raw.text),"lib":\#(library.text)}"#)
-            let next = try await engine.call(function, [.raw(state)] + extra)
-            let app = try await engine.call("__pick", [.raw(next), "app"])
-            let lib = try await engine.call("__pick", [.raw(next), "lib"])
-            // Both files as one change, so a stop between them can't leave
-            // the application and the library out of step.
-            let record = try AppRecord(raw: app)
-            let libraryChanged = lib != library
-            do {
-                try await files.writeTogether(applicationID: record.id, application: app.text, career: libraryChanged ? lib.text : nil)
-            } catch {
-                // A journal may still be on disk. Resume it before any further writes.
-                phase = .failed(String(describing: error))
-                throw error
-            }
-            applications.removeAll { $0.id == record.id }
-            applications.insert(record, at: 0)
-            if libraryChanged { setLibrary(lib) }
-            revision += 1
-        }
-    }
-
-    /// Run an engine function that returns a new library, such as `addSkills(lib, skills)`.
-    public func updateLibrary(_ function: String, args: @escaping @Sendable (_ library: RawJSON) -> [EngineArg]) async throws {
-        try await serializedThrowing { [self] in
-            let lib = try await engine.call(function, args(library))
-            try await saveLibrary(lib)
-        }
-    }
-
-    /// Merge an imported resume's library into the user's, skipping duplicates. Returns the message to show.
-    public func importLibrary(_ incoming: RawJSON) async throws -> String {
-        try await serializedThrowing { [self] in
-            await takeSnapshot("import")
-            let result = try await engine.call("__importMerge", [.raw(library), .raw(incoming)])
-            try await saveLibrary(try await engine.call("__pick", [.raw(result), "library"]))
-            return try await engine.call("__pick", [.raw(result), "message"]).decode(String.self)
-        }
-    }
-
-    /// Restore a backup file, as the web app does: merge its library into this
-    /// one and add its applications (an application already here is replaced
-    /// only by a more recently changed copy). Nothing is removed. Returns the
-    /// message to show, or nil if the file isn't an Elevé backup.
-    public func restoreBackup(_ text: String) async throws -> String? {
-        try await serializedThrowing { [self] in
-            let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
-            let result = try await engine.call("__restore", [.raw(library), .raw(list), .value(text)])
-            if result.isNull { return nil }
-            await takeSnapshot("restore")
-            let lib = try await engine.call("__pick", [.raw(result), "library"])
-            if lib != library { try await saveLibrary(lib) }
-            for app in try await elements(of: try await engine.call("__pick", [.raw(result), "changed"])) {
-                guard let record = try? AppRecord(raw: app) else { continue }
-                try await files.writeApplication(id: record.id, app.text)
-                applications.removeAll { $0.id == record.id }
-                applications.append(record)
-                revision += 1
-            }
-            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
-            return try await engine.call("__pick", [.raw(result), "message"]).decode(String.self)
-        }
-    }
 
     /// Save the career library as given: an edit from the new Library screen, or Undo.
     public func putLibrary(_ raw: RawJSON) async throws {
@@ -392,12 +281,10 @@ public final class AppStore {
 }
 
 public enum StoreError: Error, CustomStringConvertible {
-    case noSuchApplication(String)
     case recoveryRequired
 
     public var description: String {
         switch self {
-        case .noSuchApplication(let id): "No application with id \(id)"
         case .recoveryRequired: "Retry loading saved data before making another change."
         }
     }

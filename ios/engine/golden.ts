@@ -10,8 +10,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { setDeterministic } from "./determinism.ts";
-import { analyze, createApplication, draftToResume, match, scoreDraft, sectionAdvice, storyQuestions, suggestImprovement, type Application } from "../../src/lib/engine/application.ts";
-import { startResume } from "../../src/lib/engine/flow.ts";
+import { analyze, createApplication, draftToResume, match, type Application, type Draft } from "../../src/lib/engine/application.ts";
 import { generate } from "../../src/lib/engine/generate.ts";
 import { parseJob } from "../../src/lib/engine/job.ts";
 import { parseResumeText } from "../../src/lib/engine/import.ts";
@@ -28,7 +27,6 @@ import { docMenu } from "../../src/ui/doc-menu.ts";
 import { reviewLines, reviewPrompt, reviewSystem, readReview, problemMessage, problemOfStatus, reviewAlts, reviewLineNotes, reviewedMessage } from "../../src/app-state/review.ts";
 import { docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc } from "../../src/app-state/documents.ts";
 import { moveBullet as docMoveBullet, removeBullet as docRemoveBullet, setText as docSetText } from "../../src/ui/doc.ts";
-import { packetEdit, packetEdits, packetGenerate, packetSave, packetView } from "./packet.ts";
 
 export const NOW = Date.UTC(2026, 11, 1, 12);
 export const SEED = 20261201;
@@ -47,7 +45,7 @@ interface Case {
   expected: string;
 }
 const cases: Case[] = [];
-const fns = { generate, parseJob, createApplication, analyze, match, startResume, scoreDraft, storyQuestions, sectionAdvice, suggestImprovement, draftToResume, toHtml, toPlainText, parseResumeText, packetGenerate, packetEdits, packetView, packetEdit, packetSave, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText, opportunityView, savedList, pasteProblem, sameOpportunity, highlight, libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, readResumeText, importLibrary, backupFile, restoreFile, emptyNote, emptyLibrary, docMenu, docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc, reviewLines, reviewPrompt, reviewSystem, readReview, problemMessage, problemOfStatus, reviewAlts, reviewLineNotes, reviewedMessage } as unknown as Record<string, (...a: unknown[]) => unknown>;
+const fns = { generate, parseJob, createApplication, analyze, match, draftToResume, toHtml, toPlainText, parseResumeText, draftToDoc, letterToDoc, resumeAlts, letterAlts, resumeFromDoc, letterFromDoc, scanResumeDoc, scanLetterDoc, docMoveBullet, docRemoveBullet, docSetText, opportunityView, savedList, pasteProblem, sameOpportunity, highlight, libraryView, libraryFilters, libraryMenu, menuLabel, libraryAction, editLibraryLine, addLibraryLine, addLibrarySkills, libraryForm, saveLibraryForm, readLibraryFile, readResumeText, importLibrary, backupFile, restoreFile, emptyNote, emptyLibrary, docMenu, docPage, startDoc, itemAction, dropItem, editItem, replaceItem, saveDoc, scanDoc, scanCard, scanAnnouncement, exportDoc, reviewLines, reviewPrompt, reviewSystem, readReview, problemMessage, problemOfStatus, reviewAlts, reviewLineNotes, reviewedMessage } as unknown as Record<string, (...a: unknown[]) => unknown>;
 
 /** Run one engine call the way Swift will (JSON in, JSON out) and record it. */
 function run<T>(name: string, fn: keyof typeof fns & string, ...args: unknown[]): T {
@@ -72,33 +70,14 @@ const lib = JSON.parse(readFileSync(FIXTURE, "utf8")) as CareerLibrary;
 const postings = { sample: SAMPLE_POSTING, platform: PLATFORM_POSTING, lowMatch: LOW_MATCH_POSTING };
 for (const [key, posting] of Object.entries(postings)) {
   run(`${key}: parse job`, "parseJob", posting);
-  run(`${key}: generate`, "generate", posting, lib, { id: `gen-${key}`, now: NOW });
+  const generated = run<{ draft: Draft }>(`${key}: generate`, "generate", posting, lib, { id: `gen-${key}`, now: NOW });
   const app = run<Application>(`${key}: create application`, "createApplication", posting, `app-${key}`);
   const job = run(`${key}: analyze`, "analyze", app);
-  const report = run(`${key}: match`, "match", app, lib, job);
-  run(`${key}: story questions`, "storyQuestions", app, lib, report);
-  const started = run<Application>(`${key}: start resume`, "startResume", app, lib);
-  const score = run(`${key}: score draft`, "scoreDraft", started.draft, lib, started, job);
-  for (const section of ["summary", "experience", "skills"]) {
-    run(`${key}: advice for ${section}`, "sectionAdvice", section, started.draft, job, report, score);
-    run(`${key}: improve ${section}`, "suggestImprovement", section, started.draft, lib, started, job, report);
-  }
-  const resume = run(`${key}: draft to resume`, "draftToResume", started.draft, lib, started);
+  run(`${key}: match`, "match", app, lib, job);
+  const resume = run(`${key}: draft to resume`, "draftToResume", generated.draft, lib, app);
   run(`${key}: HTML export`, "toHtml", resume);
   const text = run<string>(`${key}: text export`, "toPlainText", resume);
   run(`${key}: import resume text`, "parseResumeText", text);
-
-  // The one-step packet the iPhone app shows: generate, edit, view, save.
-  const generated = run<{ draft: { roles: { roleId: string; bullets: { id: string }[] }[] } }>(`${key}: packet`, "packetGenerate", posting, lib, null, "example.com/jobs/1");
-  const edits = run(`${key}: packet edits`, "packetEdits", generated, null);
-  run(`${key}: packet view`, "packetView", generated, edits, lib, posting, null, null, null);
-  const role = generated.draft.roles.find((r) => r.bullets.length);
-  if (role) {
-    const edited = run(`${key}: packet edit`, "packetEdit", edits, "removeBullet", [role.roleId, role.bullets[0].id]);
-    run(`${key}: packet view after an edit`, "packetView", generated, edited, lib, posting, null, edits, "Removed a line");
-    const saved = run(`${key}: packet save`, "packetSave", generated, edited, lib, posting, "example.com/jobs/1", null, "applied", "pdf");
-    run(`${key}: sent packet view`, "packetView", null, null, lib, posting, saved, null, null);
-  }
 }
 
 // The Opportunities screens (src/app-state/opportunity.ts).

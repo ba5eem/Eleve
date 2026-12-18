@@ -1,16 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  createApplication,
-  freezePacket,
-  migrateApplication,
-  migrateStatus,
-  needsMigration,
-  setNotes,
-  setStatus,
-  STATUSES,
-  statusSince,
-} from "../src/lib/engine/application.ts";
+import { createApplication, migrateApplication, migrateStatus, needsMigration, STATUSES } from "../src/lib/engine/application.ts";
 import { backupProblem, BACKUP_VERSION, makeBackup, normalizeApplication, readBackup } from "../src/lib/engine/backup.ts";
 import { emptyLibrary, mergeLibraries, normalizeLibrary } from "../src/lib/engine/career.ts";
 import { addLetterParagraph, removeLetterParagraph, updateLetterParagraph } from "../src/lib/engine/library-ops.ts";
@@ -44,30 +34,14 @@ test("an old application migrates its status and log and keeps everything else",
   assert.deepEqual(m.statusLog, [{ status: "saved", at: 1 }, { status: "applied", at: 2 }, { status: "rejected", at: 3 }]);
   assert.equal(m.extraField, "kept");
   assert.equal(m.job.posting, PLATFORM_POSTING);
-  assert.equal(statusSince(m as never), 3);
   assert.equal(old.status, "closed", "input is not changed");
   const current = createApplication("x");
   assert.equal(needsMigration(current), false);
   assert.equal(migrateApplication(current), current, "current data comes back unchanged");
 });
 
-test("the user can move a migrated Rejected to Withdrawn", () => {
-  const m = migrateApplication({ ...createApplication("x"), status: "closed" } as never);
-  const w = setStatus(m, "withdrawn", 10);
-  assert.equal(w.status, "withdrawn");
-  assert.equal(statusSince(w), 10);
-});
-
-test("notes and the sent packet are kept, frozen and restored", () => {
-  let a = createApplication(PLATFORM_POSTING, "a1");
-  a = setNotes(a, "Recruiter: Dana. Call Tuesday.", 5);
-  assert.equal(a.notes, "Recruiter: Dana. Call Tuesday.");
-  assert.equal(setNotes(a, a.notes!, 6), a, "same notes is a no-op");
-  const resume = sampleResume();
-  a = freezePacket(a, { via: "pdf", resume, letter: "Dear team,", alignment: 71, readiness: 88 }, 7);
-  resume.basics.name = "Changed later";
-  assert.notEqual(a.sent!.resume.basics.name, "Changed later", "later edits never change what was sent");
-  assert.equal(a.sent!.at, 7);
+test("notes and the sent packet are kept and restored", () => {
+  const a = { ...createApplication(PLATFORM_POSTING, "a1"), notes: "Recruiter: Dana. Call Tuesday.", sent: { via: "pdf", resume: sampleResume(), letter: "Dear team,", alignment: 71, readiness: 88, at: 7 } };
   const back = normalizeApplication(roundTrip(a))!;
   assert.equal(back.notes, a.notes);
   assert.equal(back.sent!.letter, "Dear team,");

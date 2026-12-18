@@ -3,7 +3,7 @@ import EleveCore
 
 /*
  * One opportunity: what Elevé read from the posting, and the resume's
- * starting point (OpportunityScreen in src/app/next/Jobs.tsx). On a phone the
+ * starting point (OpportunityScreen in src/app/app/Jobs.tsx). On a phone the
  * web stacks the "What Elevé found" card under the posting; so does this.
  */
 

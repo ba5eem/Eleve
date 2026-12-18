@@ -1,19 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { analyzeText } from "@/lib/ats-text";
 import { extractText } from "@/lib/extract-text";
 import type { CheckStatus } from "@/lib/ats";
-import { ScoreRing } from "@/components/ui";
 import { fromLink, type LinkedPosting } from "@/lib/engine/incoming";
 
-const ICON: Record<CheckStatus, { icon: string; cls: string }> = {
-  pass: { icon: "✓", cls: "bg-good-soft text-good" },
-  warn: { icon: "!", cls: "bg-warn-soft text-warn" },
-  fail: { icon: "✕", cls: "bg-bad-soft text-bad" },
+const STATUS: Record<CheckStatus, { label: string; cls: string }> = {
+  pass: { label: "Passes", cls: "tag--good" },
+  warn: { label: "Worth a look", cls: "tag--warn" },
+  fail: { label: "Fix this", cls: "tag--bad" },
 };
 
+/** The free ATS scanner: a resume file (and optionally a posting) in, a score and specific fixes out. Nothing leaves the browser. */
 export function Scanner() {
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
@@ -62,10 +61,11 @@ export function Scanner() {
     }
   };
 
+  const fixes = report ? report.checks.filter((c) => c.status !== "pass").length : 0;
+
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      {/* Inputs */}
-      <div className="space-y-5">
+    <div className="container scanner">
+      <div className="scanner__inputs">
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -80,121 +80,148 @@ export function Scanner() {
           onClick={() => inputRef.current?.click()}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && inputRef.current?.click()}
-          className={`card cursor-pointer border-2 border-dashed p-8 text-center transition ${over ? "border-accent bg-accent-soft" : "hover:border-accent/60"}`}
+          aria-label={file ? `Resume file: ${file.name}. Choose a different file` : "Choose your resume file"}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          className={`drop${over ? " is-over" : ""}${file ? " has-file" : ""}`}
         >
-          <input ref={inputRef} type="file" hidden accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={(e) => load(e.target.files?.[0])} />
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft"><svg viewBox="0 0 24 24" className="h-7 w-7 text-accent" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg></div>
-          <p className="mt-4 font-semibold">{file ? file.name : "Drop your resume here"}</p>
-          <p className="mt-1 text-sm text-muted">{busy ? "Reading…" : file ? "Click to choose a different file" : "PDF, Word .docx or text file. You can also click to browse."}</p>
-          <p className="mt-3 text-xs text-muted">Your browser reads the file. Nothing is uploaded.</p>
+          <input
+            ref={inputRef}
+            type="file"
+            hidden
+            accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            onChange={(e) => load(e.target.files?.[0])}
+          />
+          <span className="drop__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+              <path d="M14 3v5h5M9 13h6M9 17h4" />
+            </svg>
+          </span>
+          <strong className="drop__title">{file ? file.name : "Drop your resume here"}</strong>
+          <span className="drop__hint">{busy ? "Reading…" : file ? "Click to choose a different file" : "PDF, Word .docx or a text file. Or click to browse."}</span>
+          <span className="drop__note">Your browser reads the file. Nothing is uploaded.</span>
         </div>
-        {error && <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p>}
+        {error && (
+          <p className="scanner__error" role="alert">
+            {error}
+          </p>
+        )}
 
-        <div className="card space-y-3 p-5">
-          <div>
-            <p className="font-semibold">Target job, optional but recommended</p>
-            <p className="text-sm text-muted">Paste a posting to see which keywords your resume is missing.</p>
-          </div>
+        <div className="panel scanner__job">
+          <h2>Target job</h2>
+          <p>Optional, and worth it: paste a posting to see which of its keywords your resume is missing.</p>
           {linked && (
-            <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm">
+            <p className="scanner__linked">
               Filled in from the job you opened{linked.company ? <> at <strong>{linked.company}</strong></> : null}.{" "}
               {linked.url && (
-                <a className="text-accent underline" href={linked.url} target="_blank" rel="noopener noreferrer">
+                <a href={linked.url} target="_blank" rel="noopener noreferrer">
                   View the posting
                 </a>
               )}
               {!linked.posting && " Only the title came through: paste the job description below."}
             </p>
           )}
-          <input className="input" placeholder="Job title, e.g. Senior Frontend Engineer" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <textarea className="input min-h-40 text-sm" placeholder="Paste the full job description…" value={posting} onChange={(e) => setPosting(e.target.value)} />
+          <div className="form__field">
+            <label htmlFor="scan-title">Job title</label>
+            <input id="scan-title" placeholder="e.g. Senior Frontend Engineer" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div className="form__field">
+            <label htmlFor="scan-posting">Job description</label>
+            <textarea id="scan-posting" rows={8} placeholder="Paste the full job description…" value={posting} onChange={(e) => setPosting(e.target.value)} />
+          </div>
         </div>
 
-        {!file && (
-          <button className="text-sm text-accent hover:underline" onClick={() => setText(SAMPLE_TEXT)}>
+        {!file && !text && (
+          <button type="button" className="btn btn--quiet scanner__sample" onClick={() => setText(SAMPLE_TEXT)}>
             No resume handy? Try a sample.
           </button>
         )}
       </div>
 
-      {/* Results */}
-      <div className="space-y-5">
+      <div className="scanner__results" aria-live="polite">
         {!report ? (
-          <div className="card grid h-full min-h-72 place-items-center p-10 text-center">
-            <div>
-              <p className="text-lg font-semibold">Your results appear here</p>
-              <p className="mt-1 text-sm text-muted">You get a score, missing keywords and specific fixes in about a second.</p>
-            </div>
+          <div className="scanner__empty">
+            <h2>Your results appear here</h2>
+            <p>A score out of 100, the keywords you&apos;re missing and specific fixes, in about a second.</p>
           </div>
         ) : (
           <>
-            <div className="card flex flex-wrap items-center gap-6 p-6">
-              <ScoreRing score={report.score} size={96} label="ATS score" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm text-muted">ATS readiness</p>
-                <p className="text-2xl font-bold">{report.grade}</p>
-                <p className="mt-1 text-sm text-muted">
+            <section className="result" aria-label="ATS score">
+              <div className="result__score">
+                <span className="scan__figure num">{report.score}</span>
+                <span className="scan__of">ATS score of 100</span>
+              </div>
+              <div className="result__body">
+                <h2>{report.grade}</h2>
+                <p>
                   {report.stats.words} words · {report.stats.sections.length} sections found · {report.stats.quantified} results with numbers
                 </p>
+                <p className="result__sum">{fixes === 0 ? "Every check passes." : `${fixes} ${fixes === 1 ? "thing" : "things"} worth fixing below.`}</p>
               </div>
               {report.keywordScore !== null && (
-                <div className="text-center">
-                  <ScoreRing score={report.keywordScore} size={72} label="Keyword match" />
-                  <p className="mt-1 text-xs text-muted">Keyword match</p>
+                <div className="result__score result__score--side">
+                  <span className="scan__figure num">{report.keywordScore}</span>
+                  <span className="scan__of">Keyword match</span>
                 </div>
               )}
-            </div>
+            </section>
 
             {report.keywords && (
-              <div className="card p-5">
-                <p className="font-semibold">Keywords from the posting</p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
+              <section className="result-block">
+                <h2>Keywords from the posting</h2>
+                <ul className="result__keys">
                   {report.keywords.map((k) => (
-                    <span
-                      key={k.term}
-                      className={`chip ${k.matched ? "border-good/40 bg-good-soft text-good" : k.importance === "required" ? "border-bad/40 bg-bad-soft text-bad" : "border-warn/40 bg-warn-soft text-warn"}`}
-                      title={k.matched ? "Found in your resume" : `Missing (${k.importance})`}
-                    >
+                    <li key={k.term} className={`tag ${k.matched ? "tag--good" : k.importance === "required" ? "tag--bad" : "tag--warn"}`}>
                       {k.matched ? "✓" : "+"} {k.term}
-                    </span>
+                      <span className="visually-hidden">{k.matched ? ", in your resume" : `, missing (${k.importance})`}</span>
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+                <p className="result-block__key">
+                  <span className="tag tag--good">✓ in your resume</span> <span className="tag tag--bad">+ missing, required</span> <span className="tag tag--warn">+ missing, preferred</span>
+                </p>
+              </section>
             )}
 
-            <div className="card p-5">
-              <p className="mb-3 font-semibold">Checks</p>
-              <ul className="space-y-3">
+            <section className="result-block">
+              <h2>Checks</h2>
+              <ul className="result__checks">
                 {report.checks.map((c) => (
-                  <li key={c.id} className="flex gap-3">
-                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${ICON[c.status].cls}`}>{ICON[c.status].icon}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="text-sm font-medium">{c.label}</p>
-                        <span className="text-xs text-muted tabular-nums">
+                  <li key={c.id}>
+                    <span className={`tag ${STATUS[c.status].cls}`}>{STATUS[c.status].label}</span>
+                    <div>
+                      <p className="result__check-head">
+                        <strong>{c.label}</strong>
+                        <span className="num">
                           {c.points}/{c.max}
                         </span>
-                      </div>
-                      <p className="text-xs text-muted">{c.detail}</p>
-                      {c.tip && <p className="mt-0.5 text-xs text-fg/80">→ {c.tip}</p>}
+                      </p>
+                      <p>{c.detail}</p>
+                      {c.tip && <p className="result__tip">{c.tip}</p>}
                     </div>
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
 
-            <details className="card p-5">
-              <summary className="cursor-pointer font-semibold">The text an ATS extracts from your file</summary>
-              <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-surface-2 p-3 text-xs whitespace-pre-wrap text-muted">{text || "(no text)"}</pre>
+            <details className="result-block result__text">
+              <summary>The text an ATS pulls from your file</summary>
+              <pre>{text || "(no text)"}</pre>
             </details>
 
-            <div className="rounded-2xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 p-6 text-white">
-              <p className="text-lg font-semibold">Fix it in minutes with Elevé</p>
-              <p className="mt-1 text-sm text-white/80">Paste a job description and Elevé will match it to your experience, ask about the gaps, and build a resume that applicant tracking systems can read. It's free, with no sign-up.</p>
-              <Link href="/app/" className="mt-4 inline-flex rounded-xl bg-white px-5 py-2.5 font-semibold text-indigo-700">
-                Open Elevé →
-              </Link>
+            <div className="callout callout--accent">
+              <div>
+                <h2>Fix it with Elevé</h2>
+                <p>Paste a job and Elevé builds a resume from your own experience that answers it, then scans it the same way. Free, with no sign-up.</p>
+              </div>
+              <a href="/app/" className="btn btn--primary btn--lg">
+                Open the app
+              </a>
             </div>
           </>
         )}

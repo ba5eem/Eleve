@@ -15,16 +15,18 @@ const config = JSON.parse(readFileSync("public/staticwebapp.config.json", "utf8"
 const problems = [];
 const check = (ok, message) => ok || problems.push(message);
 
-async function get(path) {
-  // A fresh deployment can take a moment to serve: retry briefly.
+async function get(path, expected = 200) {
+  // A fresh deployment can take a moment to serve, and a page new in this
+  // build can answer 404 until it has spread: retry briefly.
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(`${base}${path}`, { redirect: "manual", headers: { "cache-control": "no-cache" } });
-      return { res, body: await res.text() };
+      const body = await res.text();
+      if (res.status === expected || attempt >= 6) return { res, body };
     } catch (e) {
       if (attempt >= 6) throw e;
-      await new Promise((r) => setTimeout(r, 10_000));
     }
+    await new Promise((r) => setTimeout(r, 10_000));
   }
 }
 
@@ -44,7 +46,7 @@ check((sw.res.headers.get("cache-control") || "").includes("no-cache"), `/sw.js:
 const manifest = await get("/manifest.webmanifest");
 check(manifest.res.status === 200 && (manifest.res.headers.get("content-type") || "").includes("manifest+json"), `/manifest.webmanifest: ${manifest.res.status} ${manifest.res.headers.get("content-type")}`);
 
-const missing = await get("/no-such-page-smoke-check/");
+const missing = await get("/no-such-page-smoke-check/", 404);
 check(missing.res.status === 404, `unknown path: status ${missing.res.status}`);
 
 if (problems.length) {

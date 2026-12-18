@@ -2,13 +2,10 @@ import { version as fontVersion } from "dejavu-fonts-ttf/package.json";
 import type { Resume } from "../types";
 import { fileBaseName } from "../resume";
 import { toMarkdown, toPlainText } from "./text";
-import { planPdf, nonStandardChars } from "./pdf-plan";
+import { planPdf, nonStandardChars, PdfNeedsPrintError } from "./pdf-plan";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
-/** The PDF maker can't draw some characters: print to PDF from the browser instead. */
-import { PdfNeedsPrintError } from "./pdf-plan";
-export { PdfNeedsPrintError };
 
 async function fetchJson<T>(path: string): Promise<T | null> {
   try {
@@ -42,7 +39,7 @@ async function pdfBlob(r: Resume): Promise<Blob> {
 }
 
 /** Open the browser's print dialog on the resume's print layout (Save as PDF keeps every script). */
-export async function printResume(r: Resume): Promise<void> {
+async function printResume(r: Resume): Promise<void> {
   const { toHtml } = await import("./html");
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -56,22 +53,14 @@ export async function printResume(r: Resume): Promise<void> {
 }
 
 /** What to tell someone after a PDF had to go through the print dialog. */
-export function printedMessage(e: PdfNeedsPrintError): string {
+function printedMessage(e: PdfNeedsPrintError): string {
   const sample = e.chars.slice(0, 4).join(" ");
   return `Your resume has characters the built-in PDF maker can't draw (${sample}). In the print dialog, choose “Save as PDF” to keep them exactly.`;
 }
 
 export type ExportFormat = "pdf" | "docx" | "md" | "txt" | "json";
 
-export const FORMATS: { id: ExportFormat; label: string; hint: string }[] = [
-  { id: "pdf", label: "PDF", hint: "Best for emailing and most portals" },
-  { id: "docx", label: "Word (.docx)", hint: "Preferred by some ATS and recruiters" },
-  { id: "txt", label: "Plain text", hint: "Paste into application forms" },
-  { id: "md", label: "Markdown", hint: "GitHub, Notion, personal sites" },
-  { id: "json", label: "JSON backup", hint: "Re-import into Elevé" },
-];
-
-export async function exportBlob(r: Resume, format: ExportFormat): Promise<Blob> {
+async function exportBlob(r: Resume, format: ExportFormat): Promise<Blob> {
   switch (format) {
     case "pdf":
       return pdfBlob(r);
@@ -86,7 +75,7 @@ export async function exportBlob(r: Resume, format: ExportFormat): Promise<Blob>
   }
 }
 
-export function fileName(r: Resume, format: ExportFormat): string {
+function fileName(r: Resume, format: ExportFormat): string {
   return `${fileBaseName(r)}.${format}`;
 }
 

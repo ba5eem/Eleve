@@ -1,6 +1,6 @@
 # Elevé design system
 
-The approved design for the new interface (Milestones 1 and 2). The code lives in `src/ui/`; the mockup at `/mockup/` (`src/app/mockup/`) puts it together on sample data. Anything new should be built from these pieces and tokens, not beside them.
+The approved design for the new interface (Milestones 1 and 2). The code lives in `src/ui/`. The clickable mockup it was approved from has been removed; the app at `/app/` is now the reference. Anything new should be built from these pieces and tokens, not beside them.
 
 ## Principles
 

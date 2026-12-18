@@ -16,7 +16,7 @@ import { BackToSettings, SettingsScreen } from "./Settings";
 import { THEMES } from "@/ui/themes";
 import { LetterScreen, ResumeScreen, usePacket } from "./Packet";
 
-/* The app. Its screens follow the approved mockup (src/app/mockup). */
+/* The app. Its screens follow the approved design (docs/DESIGN.md). */
 
 export type Screen = "jobs" | "opportunity" | "resume" | "letter" | "library" | "settings" | "signin" | "theme";
 // Settings (the gear in the top bar) leads to Sign in and Theme; none of the three is a tab.

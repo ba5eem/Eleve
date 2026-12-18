@@ -38,7 +38,7 @@ export function AdminPanel({
   onSignOut: () => void;
   /** Remove the sign-in and any saved key from this browser. */
   onForget: () => void;
-  /** A line about where this runs, e.g. that the mockup saves nothing. */
+  /** A line about where this runs. */
   note?: string;
 }) {
   return (

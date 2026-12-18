@@ -12,10 +12,16 @@
 }
 
 html, body { overflow-x: clip; }
+body { margin: 0; }
+/* The few browser defaults the design assumes are reset (it was built with these). */
+.ev [hidden]:where(:not([hidden="until-found"])) { display: none !important; }
+.ev button { margin: 0; padding: 0; border: 0 solid; background: transparent; }
+.ev input, .ev select { font: inherit; color: inherit; }
+.ev ::placeholder { opacity: 1; color: color-mix(in oklab, currentcolor 50%, transparent); }
 .ev *, .ev *::before, .ev *::after { box-sizing: border-box; }
 .ev ::selection { background: var(--color-accent-soft); color: var(--color-accent-soft-ink); }
 .ev :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.ev a { color: inherit; font-weight: 600; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+.ev a { color: inherit; text-decoration: inherit; font-weight: 600; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
 .ev a:hover { text-decoration-color: var(--color-accent); }
 .ev h1, .ev h2, .ev h3 { margin: 0px; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1.08; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
 .ev p { margin: 0px; text-wrap: pretty; }

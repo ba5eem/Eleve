@@ -1,4 +1,4 @@
-/* The public pages (home, scanner, privacy), in the app's design. Every colour comes from tokens.css; scoped under .ev.site. */
+/* The public pages (home, scanner, privacy, shared resumes), in the app's design. Every colour comes from tokens.css; scoped under .ev.site. */
 .ev.site main { padding-bottom: 0; }
 .ev.site .bar__in { gap: var(--space-md); }
 .ev.site .bar__end { margin-left: 0; }
@@ -195,6 +195,32 @@
 .ev.site .policy__back { margin-top: var(--space-2xl); font-size: var(--text-sm); }
 .ev.site .policy__back a { color: var(--color-accent); text-decoration: none; }
 .ev.site .policy__back a:hover { text-decoration: underline; }
+
+/* A shared resume (/view/) */
+.ev.site .view { max-width: calc(var(--doc-width) + var(--gutter) * 2); padding-block: var(--space-xl) var(--space-2xl); }
+.ev.site .view__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-md) var(--space-lg); flex-wrap: wrap; margin-bottom: var(--space-lg); }
+.ev.site .view__head h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.05; letter-spacing: -0.03em; }
+.ev.site .view__note { margin-top: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); max-width: 52ch; }
+.ev.site .view__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.ev.site .view__problem { margin-bottom: var(--space-md); padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-control); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--text-sm); }
+.ev.site .view__doc { box-shadow: var(--shadow-card); }
+.ev.site .view__doc .doc__section > h3 { font-family: var(--font-doc); font-size: 0.95rem; letter-spacing: 0; font-weight: 700; padding-bottom: var(--space-2xs); border-bottom: var(--rule-hair) solid var(--color-ink); margin-bottom: 10px; }
+.ev.site .view__doc .doc__name { font-family: var(--font-doc); }
+.ev.site .view__doc .doc__edu .doc__strong { color: var(--color-ink); }
+.ev.site .view__lines { margin-top: var(--space-2xs); display: grid; gap: 2px; }
+.ev.site .view__lines li { position: relative; padding-left: 16px; }
+.ev.site .view__lines li::before { content: ""; position: absolute; left: 4px; top: 0.65em; width: 5px; height: 5px; border-radius: 50%; background: var(--color-ink); }
+.ev.site .view__empty { margin-top: var(--space-xl); }
+.ev.site .view__empty h1 { font-size: var(--text-2xl); }
+
+@media print {
+  @page { margin: 0.5in; }
+  .ev.site { background: #fff; min-height: 0; }
+  .ev.site .bar, .ev.site .site-foot, .ev.site .view__head, .ev.site .view__problem { display: none; }
+  .ev.site .view { max-width: none; padding: 0; }
+  .ev.site .view__doc { border: 0; box-shadow: none; padding: 0; margin: 0; }
+  .ev.site .doc__group { break-inside: avoid-page; }
+}
 
 @media (max-width: 60rem) {
   .ev.site .hero { grid-template-columns: minmax(0, 1fr); padding-top: var(--space-2xl); }

@@ -4,7 +4,7 @@ import EleveEngine
 
 /*
  * The Resume and Cover letter screens' state (ResumeEditor and LetterEditor
- * in src/app/next/Packet.tsx, on src/ui/DocEditor.tsx). What a menu offers,
+ * in src/app/app/Packet.tsx, on src/ui/DocEditor.tsx). What a menu offers,
  * what each choice, edit, drop and replace does and says, what is saved, what
  * the scan card says and what a download writes all come from
  * src/app-state/documents.ts and src/ui/doc-menu.ts, run in engine.js.

@@ -1,23 +1,80 @@
 "use client";
 
+import { useEffect } from "react";
 import { create } from "zustand";
-import { onExternalChange, readRaw, revisionedStorage } from "@/lib/idb-storage";
-import { createStores } from "@/lib/state/stores";
+import { eraseKeys, onExternalChange, readRaw, revisionedStorage, settle, useStorageStatus } from "@/lib/idb-storage";
+import { APPS_KEY, CAREER_KEY, LEGACY_LIBRARY_KEY, LEGACY_RESUMES_KEY, createStores } from "@/lib/state/stores";
 import { createApplication, type Application } from "@/lib/engine/application";
+import { isLibraryEmpty, mergeLibraries, normalizeLibrary, type CareerLibrary } from "@/lib/engine/career";
 import { sameOpportunity } from "@/app-state/opportunity";
 
 /**
- * The new interface's data, kept apart from the current app's until cutover
- * (docs/ARCHITECTURE.md, section 5). Same IndexedDB store and the same
- * revision checks, under its own keys.
+ * The app's data: the career library and the opportunities, in IndexedDB
+ * with revision checks (docs/ARCHITECTURE.md, section 8). These are the keys
+ * the earlier interface used, so its library and applications open here, and
+ * data from Elevé version 1 is still migrated once.
  */
+export const APP_KEYS = { career: CAREER_KEY, apps: APPS_KEY };
+/** Where the new interface kept its data while it was being built at /next/. Moved into APP_KEYS once, then removed. */
 export const NEXT_KEYS = { career: "eleve:next:career", apps: "eleve:next:applications" };
 
-export const { useCareer, useApplications, useLoad } = createStores(revisionedStorage(3), readRaw, { onExternalChange, keys: NEXT_KEYS });
+export const { useCareer, useApplications, useLoad, migrateIfNeeded } = createStores(revisionedStorage(3), readRaw, { onExternalChange, keys: APP_KEYS });
 
-/** True once both stores have loaded. */
+function persisted<T>(raw: string | null, key: string): T | null {
+  if (!raw) return null;
+  try {
+    return (JSON.parse(raw)?.state?.[key] as T) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Bring over what was saved at /next/: its library merges into this one
+ * (nothing here is overwritten, duplicates are skipped) and its opportunities
+ * are added (a copy here wins unless the other was changed later). The old
+ * records are removed only once the merged ones are saved, so a failed save
+ * keeps them for the next visit.
+ */
+export async function carryOverNext(): Promise<void> {
+  const [rawCareer, rawApps] = await Promise.all([readRaw(NEXT_KEYS.career), readRaw(NEXT_KEYS.apps)]);
+  if (rawCareer == null && rawApps == null) return;
+  const lib = persisted<CareerLibrary>(rawCareer, "library");
+  const apps = persisted<Application[]>(rawApps, "apps");
+  if (lib) {
+    const incoming = normalizeLibrary(lib);
+    if (!isLibraryEmpty(incoming)) {
+      const { replaceLibrary, library } = useCareer.getState();
+      replaceLibrary(isLibraryEmpty(library) ? incoming : mergeLibraries(library, incoming).library);
+    }
+  }
+  if (Array.isArray(apps) && apps.length) useApplications.getState().importMany(apps);
+  await settle();
+  const health = useStorageStatus.getState().keys;
+  if (health[CAREER_KEY] === "failed" || health[APPS_KEY] === "failed") return;
+  await eraseKeys([NEXT_KEYS.career, NEXT_KEYS.apps]);
+}
+
+/** Every record Erase everything removes besides the two stores: version 1 data and the /next/ copies. */
+export const LEFTOVER_KEYS = [LEGACY_RESUMES_KEY, LEGACY_LIBRARY_KEY, NEXT_KEYS.career, NEXT_KEYS.apps];
+
+const useMoved = create<{ done: boolean }>()(() => ({ done: false }));
+let moving: Promise<void> | null = null;
+
+/** True once both stores have loaded and any data from version 1 or /next/ has been brought in. */
 export function useReady(): boolean {
-  return useLoad((s) => s.career && s.apps);
+  const loaded = useLoad((s) => s.career && s.apps);
+  const done = useMoved((s) => s.done);
+  useEffect(() => {
+    if (!loaded || moving) return;
+    moving = migrateIfNeeded()
+      .then(carryOverNext)
+      .catch(() => {
+        // Never block the app on a move; the old records stay where they were.
+      })
+      .finally(() => useMoved.setState({ done: true }));
+  }, [loaded]);
+  return loaded && done;
 }
 
 const OPEN_KEY = "eleve:next:open";

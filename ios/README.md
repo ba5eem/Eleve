@@ -48,7 +48,7 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
     `applications/`. On first launch it would import what an Expo build with
     the same bundle ID saved (`LegacyStorage` reads its AsyncStorage folder)
     and leave that data alone. Under the new bundle ID there is none to find.
-  - `EleveUI`: the new design, the same as the web app's `/next/`
+  - `EleveUI`: the new design, the same as the web app at `/app/`
     (docs/IOS-PARITY.md). `Ev.swift`, `EvComponents.swift` and `EvShell.swift`
     hold the seven themes, type, components and the shell (top bar, tab bar,
     Settings); `Next/` holds the screens: Opportunities, Resume and Cover
@@ -118,7 +118,7 @@ Before each release, see the checklist in [`store/app-store.md`](store/app-store
   functions JavaScriptCore lacks (`TextEncoder`, `btoa`, `atob`,
   `structuredClone`).
 - **Text:** `toPlainText`.
-- **Cover letter:** PDF from `letterHTML` (ios/engine/packet.ts) through the
+- **Cover letter:** PDF from `letterHTML` (ios/engine/letter.ts) through the
   same renderer, and Word from `toLetterDocx` in `docx.js`, laid out like the
   web app's letter downloads.
 

@@ -46,8 +46,8 @@ src/lib/engine/        Pure TypeScript, no React, no browser APIs (runs in Node 
   job.ts               Job parsing: title, company, requirements, years, education
   match.ts             Evidence matching between a job and a library
   score.ts             Transparent scoring of a resume against a job, and explainChange()
-  application.ts       Application model, steps, draft building, story questions, section advice
-  flow.ts              Flow transitions shared by web and iOS (confirm, reject, answer, export…)
+  application.ts       Application model, status migration, draft to resume
+  generate.ts          Builds the resume and letter for a posting, with alternatives for every line
   import.ts            Resume → library, and plain-text resume parsing
   migrate.ts           Legacy (v1) data → library + applications
   backup.ts            Reading backup files (v1 and v2) and merging restored applications
@@ -55,7 +55,9 @@ src/lib/engine/        Pure TypeScript, no React, no browser APIs (runs in Node 
 src/lib/state/         Store factories shared by web and iOS (storage is injected)
 src/lib/skills-dictionary.ts  153 skills with aliases and kinds, grouped into 24 families
 src/lib/ats.ts         Format and content checks reused by readiness scoring and the scanner
-src/components/app/    Web UI for the flow, library and applications
+src/app-state/         Screen state and editing rules shared by web and iOS
+src/app/app/           Web app: Opportunities, Library, Resume, Cover letter, Settings
+src/ui/                Design system: tokens, document editor, menus, scan card, tab bar
 ios/                   Native iPhone app (SwiftUI) running the same engine in JavaScriptCore (ios/README.md)
 ```
 
@@ -122,28 +124,13 @@ Alignment and readiness are reported separately on purpose: a well-formatted res
 
 The scores are estimates from fixed rules. They are not a prediction of how any employer or applicant tracking system will rank a resume, and the UI says so.
 
-## 7. The flow (`application.ts`, `flow.ts`)
+## 7. Applications and drafts (`application.ts`, `generate.ts`)
 
-Each step is a pure function from state to state, so web and iOS behave the same.
+An application is one opportunity: the posting, its parsed job, and the resume and cover letter made for it. `createApplication` reads the title and company from the posting; `analyze` and `match` give the job profile and the evidence report.
 
-| Step | What happens | Key functions |
-| --- | --- | --- |
-| Job | Parse the posting, allow edits, keep the original | `createApplication`, `analyze` |
-| Matches | Show evidence; confirm or dismiss items | `confirmEvidence`, `rejectEvidence`, `restoreEvidence` |
-| Story | One question per uncovered requirement; pick, write or skip | `storyQuestions`, `answerWithNew`, `skipRequirement` |
-| Refine | Build the draft once, then edit section by section | `startResume`, `buildDraft`, `sectionAdvice`, `suggestImprovement` |
-| Review | Preview, scores, gaps, checks, export, save a version | `saveVersion`, `finishExport` |
+`generate(posting, library)` builds the resume and the letter in one step: it picks the most relevant achievements per role, orders skills by relevance, chooses the summary, and ranks alternatives for every line (what Replace offers). Every line keeps its `sourceId` back to the library, so nothing is invented. `draftToResume` turns a draft into the resume the exports and the scan read.
 
-Details worth knowing:
-
-- **Baseline.** On entering Story, the untailored resume is scored and stored (`ensureBaseline`), so Review can show "58 → 74".
-- **Draft.** `buildDraft` picks the most relevant achievements per role, orders skills by relevance to the job, and chooses the best summary. Each draft line keeps `sourceIds` back to the library.
-- **New examples.** Written answers can be saved to the library (default) or kept only in this application (`extras`). Possible duplicates are flagged before saving.
-- **Improve this section.** `suggestImprovement` proposes a change only if neither alignment nor readiness drops. The person sees the before and after and chooses.
-- **Export.** `finishExport` marks the achievements used in this application, saves a tailored summary as a library variant, saves a frozen version, and moves the status to Ready.
-- **Resume anywhere.** Each application stores its current step and furthest step. Completed steps can be revisited without losing later work.
-
-Statuses: Draft, Ready, Applied, Interviewing, Offer, Closed.
+The editing rules both apps share (document to draft, scans, menus) live in `src/app-state/` (see the architecture document). The five-step flow (`flow.ts`, story questions, section advice) and the one-step iPhone packet were removed with the old design; older saved applications still load, and statuses from before version 3 are converted (`migrateApplication`).
 
 ## 8. State and storage
 
@@ -154,7 +141,7 @@ Statuses: Draft, Ready, Applied, Interviewing, Offer, Closed.
 | `useCareer` | `eleve:career:v2` | The career library |
 | `useApplications` | `eleve:applications:v2` | All applications |
 
-The web passes an IndexedDB adapter (database `eleve`, store `kv`). Because IndexedDB writes are asynchronous, each write is first copied synchronously to a `…:pending` localStorage key and cleared once IndexedDB commits, so an edit made just before the tab closes is recovered on the next load. (A browser journey caught this.) The native iPhone app does not use these stores: it saves the same library and application JSON as files and changes them only through the same engine functions (see `ios/README.md`). On first launch it imports what the earlier Expo app saved under these keys. `createUseFlow` builds the web's `useFlow(id)` hook: it derives the job, match report and score for an application and exposes `transition()` for flow functions that change the application and library together.
+The web passes an IndexedDB adapter (database `eleve`, store `kv`). Because IndexedDB writes are asynchronous, each write is first copied synchronously to a `…:pending` localStorage key and cleared once IndexedDB commits, so an edit made just before the tab closes is recovered on the next load. (A browser journey caught this.) The native iPhone app does not use these stores: it saves the same library and application JSON as files and changes them only through the same engine functions (see `ios/README.md`). On first launch it imports what the earlier Expo app saved under these keys.
 
 ## 9. Migration from v1
 
@@ -173,25 +160,21 @@ Old `/edit/?id=` links redirect to `/apply/?id=`. Backups use a v2 format (`{ li
 | Layer | Command | What it covers |
 | --- | --- | --- |
 | Type check | `npm run lint` | Web and shared engine |
-| Unit | `npm test` | 55 tests: parsing, aliases, families, matching strengths, coverage, scoring, stuffing, explanations, draft building, story questions, improvements never lowering scores, import, migration, backup restore |
-| Browser journeys | `npm run build && npm run e2e` | 12 Playwright journeys against the static export (below) |
-| iPhone engine | `npm run ios:engine`, `npm run ios:golden`, `cd ios/EleveKit && swift test` | The bundled engine is current and gives byte-identical results in JavaScriptCore and Node (51 golden cases); store and import tests |
-| iPhone journeys | `xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination 'platform=iOS Simulator,name=…'` | 5 UI journeys through the real screens: complete and export, enter experience mid-flow, import a resume, resume after leaving, every control has a name |
+| Unit | `npm test` | 164 tests: parsing, aliases, families, matching, scoring, stuffing, generation, the shared editing rules, import, migration, backup restore, storage |
+| Browser journeys | `npm run build && npm run e2e` | Playwright journeys and storage checks against the static export (below) |
+| iPhone engine | `npm run ios:engine`, `npm run ios:golden`, `cd ios/EleveKit && swift test` | The bundled engine is current and gives byte-identical results in JavaScriptCore and Node (294 golden cases); store and import tests |
+| iPhone UI | Xcode, the `NextTour` and `StoreShots` UI tests | The new screens in every theme, settings and sign-in, keeping and erasing work, App Store screenshots |
 
-The browser journeys, run in CI on every push:
+The browser journeys (`tests/e2e/journeys.test.mjs`, `storage.test.mjs`, `offline.test.mjs`), run in CI on every push:
 
-1. First-time user with no career information enters experience mid-flow
-2. Importing an existing resume
-3. Returning user with a detailed posting
-4. A low match, which is explained clearly and never blocks export
-5. Adding a new achievement during the Story step
-6. Reusing saved content in a second application
-7. Leaving midway, resuming, and revisiting an earlier step
-8. Exporting PDF and Word, saving a version and moving to Ready
-9. Migrating legacy data, including the old edit link
-10. Phone layout with no horizontal overflow
-11. Accessibility basics: every control has a name and each page has exactly one h1
-12. Review points to the biggest remaining gains, and contact details say they stay on the device
+1. The landing page, and an empty first start
+2. Importing a resume, then a posting through to resume, scan, PDF, letter and the scanner
+3. Arriving from Borderless (the hash link), a share or an opened file
+4. Old addresses redirect, data saved at `/next/` is carried over, first-version data migrates
+5. Erase everything, a shared `/view/` link, applications saved by the old app
+6. Phone layout at 375 and 320px with no sideways scrolling
+7. Saving survives reloads, other tabs, failed writes and damaged data
+8. Offline: the app and its library work without a network
 
 ## 11. Known limitations
 

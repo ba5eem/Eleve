@@ -51,9 +51,8 @@ struct GoldenFile: Decodable {
         struct Score: Decodable { let alignment: Double; let readiness: Double }
         let library: JSON = try engine.call("sampleLibrary")
         let postings: Postings = try engine.call("samplePostings")
-        var app: JSON = try engine.call("createApplication", postings.platform, "typed")
-        app = try engine.call("startResume", app, library)
-        let score: Score = try engine.call("scoreDraft", app["draft"]!, library, app)
+        let made: JSON = try engine.call("generate", postings.platform, library)
+        let score: Score = try engine.call("__pick", made, "score")
         #expect(score.alignment > 0 && score.alignment <= 100)
         #expect(score.readiness > 0 && score.readiness <= 100)
     }

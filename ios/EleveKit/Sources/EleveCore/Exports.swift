@@ -1,0 +1,38 @@
+import Foundation
+import EleveEngine
+
+/// The file types a resume or cover letter downloads as.
+public enum ExportFormat: String, CaseIterable, Sendable, Hashable, Identifiable {
+    case pdf, docx, txt
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .pdf: "PDF"
+        case .docx: "Word"
+        case .txt: "Text"
+        }
+    }
+    public var fileExtension: String { rawValue }
+}
+
+extension AppStore {
+    /// The resume as print-ready HTML (for the PDF).
+    public func resumeHTML(_ resume: RawJSON) async throws -> String {
+        try await engine.call("toHtml", [.raw(resume)], as: String.self)
+    }
+
+    public func resumeText(_ resume: RawJSON) async throws -> String {
+        try await engine.call("toPlainText", [.raw(resume)], as: String.self)
+    }
+
+    /// The cover letter as a printable page.
+    public func letterHTML(_ text: String, resume: RawJSON) async throws -> String {
+        try await engine.call("letterHTML", [.value(text), .raw(resume)], as: String.self)
+    }
+
+    /// Fill the library with the fictional sample profile. Only tests and the
+    /// DEBUG demo flags use it: the app itself always starts empty.
+    public func useSampleLibrary() async throws {
+        try await putLibrary(try await engine.call("sampleLibrary"))
+    }
+}

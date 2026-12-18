@@ -1,7 +1,7 @@
 import SwiftUI
 
 /*
- * The new app's frame, as on the web at phone width (src/app/next/NextApp.tsx):
+ * The new app's frame, as on the web at phone width (src/app/app/EleveApp.tsx):
  * the top bar with the wordmark, a storage alert under it when there is one,
  * the open screen, and the floating tab bar. Screens arrive in I2; until then
  * the shell runs only with the `-next` launch argument.

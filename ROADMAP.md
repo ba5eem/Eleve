@@ -7,9 +7,10 @@ The interface is being rebuilt from scratch on top of the existing engine. Backg
 | 0. Repository inspection and planning | Done (findings below) |
 | 1. Interactive mockup | Done, approved 2026-12-17 |
 | 2. Design refinement | Done, approved 2026-12-17 |
-| 3. Application architecture | Approved 2026-12-17 ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)); the Library and Opportunities mockup is **waiting for review** |
-| 4. Core implementation | Not started |
-| 5. Testing and polish | Not started |
+| 3. Application architecture | Approved 2026-12-17 ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
+| 4. Core implementation | Done |
+| 5. Testing and polish | Done; cut over on the owner's request, 2026-12-18 |
+| Cutover | The new app is at `/app/` on eleve.cyclebyte.dev; the old interface is removed (web and iPhone) |
 
 ## Milestone 0: findings
 
@@ -111,6 +112,16 @@ Fixed so far:
 4. **Roles with no lines are left out of the generated resume** (owner's choice), instead of showing an empty heading. In the engine, so the iPhone app does the same.
 5. **Saved opportunities can be removed,** with Undo (owner's choice). The resume, letter and scores go with it.
 
+## Cutover (2026-12-18)
+
+The owner asked for the web app to run on eleve.cyclebyte.dev with the new design, and for the old design's code to go.
+
+- **The new app is at `/app/`**, the address Borderless already opens, on the main storage keys. What was saved at `/next/` while it was built is merged in on first load (the library merges, opportunities are added), then the `/next/` copies are removed once the merge has saved.
+- **Old addresses redirect** to the matching place: `/next/`, `/library/` (to the Library), `/applications/`, and `/packet/`, `/apply/`, `/edit/` (with an id, to that opportunity). `/view/` shared links still open, with "Add to my library".
+- **Removed from the web:** the `(app)` routes, `src/components/app` and `src/components/packet`, the old store hooks, session and snapshot helpers. The browser journeys were rewritten for the new app.
+- **Removed from the iPhone app (I7):** the old flow's views and store actions in EleveKit (`FlowView`, `StepViews`, `Packet`, `FlowActions`, `Theme`, `Components`), the engine's `flow.ts` and the iPhone packet module, the flow-only helpers in `application.ts` (steps, story questions, section advice, improvements, versions) and their tests. The letter page moved to `ios/engine/letter.ts`.
+- **Kept:** the `/mockup/` page, the public site, and the engine's migration of older saved data.
+
 ## iPhone: the same design and behaviour as the web
 
 Approved by the owner: the iPhone app (SwiftUI, `ios/`) should look and act exactly like the new web app. Same milestone rules, each ending with the owner's approval. The engine stays shared.
@@ -137,5 +148,6 @@ Approved by the owner: the iPhone app (SwiftUI, `ios/`) should look and act exac
   - **I5a, new design by default (Xcode build passed):** release builds (TestFlight and the App Store) open the new design, with the same saved data. The starting screen and the screen shown if saved data can't be read use the chosen theme. Text stays capped at Accessibility 3 (Accessibility XL), the largest size the new design was checked at. The accessibility UI tests (`testAccessibilityAudit`, `testDynamicType`) are removed at the owner's request: they took too long to run.
   - **I5b, the old screens removed:** `HomeView`, `PacketScreen`, `PacketEditors`, `PacketModel`, `PacketFiles`, the old `LibraryScreen`, `ApplicationsScreen`, `Router` and their small helpers are gone from `ios/Eleve`, with `JourneyTests`, `ReleaseTour`, the release-tour workflow and `-classic`. The app target now holds only the entry point, the launch and load-failed screens, and the file making (PDF, Word, text). The UI tests are `NextTour` (in `NextTour.swift`). Still in EleveKit: the old design's `Theme`, `Components` and the packet view models in EleveCore, which the new design partly builds on; removing what's left of them is a later cleanup.
   - **Fixed:** with `-nextTheme`, the app saved the theme while drawing and the launch screen watched it, so it redrew forever and the UI tests stuck on the launch screen. The option is now applied once at launch.
+- **I7, old code removed (Xcode build passed):** see Cutover above.
 - **I6, TestFlight release (in progress):** version 2.0.0, the first release with the new design. New App Store text and release notes in `ios/store/app-store.md`, with a release checklist; a `StoreShots` UI test that takes the App Store screenshots on a 6.9" iPhone and a 13" iPad simulator (the iPad run is also the first look at the iPad layout); `ios/README.md` describes the new app. Left to the owner: the screenshots, App Privacy (Review with Claude sends the posting and lines to Anthropic with the person's own key), and running the TestFlight workflow.
 

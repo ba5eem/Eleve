@@ -1,7 +1,7 @@
 import SwiftUI
 import EleveCore
 
-/// The new app: the shell, its screens and the toast (src/app/next/NextApp.tsx).
+/// The new app: the shell, its screens and the toast (src/app/app/EleveApp.tsx).
 public struct NextApp: View {
     @State private var model: NextModel
     @State private var showingSettings = false

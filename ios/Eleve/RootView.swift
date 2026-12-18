@@ -4,7 +4,6 @@ import EleveUI
 
 struct RootView: View {
     @Environment(AppStore.self) private var store
-    @Environment(Router.self) private var router
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
     private var theme: EvThemeID { EvThemeID(rawValue: themeRaw) ?? .standard }
@@ -16,49 +15,15 @@ struct RootView: View {
         case .failed(let message):
             LoadFailedView(message: message) { Task { await store.load() } }.evTheme(theme)
         case .ready:
-            #if DEBUG
-            if NextLaunch.classic {
-                classic
-            } else {
-                NextRoot()
-            }
-            #else
             NextRoot()
-            #endif
         }
-    }
-
-    @ViewBuilder private var classic: some View {
-        @Bindable var router = router
-        NavigationStack(path: $router.path) {
-                HomeView()
-                    .keyboardDoneButton()
-                    .navigationDestination(for: Route.self) { route in
-                        Group {
-                            switch route {
-                            case .packet(let request): PacketScreen(request: request).id(request)
-                            case .library: LibraryScreen()
-                            case .importResume: LibraryScreen(startImport: true)
-                            case .restoreBackup: LibraryScreen(startRestore: true)
-                            case .applications: ApplicationsScreen()
-                            }
-                        }
-                        .keyboardDoneButton()
-                    }
-            }
-            .tint(Theme.accent)
     }
 }
 
 /// Launch options for the app (UI tests and screenshots). `-nextScreen resume`
 /// opens a tab, `-nextTheme paper` picks a theme. Debug builds also take
-/// `-nextAlert` (shows the storage alert) and `-classic` (the old screens, until
-/// they're removed in I5b).
+/// `-nextAlert` (shows the storage alert).
 enum NextLaunch {
-    #if DEBUG
-    static var classic: Bool { flag("-classic") }
-    #endif
-
     static func value(_ flag: String) -> String? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
@@ -134,17 +99,3 @@ struct LoadFailedView: View {
         }
     }
 }
-
-/// The app icon's "é" on tangerine.
-struct LogoMark: View {
-    var size: CGFloat = 32
-    var body: some View {
-        Text("é")
-            .displayFont(size: size * 0.62)
-            .foregroundStyle(Theme.onTangerine)
-            .frame(width: size, height: size)
-            .background(Theme.tangerine, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .accessibilityHidden(true)
-    }
-}
-

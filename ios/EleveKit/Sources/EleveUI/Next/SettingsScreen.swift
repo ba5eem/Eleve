@@ -205,8 +205,13 @@ private extension View {
         #if os(iOS)
         // UI tests turn off Password AutoFill (`-noAutofill`): on a real phone with iCloud Keychain,
         // iOS's strong-password suggestion takes the passphrase field, which the test can't reach.
+        // A secure field with no content type still gets the suggestion, so `.oneTimeCode` turns it off.
         if ProcessInfo.processInfo.arguments.contains("-noAutofill") {
-            self.keyboardType(kind == .email ? .emailAddress : .default).textInputAutocapitalization(.never)
+            if kind == .email {
+                self.keyboardType(.emailAddress).textInputAutocapitalization(.never)
+            } else {
+                self.textInputAutocapitalization(.never).textContentType(.oneTimeCode)
+            }
         } else {
             switch kind {
             case .email: self.keyboardType(.emailAddress).textInputAutocapitalization(.never).textContentType(.username)

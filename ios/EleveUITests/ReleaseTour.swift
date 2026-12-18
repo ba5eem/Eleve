@@ -411,11 +411,24 @@ final class NextTour: XCTestCase {
     /// (the focus is on a text view inside it), so `typeText` refuses, and tapping the field didn't
     /// reliably move the keyboard to it; the app's Return-to-next-field moves it instead.
     private func typeKeys(_ text: String, in app: XCUIApplication) {
+        declineStrongPassword(app)
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "No keyboard")
         Thread.sleep(forTimeInterval: 0.5)
         for ch in text {
             keyboard.keys[ch == " " ? "space" : String(ch)].tap()
+        }
+    }
+
+    /// If iOS still offers a strong password (Password AutoFill on a real phone), choose our own.
+    private func declineStrongPassword(_ app: XCUIApplication) {
+        let own = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Choose My Own Password'")).firstMatch
+        let more = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Other Options'")).firstMatch
+        if more.waitForExistence(timeout: 2) {
+            more.tap()
+        }
+        if own.waitForExistence(timeout: 2) {
+            own.tap()
         }
     }
 

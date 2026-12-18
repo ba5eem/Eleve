@@ -196,11 +196,32 @@ export interface ScanCardView {
   notes: Record<string, { text: string; stale: boolean }>;
 }
 
+/**
+ * JSON with keys sorted and empty values dropped, so a document that went
+ * through another app (the iPhone's Swift re-encodes it, in its own key order
+ * and without nulls) compares equal when its content is the same.
+ */
+function sameShape(value: unknown): string {
+  const norm = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(norm);
+    if (v && typeof v === "object") {
+      const out: Record<string, unknown> = {};
+      for (const k of Object.keys(v).sort()) {
+        const x = (v as Record<string, unknown>)[k];
+        if (x !== undefined && x !== null) out[k] = norm(x);
+      }
+      return out;
+    }
+    return v;
+  };
+  return JSON.stringify(norm(value));
+}
+
 /** `noun` is "line" or "paragraph". */
 export function scanCard(noun: string, scan: ScanResult, doc: Doc): ScanCardView {
   const n = scan.flags.length;
   const nouns = (k: number) => (k === 1 ? noun : `${noun}s`);
-  const stale = JSON.stringify(scan.snapshot) !== JSON.stringify(doc);
+  const stale = sameShape(scan.snapshot) !== sameShape(doc);
   const unchanged = (id: string) => textOf(scan.snapshot, id) === textOf(doc, id) && textOf(doc, id) !== "";
   const open = scan.flags.filter((f) => unchanged(f.id)).map((f) => ({ id: f.id, text: textOf(doc, f.id), note: f.notes[0] ?? "" }));
   const notes: ScanCardView["notes"] = {};

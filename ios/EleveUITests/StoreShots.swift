@@ -53,6 +53,8 @@ final class StoreShots: XCTestCase {
         XCTAssertTrue(app.buttons["Run ATS scan"].waitForExistence(timeout: 30))
         app.buttons["Run ATS scan"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Score '")).firstMatch.waitForExistence(timeout: 15))
+        // Nothing changed since the scan, so the card lists what to look at (it once said "changed").
+        XCTAssertFalse(app.staticTexts["You've made changes since this scan"].exists, "A fresh scan reads as stale")
         shot("2-resume")
 
         app.buttons["Letter"].tap()

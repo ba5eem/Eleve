@@ -1,5 +1,7 @@
 # Next
 
+**iPhone I5 is built: the new design is the app, and the old screens are gone.** Release and debug builds open the new design; `-classic`, the old screens and their UI tests (`JourneyTests`, `ReleaseTour`) are removed. Xcode build and every `NextTour` test passed.
+
 **Import a resume is built, on the web and the iPhone:** Library, Import, then "A resume (PDF or Word)" or "A career library file (JSON)". Waiting on an Xcode build; try it with your own resume on both.
 
 **Web Settings gear is built** (same as the iPhone): the gear at the top right opens Settings with Sign in, Theme and Erase everything; Theme is no longer a tab or a top-bar link. Erase everything now also removes the sign-in and API key, from Settings and the Library.

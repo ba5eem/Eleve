@@ -19,8 +19,6 @@ struct EleveApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                // Beyond this the packet's tiles can't fit a line on screen.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .environment(store)
                 .environment(router)
                 .task {

@@ -5,28 +5,26 @@ import EleveUI
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(Router.self) private var router
+    @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
+
+    private var theme: EvThemeID { EvThemeID(rawValue: themeRaw) ?? .standard }
 
     var body: some View {
         switch store.phase {
         case .loading:
-            LaunchView()
+            LaunchView().evTheme(theme)
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Elevé couldn't load saved data", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
-                Button("Retry") { Task { await store.load() } }
-            }
+            LoadFailedView(message: message) { Task { await store.load() } }.evTheme(theme)
         case .ready:
             #if DEBUG
-            if NextLaunch.on {
-                NextRoot()
+            if NextLaunch.classic {
+                // Beyond this the old packet's tiles can't fit a line on screen.
+                classic.dynamicTypeSize(...DynamicTypeSize.accessibility3)
             } else {
-                classic
+                NextRoot()
             }
             #else
-            classic
+            NextRoot()
             #endif
         }
     }
@@ -53,13 +51,14 @@ struct RootView: View {
     }
 }
 
-#if DEBUG
-/// The new design (docs/IOS-PARITY.md), while it's being built: debug builds
-/// open it by default; `-classic` opens the old screens (the journey tests use
-/// it). `-nextScreen theme` opens a tab, `-nextTheme paper` picks a theme,
-/// `-nextAlert` shows the storage alert.
+/// Launch options for the app (UI tests and screenshots). `-nextScreen resume`
+/// opens a tab, `-nextTheme paper` picks a theme. Debug builds also take
+/// `-nextAlert` (shows the storage alert) and `-classic` (the old screens, until
+/// they're removed in I5b).
 enum NextLaunch {
-    static var on: Bool { !ProcessInfo.processInfo.arguments.contains("-classic") }
+    #if DEBUG
+    static var classic: Bool { flag("-classic") }
+    #endif
 
     static func value(_ flag: String) -> String? {
         let args = ProcessInfo.processInfo.arguments
@@ -70,6 +69,7 @@ enum NextLaunch {
     static func flag(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
 }
 
+/// The app: the design in docs/IOS-PARITY.md, the same as the web's.
 struct NextRoot: View {
     @Environment(AppStore.self) private var store
 
@@ -83,25 +83,56 @@ struct NextRoot: View {
         NextApp(
             store: store,
             screen: NextLaunch.value("-nextScreen").flatMap(EvScreen.init(rawValue:)) ?? .jobs,
-            alert: NextLaunch.flag("-nextAlert")
-                ? EvAlertBanner("Elevé couldn't save your last change. Download a backup so nothing is lost, then try again.", actions: [("Download a backup", {}), ("Dismiss", {})])
-                : nil,
+            alert: sampleAlert,
             files: DocFileMaker { [store] format, resume, letter, fileBase in
                 try await NextFiles.make(format, resume: resume, letter: letter, fileBase: fileBase, store: store)
             }
         )
     }
-}
-#endif
 
-/// Shown for the few hundred milliseconds the engine takes to start.
+    private var sampleAlert: EvAlertBanner? {
+        #if DEBUG
+        if NextLaunch.flag("-nextAlert") {
+            return EvAlertBanner("Elevé couldn't save your last change. Download a backup so nothing is lost, then try again.", actions: [("Download a backup", {}), ("Dismiss", {})])
+        }
+        #endif
+        return nil
+    }
+}
+
+/// Shown for the few hundred milliseconds the engine takes to start: the
+/// wordmark on the chosen theme's page, so the app doesn't flash another colour.
 struct LaunchView: View {
+    @Environment(\.ev) private var ev
+
     var body: some View {
         ZStack {
-            Theme.bg.ignoresSafeArea()
-            LogoMark(size: 64)
+            ev.paper.ignoresSafeArea()
+            Text("Elevé").evDisplay(EvText.xxl).foregroundStyle(ev.ink)
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Elevé is starting")
+    }
+}
+
+/// When saved data couldn't be read: what happened and Retry, in the design.
+struct LoadFailedView: View {
+    let message: String
+    let retry: () -> Void
+    @Environment(\.ev) private var ev
+
+    var body: some View {
+        ZStack {
+            ev.paper.ignoresSafeArea()
+            VStack(alignment: .leading, spacing: EvSpace.md) {
+                Text("Elevé couldn't load your saved data")
+                    .evDisplay(EvText.xxl).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
+                Text(message).evFont(EvText.md).foregroundStyle(ev.muted).textSelection(.enabled)
+                Button("Retry", action: retry).buttonStyle(.evPrimary)
+            }
+            .padding(.horizontal, EvSpace.gutter)
+            .frame(maxWidth: EvSpace.wideColumn, alignment: .leading)
+        }
     }
 }
 

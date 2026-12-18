@@ -203,11 +203,17 @@ private struct OwnerField<Focus: Hashable>: View {
 private extension View {
     @ViewBuilder func ownerInput(_ kind: OwnerFieldKind) -> some View {
         #if os(iOS)
-        switch kind {
-        case .email: self.keyboardType(.emailAddress).textInputAutocapitalization(.never).textContentType(.username)
-        case .password: self.textInputAutocapitalization(.never).textContentType(.password)
-        case .newPassword: self.textInputAutocapitalization(.never).textContentType(.newPassword)
-        case .key: self.textInputAutocapitalization(.never)
+        // UI tests turn off Password AutoFill (`-noAutofill`): on a real phone with iCloud Keychain,
+        // iOS's strong-password suggestion takes the passphrase field, which the test can't reach.
+        if ProcessInfo.processInfo.arguments.contains("-noAutofill") {
+            self.keyboardType(kind == .email ? .emailAddress : .default).textInputAutocapitalization(.never)
+        } else {
+            switch kind {
+            case .email: self.keyboardType(.emailAddress).textInputAutocapitalization(.never).textContentType(.username)
+            case .password: self.textInputAutocapitalization(.never).textContentType(.password)
+            case .newPassword: self.textInputAutocapitalization(.never).textContentType(.newPassword)
+            case .key: self.textInputAutocapitalization(.never)
+            }
         }
         #else
         self

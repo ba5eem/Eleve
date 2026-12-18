@@ -260,7 +260,7 @@ final class NextTour: XCTestCase {
     /// Settings (the gear), then Sign in: set up a sign-in, reach the key step (no network), sign out and start over.
     func testSettingsAndSignIn() {
         let app = XCUIApplication()
-        app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launchArguments = ["-next", "-noAutofill", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
         app.launch()
         let gear = app.buttons["settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30))

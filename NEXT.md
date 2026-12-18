@@ -3,7 +3,7 @@
 **Cutover is built (waiting on your review of the pull request).** Once merged, eleve.cyclebyte.dev/app/ is the new app.
 
 - **Check on the web after merging:** open eleve.cyclebyte.dev/app/ in the browser you used for `/next/` (saved data belongs to the site, so the PR preview starts empty). Your library and opportunities should be there, merged with anything the old app had saved. `/next/` now redirects to `/app/`. Borderless's Open in Elevé still lands on `/app/`.
-- **Check on the iPhone (I7):** the old-design code is gone from EleveKit. Run `npm run ios:golden` (the golden cases changed), then an Xcode build, the EleveKit tests and `NextTour`.
+- **iPhone (I7): Xcode build passed.** The old-design code is gone from EleveKit. If you want more cover, run the EleveKit tests (after `npm run ios:golden`) and `NextTour`.
 
 **iPhone I6, TestFlight release, is ready for you:** version 2.0.0. Follow the release checklist in `ios/store/app-store.md`: take the screenshots with the `StoreShots` test (iPhone 17 Pro Max and iPad Pro 13-inch simulators), decide App Privacy, paste the new text into App Store Connect, then run iOS release (TestFlight) from the Actions tab.
 

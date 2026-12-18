@@ -400,17 +400,19 @@ final class NextTour: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ready'")).firstMatch.exists)
     }
 
-    /// Type into a field, on a real phone too: tap until it has the keyboard, and turn down
-    /// iOS's offer of a strong password if it fills the field.
+    /// Type lowercase letters and spaces into a field by tapping the keyboard's keys, which works
+    /// on a real phone too: there XCUITest can't see that a SwiftUI SecureField has the keyboard
+    /// (the focus is on a text view inside it), so `typeText` refuses. The check after makes sure
+    /// the text went into this field (a secure field's value is one dot per character).
     private func type(_ text: String, into field: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<3 {
-            field.tap()
-            let ownPassword = app.buttons["Choose My Own Password"]
-            if ownPassword.waitForExistence(timeout: 1) { ownPassword.tap() }
-            if app.keyboards.firstMatch.waitForExistence(timeout: 2),
-               (field.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "No keyboard for \(field)")
+        Thread.sleep(forTimeInterval: 0.5)
+        for ch in text {
+            keyboard.keys[ch == " " ? "space" : String(ch)].tap()
         }
-        field.typeText(text)
+        XCTAssertEqual((field.value as? String)?.count, text.count, "The text didn't go into \(field)")
     }
 
     private func snap(_ name: String) {

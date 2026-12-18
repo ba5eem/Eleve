@@ -216,7 +216,7 @@ final class NextTour: XCTestCase {
         add(shot)
         erase.tap()
         XCTAssertTrue(app.staticTexts["Erase everything?"].waitForExistence(timeout: 5))
-        app.buttons.matching(NSPredicate(format: "label == 'Erase everything'")).element(boundBy: 1).tap()
+        app.buttons["form-submit"].tap()
         XCTAssertTrue(app.staticTexts["Everything on this device is erased."].waitForExistence(timeout: 10))
     }
 
@@ -260,7 +260,7 @@ final class NextTour: XCTestCase {
     /// Settings (the gear), then Sign in: set up a sign-in, reach the key step (no network), sign out and start over.
     func testSettingsAndSignIn() {
         let app = XCUIApplication()
-        app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launchArguments = ["-next", "-noAutofill", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
         app.launch()
         let gear = app.buttons["settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30))
@@ -274,19 +274,168 @@ final class NextTour: XCTestCase {
         let setUp = app.buttons["Set up and sign in"]
         XCTAssertTrue(setUp.waitForExistence(timeout: 10))
         snap("sign-in-setup")
-        app.textFields["Email"].tap()
-        app.textFields["Email"].typeText("owner@example.com")
-        app.secureTextFields["Passphrase"].tap()
-        app.secureTextFields["Passphrase"].typeText("correct horse battery")
-        app.secureTextFields["Passphrase again"].tap()
-        app.secureTextFields["Passphrase again"].typeText("correct horse battery")
-        setUp.tap()
+        // Return moves from field to field, so the test never taps a secure field (see typeKeys).
+        let email = app.textFields["Email"]
+        email.tap()
+        email.typeText("owner@example.com")
+        pressReturn(app)
+        typeKeys("correct horse battery", in: app)
+        pressReturn(app)
+        typeKeys("correct horse battery", in: app)
+        XCTAssertEqual(email.value as? String, "owner@example.com", "The passphrase went into the email field")
+        snap("sign-in-typed")
+        pressReturn(app)
         XCTAssertTrue(app.buttons["Load models"].waitForExistence(timeout: 15))
         snap("sign-in-key")
         app.buttons["Sign out"].tap()
         XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
         app.buttons["Forgot the passphrase? Start over"].tap()
         XCTAssertTrue(setUp.waitForExistence(timeout: 5))
+    }
+
+    private static let posting = "Senior Backend Engineer at Northwind Labs\n\nWhat you'll do:\n- Build and run APIs used by millions\n\nRequirements:\n- 5+ years with Node.js and PostgreSQL\n- Experience leading projects\n\nNice to have:\n- Kubernetes"
+
+    /// Paste the sample posting on the Opportunities screen and wait until it's read.
+    private func readPosting(_ app: XCUIApplication) {
+        let box = app.textViews["Paste a job posting"]
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        box.tap()
+        box.typeText(Self.posting)
+        app.buttons["Read posting"].tap()
+        XCTAssertTrue(app.staticTexts["Your resume is ready"].waitForExistence(timeout: 30))
+    }
+
+    /// Xcode's accessibility audit on every screen: missing labels and traits
+    /// fail the test; contrast, clipped text and small targets are written to
+    /// an attached report to review, since some are judgement calls (a
+    /// deliberately quiet caption, text that wraps rather than clips).
+    func testAccessibilityAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        var report: [String] = []
+        func audit(_ screen: String) throws {
+            Thread.sleep(forTimeInterval: 0.5)
+            try app.performAccessibilityAudit { issue in
+                let line = "\(screen): \(issue.compactDescription). \(issue.element?.label ?? "-") (\(issue.element?.identifier ?? ""))"
+                report.append(line)
+                // Text on the page (an email address, a link) is read as written: "not human-readable" there isn't a missing label.
+                if issue.element?.elementType == .staticText { return true }
+                switch issue.auditType {
+                case .sufficientElementDescription, .trait:
+                    return false
+                default:
+                    return true
+                }
+            }
+        }
+        readPosting(app)
+        try audit("opportunity")
+        app.buttons["Jobs"].tap()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 10))
+        try audit("opportunities")
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.buttons["Run ATS scan"].waitForExistence(timeout: 30))
+        try audit("resume")
+        app.buttons["Run ATS scan"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Score '")).firstMatch.waitForExistence(timeout: 15))
+        try audit("resume-scanned")
+        app.buttons["Letter"].tap()
+        XCTAssertTrue(app.staticTexts["Ready when you are"].waitForExistence(timeout: 15))
+        try audit("letter")
+        app.buttons["Library"].tap()
+        XCTAssertTrue(app.staticTexts["Your library"].waitForExistence(timeout: 15))
+        try audit("library")
+        app.buttons["settings"].tap()
+        XCTAssertTrue(app.buttons["Erase everything"].waitForExistence(timeout: 5))
+        try audit("settings")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in'")).firstMatch.tap()
+        XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 10))
+        try audit("sign-in")
+        let attachment = XCTAttachment(string: report.isEmpty ? "No issues." : report.joined(separator: "\n"))
+        attachment.name = "accessibility-audit"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// The largest text sizes: every screen at Accessibility XL and XXXL, to check nothing is cut off.
+    func testDynamicType() {
+        for size in ["AccessibilityXL", "AccessibilityXXXL"] {
+            let category = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"]
+            shot("type-\(size)-jobs", category + ["-resetData", "-demoSample", "-nextTheme", "paper", "-nextScreen", "jobs"], marker: "Opportunities", scroll: 1)
+            shot("type-\(size)-library", category + ["-resetData", "-demoSample", "-nextTheme", "paper", "-nextScreen", "library"], marker: "Your library", scroll: 2)
+
+            let app = XCUIApplication()
+            app.launchArguments = ["-next"] + category + ["-resetData", "-demoSample", "-nextTheme", "paper", "-nextScreen", "jobs"]
+            app.launch()
+            readPosting(app)
+            snap("type-\(size)-opportunity")
+            app.buttons["Resume"].tap()
+            XCTAssertTrue(app.buttons["Run ATS scan"].waitForExistence(timeout: 30))
+            snap("type-\(size)-resume")
+            app.swipeUp()
+            snap("type-\(size)-resume-2")
+            app.buttons["settings"].tap()
+            XCTAssertTrue(app.buttons["Erase everything"].waitForExistence(timeout: 5))
+            snap("type-\(size)-settings")
+            app.terminate()
+        }
+    }
+
+    /// What you paste stays after the app is closed, and Erase everything in Settings clears it.
+    func testKeepsWorkAndErases() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-next", "-resetData", "-demoSample", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        readPosting(app)
+        app.terminate()
+        // Relaunch without -resetData: the opportunity and the library are still there.
+        app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "jobs"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Northwind'")).firstMatch.exists)
+        app.buttons["settings"].tap()
+        app.buttons["Erase everything"].tap()
+        XCTAssertTrue(app.staticTexts["Erase everything?"].waitForExistence(timeout: 5))
+        snap("settings-erase")
+        app.buttons["form-submit"].tap()
+        XCTAssertTrue(app.staticTexts["Everything on this device is erased."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Saved"].exists)
+        app.buttons["Library"].tap()
+        XCTAssertTrue(app.staticTexts["Your library"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ready'")).firstMatch.exists)
+    }
+
+    /// Type lowercase letters and spaces by tapping the keyboard's keys, into whichever field has
+    /// the keyboard. On a real phone XCUITest can't see that a SwiftUI SecureField has the keyboard
+    /// (the focus is on a text view inside it), so `typeText` refuses, and tapping the field didn't
+    /// reliably move the keyboard to it; the app's Return-to-next-field moves it instead.
+    private func typeKeys(_ text: String, in app: XCUIApplication) {
+        declineStrongPassword(app)
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "No keyboard")
+        Thread.sleep(forTimeInterval: 0.5)
+        for ch in text {
+            keyboard.keys[ch == " " ? "space" : String(ch)].tap()
+        }
+    }
+
+    /// If iOS still offers a strong password (Password AutoFill on a real phone), choose our own.
+    private func declineStrongPassword(_ app: XCUIApplication) {
+        let own = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Choose My Own Password'")).firstMatch
+        let more = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Other Options'")).firstMatch
+        if more.waitForExistence(timeout: 2) {
+            more.tap()
+        }
+        if own.waitForExistence(timeout: 2) {
+            own.tap()
+        }
+    }
+
+    private func pressReturn(_ app: XCUIApplication) {
+        let key = app.keyboards.buttons["Return"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5), "No Return key")
+        key.tap()
     }
 
     private func snap(_ name: String) {

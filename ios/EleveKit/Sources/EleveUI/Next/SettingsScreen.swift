@@ -105,7 +105,7 @@ public struct SettingsScreen: View {
                     Text(detail).evFont(EvText.sm).foregroundStyle(ev.ink2).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(ev.muted)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(ev.muted).accessibilityHidden(true)
             }
             .padding(EvSpace.md)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -203,11 +203,22 @@ private struct OwnerField<Focus: Hashable>: View {
 private extension View {
     @ViewBuilder func ownerInput(_ kind: OwnerFieldKind) -> some View {
         #if os(iOS)
-        switch kind {
-        case .email: self.keyboardType(.emailAddress).textInputAutocapitalization(.never).textContentType(.username)
-        case .password: self.textInputAutocapitalization(.never).textContentType(.password)
-        case .newPassword: self.textInputAutocapitalization(.never).textContentType(.newPassword)
-        case .key: self.textInputAutocapitalization(.never)
+        // UI tests turn off Password AutoFill (`-noAutofill`): on a real phone with iCloud Keychain,
+        // iOS's strong-password suggestion takes the passphrase field, which the test can't reach.
+        // A secure field with no content type still gets the suggestion, so `.oneTimeCode` turns it off.
+        if ProcessInfo.processInfo.arguments.contains("-noAutofill") {
+            if kind == .email {
+                self.keyboardType(.emailAddress).textInputAutocapitalization(.never)
+            } else {
+                self.textInputAutocapitalization(.never).textContentType(.oneTimeCode)
+            }
+        } else {
+            switch kind {
+            case .email: self.keyboardType(.emailAddress).textInputAutocapitalization(.never).textContentType(.username)
+            case .password: self.textInputAutocapitalization(.never).textContentType(.password)
+            case .newPassword: self.textInputAutocapitalization(.never).textContentType(.newPassword)
+            case .key: self.textInputAutocapitalization(.never)
+            }
         }
         #else
         self
@@ -259,7 +270,14 @@ private struct OwnerSignIn: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .onSubmit { submit() }
+        // Return moves on to the next field, and submits from the last one.
+        .onSubmit {
+            switch focus {
+            case .email?: focus = .pass
+            case .pass? where setup: focus = .confirm
+            default: submit()
+            }
+        }
         .onAppear { focus = setup ? .email : .pass }
     }
 

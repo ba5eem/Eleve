@@ -306,6 +306,7 @@ public struct EvThemeCard: View {
                             .font(.system(size: 20))
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(p.accentInk, p.accent)
+                            .accessibilityHidden(true)
                     }
                 }
                 Text(theme.note).evFont(EvText.sm).foregroundStyle(p.muted).multilineTextAlignment(.leading)

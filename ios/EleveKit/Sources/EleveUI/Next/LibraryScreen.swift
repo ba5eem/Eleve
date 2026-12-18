@@ -186,7 +186,7 @@ public struct LibraryScreen: View {
                 } label: {
                     HStack(spacing: EvSpace.xxs) {
                         Text(readingResume ? "Reading…" : "Import")
-                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity)
                 }

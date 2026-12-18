@@ -5,13 +5,14 @@ name: iOS App Store screenshots
 # screenshots as artifacts. scripts/store-frames.mjs then adds the headline
 # and frame (ios/store/app-store.md, "Screenshots").
 #
-# Started by pushing a tag like `store-shots-2.0.0-1` (the workflow file is
-# read from the tagged commit), or from the Actions tab once it's on main.
-# It never runs on pull requests.
+# Runs when this workflow or the StoreShots test changes on a push (so not on
+# ordinary pull request pushes), or from the Actions tab once it's on main.
 
 on:
   push:
-    tags: ["store-shots-*"]
+    paths:
+      - .github/workflows/ios-store-screenshots.yml
+      - ios/EleveUITests/StoreShots.swift
   workflow_dispatch:
 
 permissions:

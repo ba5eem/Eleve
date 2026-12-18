@@ -1,5 +1,7 @@
 # Next
 
+**iPhone I6, TestFlight release, is ready for you:** version 2.0.0. Follow the release checklist in `ios/store/app-store.md`: take the screenshots with the `StoreShots` test (iPhone 17 Pro Max and iPad Pro 13-inch simulators), decide App Privacy, paste the new text into App Store Connect, then run iOS release (TestFlight) from the Actions tab.
+
 **iPhone I5 is built: the new design is the app, and the old screens are gone.** Release and debug builds open the new design; `-classic`, the old screens and their UI tests (`JourneyTests`, `ReleaseTour`) are removed. Xcode build and every `NextTour` test passed.
 
 **Import a resume is built, on the web and the iPhone:** Library, Import, then "A resume (PDF or Word)" or "A career library file (JSON)". Waiting on an Xcode build; try it with your own resume on both.

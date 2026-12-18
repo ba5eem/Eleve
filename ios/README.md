@@ -48,29 +48,25 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
     `applications/`. On first launch it would import what an Expo build with
     the same bundle ID saved (`LegacyStorage` reads its AsyncStorage folder)
     and leave that data alone. Under the new bundle ID there is none to find.
-  - `EleveUI`: Tint, the web app's design (DESIGN.md): its colours in light
-    and dark (`Theme`, including the five stage colours), its fonts
-    (Bricolage Grotesque and Instrument Sans, bundled under the SIL Open Font
-    License and registered at launch by `TintFont`), tiles, buttons (ink green,
-    and tangerine for Generate), chips and quiet labels.
-- `Eleve.xcodeproj` and `Eleve/` are the app, the same one step as the web
-  app: Home is the paste screen (`HomeView`); Generate opens the packet
-  (`PacketScreen`) with its five stages, Posting, Match, Resume, Letter and
-  Send, the fit, the ATS scan and the send options on one screen. The ATS scan
-  is the web scanner's (`analyzeText`, as on /scan) run on the resume's plain
-  text against the posting, so the score shows before sending and updates
-  with each edit. The resume and letter are
-  edited on the document (`PacketEditors`): tap a line for the other lines
-  from that role, ranked for this job, or to reword, move or remove it, with
-  undo and a note of how the fit moved. Sending (PDFs, Word, email, copy)
-  offers to save the application, which freezes exactly what was sent.
-  `ios/engine/packet.ts` gathers the web packet screen's engine calls for it.
-- In Debug builds, launch with `-demo` (and optionally `-demoStage letter`)
-  to open the packet for the sample posting. `DemoLaunch` in `EleveApp.swift`
-  lists the other flags the screenshots and UI tests use.
-- Text sizes scale with the reader's text size setting (`scaledFont` and
-  `displayFont`, up to Accessibility 3), and on iPad content stays in a
-  720 pt column.
+  - `EleveUI`: the new design, the same as the web app's `/next/`
+    (docs/IOS-PARITY.md). `Ev.swift`, `EvComponents.swift` and `EvShell.swift`
+    hold the seven themes, type, components and the shell (top bar, tab bar,
+    Settings); `Next/` holds the screens: Opportunities, Resume and Cover
+    letter (one `DocumentScreen`), Library and Settings with Sign in. What
+    each screen shows and does comes from the shared engine
+    (`src/app-state/*.ts`), so both apps behave the same. `Theme`,
+    `Components` and the fonts (`TintFont`) are older pieces the new design
+    still uses in places.
+- `Eleve.xcodeproj` and `Eleve/` are the app's entry point: the launch screen,
+  the screen shown if saved data can't be read, and the file making for Share
+  (PDF from the print HTML, Word and text).
+- Debug builds take launch options for the UI tests: `-resetData` (start from
+  nothing), `-demoSample` (the fictional sample profile), `-nextScreen resume`
+  (open a tab), `-nextTheme paper` (pick a theme) and `-nextAlert` (the storage
+  alert).
+- Text sizes scale with the reader's text size setting, up to Accessibility 3.
+  On iPad the four screens move into the top bar and the page is an 820 pt
+  column.
 
 ## Commands (from the repository root)
 
@@ -80,7 +76,7 @@ src/lib/engine/*.ts ──esbuild──▶ ios/EleveKit/Sources/EleveEngine/Reso
 | `npm run ios:golden` | Write the golden cases (computed in Node from the TypeScript source, about 1 MB, not committed). |
 | `cd ios/EleveKit && swift test` | Replay the golden cases in JavaScriptCore and expect byte-identical JSON. |
 | `open ios/Eleve.xcodeproj` | Run the app in Xcode. |
-| `xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination 'platform=iOS Simulator,name=iPhone 17e'` | UI tests (`EleveUITests/`): the web journeys that apply to the phone, through the real screens. |
+| `xcodebuild test -project ios/Eleve.xcodeproj -scheme Eleve -destination 'platform=iOS Simulator,name=iPhone 17e' -only-testing:EleveUITests/NextTour` | UI tests (`NextTour`): the journeys through the real screens, with screenshots. `StoreShots` makes the App Store screenshots (see `ios/store/app-store.md`). |
 
 The golden cases use a fixed clock and seeded ids (`engine/determinism.ts`),
 so every run gives the same output. The app never turns that on.
@@ -109,9 +105,8 @@ One-time setup:
 4. Run the workflow. The build shows in TestFlight once App Store Connect has
    processed it (usually 10 to 30 minutes). Submit it for review from there.
 
-For App Review: "Data Not Collected" still applies, there is no login to demo, and
-screenshots are needed for the new design (`-demo` launch flags help, see
-below).
+Before each release, see the checklist in [`store/app-store.md`](store/app-store.md)
+(version, screenshots, release notes, App Privacy).
 
 ## Exporting
 

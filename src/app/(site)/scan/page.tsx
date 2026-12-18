@@ -8,17 +8,14 @@ export const metadata: Metadata = {
 
 export default function ScanPage() {
   return (
-    <main className="pb-24">
-      <section className="mx-auto max-w-6xl px-6 pt-8 pb-10 lg:pt-12">
-        <h1 className="display text-[clamp(2.6rem,6vw,4.5rem)] leading-[0.95] tracking-[-0.03em]">Free ATS resume scanner</h1>
-        <p className="mt-5 max-w-[58ch] text-lg leading-relaxed text-muted">
-          See your resume the way applicant tracking systems do. Get a score, a list of missing keywords and specific fixes.
-        </p>
-        <p className="label-quiet mt-3">Free · Nothing uploaded · No data collected</p>
+    <main>
+      <section className="container page-head">
+        <p className="kicker">Free tool</p>
+        <h1>Free ATS resume scanner</h1>
+        <p className="page-head__lead">See your resume the way applicant tracking systems do: a score, the keywords you&apos;re missing and specific fixes.</p>
+        <p className="page-head__meta">Free · Nothing uploaded · No data collected</p>
       </section>
-      <div>
-        <Scanner />
-      </div>
+      <Scanner />
     </main>
   );
 }

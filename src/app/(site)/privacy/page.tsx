@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy policy | Elevé",
   description: "Elevé collects no personal data. Your resumes stay on your device. There are no accounts, analytics, cookies or ads.",
 };
 
-const UPDATED = "December 3, 2026";
+const UPDATED = "December 18, 2026";
 const REPO = "https://github.com/ba5eem/Eleve";
 
 const SECTIONS: { h: string; body: React.ReactNode }[] = [
@@ -29,7 +28,7 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
         </p>
         <p>
           <strong>On iPhone,</strong> everything is saved in the app&apos;s private storage on your phone. The app makes no network
-          requests of its own. Deleting the app deletes your data.
+          requests of its own unless you ask Claude for a review (below). Deleting the app deletes your data.
         </p>
         <p>
           <strong>The ATS scanner</strong> reads PDF and Word files inside your browser. The file is never uploaded.
@@ -45,6 +44,12 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
         <ul>
           <li>
             <strong>Exports and backups</strong> are PDF, Word, text or JSON files that you save or share yourself.
+          </li>
+          <li>
+            <strong>Claude, if you sign in with your own key.</strong> Elevé works fully without it. If you add your own Anthropic API key
+            in Settings and ask Claude to review a resume or letter, that document and its job posting go from your device straight to
+            Anthropic, under Anthropic&apos;s own terms. They never pass through us. Your key stays on your device: in this browser,
+            sealed with your passphrase, or in the iPhone&apos;s Keychain.
           </li>
           <li>
             <strong>Share links</strong> carry the resume inside the link, after the <code>#</code>. Browsers don&apos;t send that part to our
@@ -96,35 +101,36 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
   },
 ];
 
+const SHORT = ["No personal data collected", "No accounts or sign-up", "No analytics, cookies or trackers", "No ads or in-app purchases"];
+
 export default function PrivacyPage() {
   return (
-    <main className="pb-24">
-      <section className="mx-auto max-w-3xl px-6 pt-8 lg:pt-12">
-        <h1 className="display text-[clamp(2.6rem,6vw,4.5rem)] leading-[0.95] tracking-[-0.03em]">Privacy policy</h1>
-        <p className="mt-5 text-lg leading-relaxed text-muted">In short, we collect no data. Your resumes stay on your device.</p>
-        <p className="label-quiet mt-3">Updated {UPDATED}</p>
+    <main>
+      <section className="container page-head page-head--narrow">
+        <p className="kicker">Privacy</p>
+        <h1>Privacy policy</h1>
+        <p className="page-head__lead">In short, we collect no data. Your resumes stay on your device.</p>
+        <p className="page-head__meta">Updated {UPDATED}</p>
       </section>
-      <div className="mx-auto mt-10 max-w-3xl px-6">
-        <div className="card grid gap-3 p-5 sm:grid-cols-2">
-          {["No personal data collected", "No accounts or sign-up", "No analytics, cookies or trackers", "No ads or in-app purchases"].map((t) => (
-            <p key={t} className="flex items-center gap-2 text-sm font-medium">
-              <svg aria-hidden="true" viewBox="0 0 16 16" className="h-5 w-5 shrink-0 rounded-full bg-good-soft p-1 text-good" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+      <div className="container policy">
+        <ul className="policy__short" aria-label="In short">
+          {SHORT.map((t) => (
+            <li key={t}>
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3.5 8.5l3 3 6-7" />
+              </svg>
               {t}
-            </p>
+            </li>
           ))}
-        </div>
-        <div className="mt-10 space-y-10">
-          {SECTIONS.map((s) => (
-            <section key={s.h}>
-              <h2 className="display text-2xl">{s.h}</h2>
-              <div className="mt-3 space-y-3 leading-relaxed text-muted [&_a]:text-accent [&_a]:underline [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-fg [&_ul]:space-y-2">
-                {s.body}
-              </div>
-            </section>
-          ))}
-        </div>
-        <p className="mt-12 text-sm text-muted">
-          <Link href="/" className="text-accent hover:underline">← Back to Elevé</Link>
+        </ul>
+        {SECTIONS.map((s) => (
+          <section key={s.h} className="policy__section">
+            <h2>{s.h}</h2>
+            <div className="policy__body">{s.body}</div>
+          </section>
+        ))}
+        <p className="policy__back">
+          <a href="/">← Back to Elevé</a>
         </p>
       </div>
     </main>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { FormDialog } from "@/ui/FormDialog";
 import { ERASE_CONFIRM } from "@/app-state/library";
-import { eraseEverything } from "@/app-state/erase";
+import { ERASED, ERASE_FAILED, eraseEverything } from "@/app-state/erase";
 
 /**
  * Settings, behind the gear in the top bar (as on the iPhone): Sign in, where
@@ -12,7 +12,7 @@ import { eraseEverything } from "@/app-state/erase";
  */
 export function SettingsScreen({ signInDetail, themeName, signInHref, themeHref, onGo }: { signInDetail: string; themeName: string; signInHref: string; themeHref: string; onGo: (to: "signin" | "theme") => void }) {
   const [erasing, setErasing] = useState(false);
-  const [erased, setErased] = useState(false);
+  const [said, setSaid] = useState("");
   const row = (to: "signin" | "theme", href: string, title: string, detail: string) => (
     <a
       className="settings__row"
@@ -41,11 +41,11 @@ export function SettingsScreen({ signInDetail, themeName, signInHref, themeHref,
       <section className="settings__fresh" aria-labelledby="settings-fresh">
         <h2 id="settings-fresh">Start fresh</h2>
         <p>Erase your library, every opportunity, and your sign-in and API key from this device, as if you had never used Elevé.</p>
-        <button className="btn btn--quiet lib__erase" onClick={() => (setErased(false), setErasing(true))}>
+        <button className="btn btn--quiet lib__erase" onClick={() => (setSaid(""), setErasing(true))}>
           Erase everything
         </button>
         <p role="status" className="settings__done">
-          {erased ? "Everything on this device is erased." : ""}
+          {said}
         </p>
       </section>
       {erasing && (
@@ -57,7 +57,7 @@ export function SettingsScreen({ signInDetail, themeName, signInHref, themeHref,
           onClose={() => setErasing(false)}
           onSubmit={() => {
             setErasing(false);
-            void eraseEverything().then(() => setErased(true));
+            void eraseEverything().then((ok) => setSaid(ok ? ERASED : ERASE_FAILED), () => setSaid(ERASE_FAILED));
           }}
         />
       )}

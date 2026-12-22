@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { create } from "zustand";
-import { eraseKeys, onExternalChange, readRaw, revisionedStorage, settle, useStorageStatus } from "@/lib/idb-storage";
+import { dropRaw, eraseKeys, onExternalChange, readRaw, revisionedStorage, settle, useStorageStatus } from "@/lib/idb-storage";
 import { APPS_KEY, CAREER_KEY, LEGACY_LIBRARY_KEY, LEGACY_RESUMES_KEY, createStores } from "@/lib/state/stores";
 import { createApplication, type Application } from "@/lib/engine/application";
 import { isLibraryEmpty, mergeLibraries, normalizeLibrary, type CareerLibrary } from "@/lib/engine/career";
@@ -55,8 +55,11 @@ export async function carryOverNext(): Promise<void> {
   await eraseKeys([NEXT_KEYS.career, NEXT_KEYS.apps]);
 }
 
-/** Every record Erase everything removes besides the two stores: version 1 data and the /next/ copies. */
-export const LEFTOVER_KEYS = [LEGACY_RESUMES_KEY, LEGACY_LIBRARY_KEY, NEXT_KEYS.career, NEXT_KEYS.apps];
+/** Copies of everything that earlier versions took before big changes. Nothing reads them now, so they're dropped on the next visit. */
+export const SNAPSHOTS_KEY = "eleve:snapshots:v1";
+
+/** Every record Erase everything removes besides the two stores: version 1 data, the /next/ copies and the old snapshots. */
+export const LEFTOVER_KEYS = [LEGACY_RESUMES_KEY, LEGACY_LIBRARY_KEY, NEXT_KEYS.career, NEXT_KEYS.apps, SNAPSHOTS_KEY];
 
 const useMoved = create<{ done: boolean }>()(() => ({ done: false }));
 let moving: Promise<void> | null = null;
@@ -69,6 +72,7 @@ export function useReady(): boolean {
     if (!loaded || moving) return;
     moving = migrateIfNeeded()
       .then(carryOverNext)
+      .then(() => dropRaw(SNAPSHOTS_KEY))
       .catch(() => {
         // Never block the app on a move; the old records stay where they were.
       })

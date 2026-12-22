@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { cap, findBullet, moveBullet, removeBullet, setText, textOf, type Alternative, type Alts, type Doc } from "./doc";
+import { cap, findBullet, moveBullet, textOf, type Alternative, type Alts, type Doc } from "./doc";
 import { EditLine } from "./EditLine";
 import { docMenu, ItemMenu, ItemSheet } from "./menus";
 import { ReplacePanel } from "./ReplacePanel";
 import { ScanCard } from "./ScanCard";
 import type { DownloadFormat, ReviewNote, ScanResult } from "./scan";
-import { scanAnnouncement } from "../app-state/documents";
+import { editItem, itemAction, replaceItem, scanAnnouncement, type DocKind, type DocOutcome } from "../app-state/documents";
 import { reviewAlts, reviewedMessage, reviewLineNotes } from "../app-state/review";
 
 type Mode = { kind: "idle" } | { kind: "menu"; id: string } | { kind: "edit"; id: string } | { kind: "replace"; id: string; pick: string | null };
@@ -45,7 +45,7 @@ export type RenderItem = (id: string, text: string, movable: boolean, bullet: bo
 
 export interface DocEditorProps {
   /** Used for element ids: "resume", "letter". */
-  id: string;
+  id: DocKind;
   initial: Doc;
   alts: Alts;
   /** What one changeable item is called: "line", "paragraph". */
@@ -184,7 +184,7 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
     if (!active) setMode({ kind: "idle" });
   }, [active]);
 
-  const focusItem = (id: string) => window.requestAnimationFrame(() => stageRef.current?.querySelector<HTMLElement>(`[data-item="${id}"]`)?.focus());
+  const focusItem = (id: string) => window.requestAnimationFrame(() => stageRef.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`)?.focus());
 
   const closeMode = (returnFocus = true) => {
     const id = mode.kind === "idle" ? null : mode.id;
@@ -348,6 +348,8 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
     setPressing(null);
     setLifted(null);
     if (g.dragging) {
+      // The mouse's click comes right after the drop; a long press already set a longer pause above.
+      if (!g.lifted) suppressClickUntil.current = performance.now() + 50;
       const t = targetRef.current;
       targetRef.current = null;
       setDrag(null);
@@ -431,8 +433,12 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
 
   /* ---- actions ---------------------------------------------------------- */
 
+  /** Save what a shared rule (app-state/documents.ts) made of a choice, and say it. */
+  const applyOutcome = (o: DocOutcome) => {
+    if (o.kind === "commit") commit(o.doc, o.message, { flash: o.flash ?? undefined });
+  };
+
   const act = (action: string, id: string) => {
-    const at = findBullet(docRef.current, id);
     switch (action) {
       case "edit":
         return setMode({ kind: "edit", id });
@@ -447,10 +453,9 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
         nudge(id, 1);
         return focusItem(id);
       case "remove": {
-        if (!at) return;
         setMode({ kind: "idle" });
-        commit(removeBullet(docRef.current, id), `${cap(noun)} removed.`);
-        return;
+        applyOutcome(itemAction(docId, docRef.current, id, "remove"));
+        return focusItem(id);
       }
       default:
         if (action.startsWith("to:")) {
@@ -463,15 +468,14 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
   };
 
   const saveEdit = (id: string, text: string) => {
-    const clean = text.replace(/\s+/g, " ").trim();
     setMode({ kind: "idle" });
-    if (clean && clean !== textOf(docRef.current, id)) commit(setText(docRef.current, id, clean), `${cap(noun)} edited.`, { flash: id });
+    applyOutcome(editItem(docId, docRef.current, id, text));
     focusItem(id);
   };
 
   const confirmReplace = (id: string, alt: Alternative) => {
     setMode({ kind: "idle" });
-    commit(setText(docRef.current, id, alt.text), `${cap(noun)} replaced from your library.`, { flash: id });
+    applyOutcome(replaceItem(docId, docRef.current, id, alt.text, alt.source));
     focusItem(id);
   };
 
@@ -503,7 +507,7 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
   };
 
   const jumpTo = (id: string) => {
-    const el = stageRef.current?.querySelector<HTMLElement>(`[data-item="${id}"]`);
+    const el = stageRef.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`);
     if (!el) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
@@ -581,6 +585,11 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
         className={cls}
         onPointerDown={(e) => onItemPointerDown(e, id, movable)}
         onKeyDown={(e) => onItemKeyDown(e, id, movable)}
+        onClick={() => {
+          // Screen readers, voice control, switches and a quick tap activate a line with a click. The mouse and a
+          // long press already opened the menu when they were let go, and the click after a drag is swallowed.
+          if (!gesture.current && mode.kind !== "menu") setMode({ kind: "menu", id });
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
           if (!gesture.current) setMode({ kind: "menu", id });
@@ -592,7 +601,7 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
             <span className="tag tag--in item__preview-tag">Preview</span>
           </>
         ) : (
-          text
+          text || <span className="item__empty">Nothing here, so it&apos;s left off your {what}. Edit it to write one.</span>
         )}
         {flag && !isPreview && <span className={`item__note${flag.stale ? " is-stale" : ""}`}>{flag.stale ? "Changed since the scan. Re-scan to check it." : flag.notes.join(" ")}</span>}
       </div>
@@ -626,7 +635,7 @@ export function DocEditor({ id: docId, initial, alts: libraryAlts, noun, what, t
           <h1>{title}</h1>
           <p>
             <span className="hint-mouse">Click any {noun} to change it, or drag it somewhere new.</span>
-            <span className="hint-touch">Press and hold any {noun} to change it or move it.</span>
+            <span className="hint-touch">Tap any {noun} to change it, or press and hold to move it.</span>
           </p>
         </div>
         <ScanCard noun={noun} what={what} scanning={scanning} result={scan} stale={stale} doc={doc} onRun={runScan} onJump={jumpTo} formats={formats} review={review ? { busy: reviewing, onRun: runReview } : undefined} onDownload={(f) => void Promise.resolve(onDownload(f)).then((text) => text && setToast({ text, undo: false }), () => setToast({ text: "That download didn't work. Try again, or another format.", undo: false }))} />

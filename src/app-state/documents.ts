@@ -134,7 +134,6 @@ export function nudgeItem(kind: DocKind, doc: Doc, id: string, dir: -1 | 1): Doc
 
 /** A choice from an item's menu (docMenu): edit, replace, up, down, to:<group>, remove. */
 export function itemAction(kind: DocKind, doc: Doc, id: string, action: string): DocOutcome {
-  const { noun } = nounOf(kind);
   switch (action) {
     case "edit":
       return { kind: "edit", id };
@@ -145,7 +144,7 @@ export function itemAction(kind: DocKind, doc: Doc, id: string, action: string):
     case "down":
       return nudgeItem(kind, doc, id, 1);
     case "remove":
-      return findBullet(doc, id) ? { kind: "commit", doc: removeBullet(doc, id), message: `${cap(noun)} removed.`, flash: null } : { kind: "none" };
+      return removeItem(kind, doc, id);
     default:
       if (action.startsWith("to:")) {
         const group = Number(action.slice(3));
@@ -155,17 +154,28 @@ export function itemAction(kind: DocKind, doc: Doc, id: string, action: string):
   }
 }
 
-/** Save an item's new wording; spaces are tidied, and an empty or unchanged one changes nothing. */
-export function editItem(kind: DocKind, doc: Doc, id: string, text: string): DocOutcome {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (!clean || clean === textOf(doc, id)) return { kind: "none" };
-  return { kind: "commit", doc: setText(doc, id, clean), message: `${cap(nounOf(kind).noun)} edited.`, flash: id };
+/** The parts of a resume that aren't lines: they can be taken off it, and written again. */
+const SINGLE_NAME: Record<string, string> = { summary: "Summary", skills: "Skills" };
+const nameOf = (kind: DocKind, doc: Doc, id: string) => (id in doc.singles ? (SINGLE_NAME[id] ?? "That") : cap(nounOf(kind).noun));
+
+/** Take an item off the document. The summary and the skills keep their place on the page, empty, so they can be written again. */
+function removeItem(kind: DocKind, doc: Doc, id: string): DocOutcome {
+  if (textOf(doc, id) === "" && !findBullet(doc, id)) return { kind: "none" };
+  return { kind: "commit", doc: id in doc.singles ? setText(doc, id, "") : removeBullet(doc, id), message: `${nameOf(kind, doc, id)} removed.`, flash: null };
 }
 
-/** Use another wording from the library. */
-export function replaceItem(kind: DocKind, doc: Doc, id: string, text: string): DocOutcome {
+/** Save an item's new wording; spaces are tidied, an unchanged one changes nothing, and an emptied one is removed. */
+export function editItem(kind: DocKind, doc: Doc, id: string, text: string): DocOutcome {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean === textOf(doc, id)) return { kind: "none" };
+  if (!clean) return removeItem(kind, doc, id);
+  return { kind: "commit", doc: setText(doc, id, clean), message: `${nameOf(kind, doc, id)} edited.`, flash: id };
+}
+
+/** Use another wording: one from the library, or Claude's when that's what `source` says. */
+export function replaceItem(kind: DocKind, doc: Doc, id: string, text: string, source = ""): DocOutcome {
   if (text === textOf(doc, id)) return { kind: "none" };
-  return { kind: "commit", doc: setText(doc, id, text), message: `${cap(nounOf(kind).noun)} replaced from your library.`, flash: id };
+  return { kind: "commit", doc: setText(doc, id, text), message: `${nameOf(kind, doc, id)} replaced ${source === "Claude" ? "with Claude's wording" : "from your library"}.`, flash: id };
 }
 
 /** The opportunity with the editor's document saved as its resume or letter. */

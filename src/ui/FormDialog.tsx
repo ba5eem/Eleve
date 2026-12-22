@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { useModal } from "./modal";
 
 export interface Field {
   key: string;
@@ -15,23 +16,12 @@ export interface Field {
 }
 
 /** A small form in a dialog: a role's details, your contact details. Escape or Cancel closes it unsaved. */
-export function FormDialog({ title, lead, fields, submit, onSubmit, onClose }: { title: string; lead?: string; fields: Field[]; submit: string; onSubmit: (values: Record<string, string>) => void; onClose: () => void }) {
+export function FormDialog({ title, lead, fields, submit, onSubmit, onClose }: { title: string; lead?: string; fields: Field[]; submit: string; /** Returns what is wrong, to say so and stay open. */ onSubmit: (values: Record<string, string>) => string | void; onClose: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.key, f.value])));
   const [problem, setProblem] = useState("");
   const id = useId();
   const ref = useRef<HTMLFormElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("input, textarea, select")?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      opener?.focus?.();
-    };
-  }, []);
+  useModal(ref, onClose, "input, textarea, select");
   const set = (k: string, v: string) => {
     setValues((x) => ({ ...x, [k]: v }));
     setProblem("");
@@ -44,29 +34,31 @@ export function FormDialog({ title, lead, fields, submit, onSubmit, onClose }: {
         className="dialog"
         role="dialog"
         aria-modal="true"
+        aria-describedby={lead ? `${id}-lead` : undefined}
         aria-labelledby={`${id}-title`}
         onSubmit={(e) => {
           e.preventDefault();
           const missing = fields.find((f) => f.required && !values[f.key]?.trim());
           if (missing) {
             setProblem(`${missing.label} is needed.`);
-            ref.current?.querySelector<HTMLElement>(`#${CSS.escape(`${id}-${missing.key}`)}`)?.focus();
+            ref.current?.querySelector<HTMLElement>(`#${CSS.escape(`${id}-field-${missing.key}`)}`)?.focus();
             return;
           }
-          onSubmit(values);
+          const wrong = onSubmit(values);
+          if (wrong) setProblem(wrong);
         }}
       >
         <div className="replace__head">
-          <h2 id={`${id}-title`}>{title}</h2>
+          <h2 id={`${id}-title`} tabIndex={-1}>{title}</h2>
           <button type="button" className="btn btn--quiet" onClick={onClose}>
             Cancel
           </button>
         </div>
         <div className="replace__body">
-          {lead && <p className="dialog__lead">{lead}</p>}
+          {lead && <p className="dialog__lead" id={`${id}-lead`}>{lead}</p>}
           <div className="form">
             {fields.map((f) => {
-              const fid = `${id}-${f.key}`;
+              const fid = `${id}-field-${f.key}`;
               const common = { id: fid, value: values[f.key] ?? "", "aria-describedby": f.hint ? `${fid}-hint` : undefined, autoComplete: f.autoComplete ?? "off" };
               return (
                 <div className="form__field" key={f.key}>

@@ -1,10 +1,12 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { appLabel, type Application } from "@/lib/engine/application";
 import { isLibraryEmpty } from "@/lib/engine/career";
 import { startOpportunity, useApplications, useCareer, useOpen } from "@/app-state/store";
-import { COVERAGE_LABEL, opportunityView, pasteProblem, savedList, type Ask, type Segment } from "@/app-state/opportunity";
+import { useErased } from "@/app-state/erase";
+import { FormDialog } from "@/ui/FormDialog";
+import { COVERAGE_LABEL, detailsForm, opportunityView, saveDetails, pasteProblem, savedList, type Ask, type Segment } from "@/app-state/opportunity";
 import type { Packet } from "./Packet";
 
 /* Opportunities: paste a posting, or open a saved one. Then what Elevé read from it. */
@@ -15,18 +17,44 @@ const dayOf = (at: number) => {
   return d.toDateString() === today.toDateString() ? "today" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
-export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: string | null; onOpen: (id: string) => void; onLibrary: () => void; prefill: string | null }) {
+/** A posting (or part of one) that came from outside: what to put in the paste box, what to say about it, and what came with it. */
+export interface Prefill {
+  text: string;
+  note: string;
+  job?: Partial<Application["job"]>;
+}
+
+export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: string | null; onOpen: (id: string) => void; onLibrary: () => void; prefill: Prefill | null }) {
   const apps = useApplications((s) => s.apps);
   const empty = useCareer((s) => isLibraryEmpty(s.library));
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
-  // A Borderless link that came without the posting's text: start the paste box with what it had.
-  useEffect(() => {
-    if (prefill == null) return;
-    setText(prefill);
-    setNote("Borderless sent the title but not the posting. Paste the posting's text under it to continue.");
+  // The link, title and company that came with what's in the box, saved with it.
+  const [came, setCame] = useState<Prefill | null>(null);
+  // A posting that arrived while the box had text in it. What's typed stays until the person chooses.
+  const [waiting, setWaiting] = useState<Prefill | null>(null);
+  const textRef = useRef(text);
+  textRef.current = text;
+  const take = (p: Prefill) => {
+    setText(p.text);
+    setNote(p.note);
+    setCame(p.text ? p : null);
+    setWaiting(null);
     document.getElementById("ev-paste")?.focus();
+  };
+  useEffect(() => {
+    if (!prefill) return;
+    if (!prefill.text) return setNote(prefill.note);
+    if (!textRef.current.trim()) return take(prefill);
+    setWaiting(prefill);
+    setNote("Another posting arrived. What you'd typed is still here.");
   }, [prefill]);
+  const type = (v: string) => {
+    setText(v);
+    if (!waiting) setNote("");
+    // Another posting pasted over it isn't the one the link belongs to.
+    if (came && came.text.trim() !== came.job?.url && !v.includes(came.text.trim().split("\n")[0].slice(0, 60))) setCame(null);
+  };
   const score = (label: string, n: number | undefined) =>
     n === undefined ? <span className="tag tag--out">{label} not scanned</span> : <span className={`tag ${n >= 90 ? "tag--good" : "tag--in"}`}>{`${label} ${n}`}</span>;
   const sorted = savedList(apps);
@@ -37,6 +65,16 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
     const t = window.setTimeout(() => setRemoved(null), 8000);
     return () => window.clearTimeout(t);
   }, [removed]);
+  // Erase everything leaves nothing to undo, and nothing in the box.
+  const erased = useErased((s) => s.count);
+  useEffect(() => {
+    if (!erased) return;
+    setRemoved(null);
+    setText("");
+    setNote("");
+    setCame(null);
+    setWaiting(null);
+  }, [erased]);
   const remove = (id: string) => {
     const a = useApplications.getState().apps.find((x) => x.id === id);
     if (!a) return;
@@ -74,13 +112,21 @@ export function JobsScreen({ openId, onOpen, onLibrary, prefill }: { openId: str
           const problem = pasteProblem(text);
           if (problem) return setNote(problem);
           setText("");
-          onOpen(startOpportunity(text.trim()));
+          setNote("");
+          setCame(null);
+          setWaiting(null);
+          onOpen(startOpportunity(text.trim(), came?.job));
         }}
       >
         <label htmlFor="ev-paste">Paste a job posting</label>
-        <textarea id="ev-paste" value={text} rows={5} placeholder="The whole posting: title, company, what they're looking for." onChange={(e) => (setText(e.target.value), setNote(""))} />
+        <textarea id="ev-paste" value={text} rows={5} placeholder="The whole posting: title, company, what they're looking for." onChange={(e) => type(e.target.value)} />
         <div className="paste__foot">
           <p role="status">{note || "Or press Open in Elevé on a posting in Borderless."}</p>
+          {waiting && (
+            <button className="btn" type="button" onClick={() => take(waiting)}>
+              Use the new one
+            </button>
+          )}
           <button className="btn btn--primary" type="submit">
             Read posting
           </button>
@@ -141,6 +187,7 @@ function Highlight({ text }: { text: Segment[] }) {
 
 export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }: { app: Application | null; packet: Packet; onContinue: () => void; onBack: () => void; onLibrary: () => void }) {
   const empty = useCareer((s) => isLibraryEmpty(s.library));
+  const [editing, setEditing] = useState(false);
   const g = packet.generated;
   const view = useMemo(() => (app ? opportunityView(app, g) : null), [app?.job.posting, app?.job.title, app?.job.company, app?.job.url, app?.ignored, g]); // eslint-disable-line react-hooks/exhaustive-deps
   const back = (
@@ -182,13 +229,16 @@ export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }
         {back}
         {view.company && <p className="opp__company">{view.company}</p>}
         <h1>{view.title}</h1>
-        {view.url && (
-          <p className="opp__link">
+        <p className="opp__link">
+          {view.url && (
             <a href={view.url} target="_blank" rel="noopener noreferrer">
               The original posting
             </a>
-          </p>
-        )}
+          )}
+          <button type="button" className="btn btn--quiet" onClick={() => setEditing(true)}>
+            Edit the details
+          </button>
+        </p>
         {view.doing.length > 0 && (
           <section>
             <h2>What you&apos;ll do</h2>
@@ -268,6 +318,19 @@ export function OpportunityScreen({ app, packet, onContinue, onBack, onLibrary }
           </>
         )}
       </aside>
+      {editing && (
+        <FormDialog
+          {...detailsForm(app)}
+          onClose={() => setEditing(false)}
+          onSubmit={(values) => {
+            const now = useApplications.getState().apps.find((a) => a.id === app.id) ?? app;
+            const r = saveDetails(now, values);
+            if (!r.ok) return r.problem;
+            useApplications.getState().update(app.id, () => r.app);
+            setEditing(false);
+          }}
+        />
+      )}
     </div>
   );
 }

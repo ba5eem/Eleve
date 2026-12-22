@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addLibraryLine, backupFile, editLibraryLine, importLibrary, libraryAction, libraryFilters, libraryMenu, libraryView, readResumeText, restoreFile, saveLibraryForm } from "../src/app-state/library.ts";
+import { addLibraryLine, backupFile, editLibraryLine, importLibrary, libraryAction, libraryFilters, libraryMenu, libraryView, markReviewed, readResumeText, restoreFile, saveLibraryForm, undoRestoredApps } from "../src/app-state/library.ts";
 import { sampleResume } from "../src/lib/sample.ts";
 import { toPlainText } from "../src/lib/export/text.ts";
-import { emptyLibrary } from "../src/lib/engine/career.ts";
+import { emptyLibrary, usableLibrary } from "../src/lib/engine/career.ts";
 import { createApplication } from "../src/lib/engine/application.ts";
 
 function withRole() {
@@ -85,4 +85,33 @@ test("a resume whose bullet marks were lost (PDF, Word) still reads its lines as
   const r = readResumeText(text);
   assert.ok(r.library);
   assert.deepEqual(r.library.roles.map((x) => [x.company, x.achievements.length]), [["Northwind Analytics", 2], ["Bluefin Labs", 1]]);
+});
+
+test("lines read from a resume wait for review, and don't hold back what's already in use (#159)", () => {
+  const r = readResumeText(toPlainText(sampleResume()));
+  assert.ok(r.library);
+  assert.deepEqual(Object.keys(r.preview.statuses), ["review"]);
+  const v = libraryView(r.library);
+  assert.ok([...v.roles.flatMap((g) => g.lines), ...v.summaries, ...v.headlines, ...v.skills].every((x) => x.status === "review"));
+  assert.equal(usableLibrary(r.library).roles.flatMap((x) => x.achievements).length, 0, "nothing goes on a resume yet");
+
+  const skill = r.library.skills[0];
+  const mine = { ...emptyLibrary(), skills: [skill] };
+  const o = importLibrary({ ...mine, headlines: [{ id: "h", text: "Engineer", label: "" }] } as ReturnType<typeof emptyLibrary>, r.library);
+  assert.ok(o.kind === "commit");
+  const after = libraryView(o.library);
+  assert.equal(after.skills.find((k) => k.name === skill)?.status, "ready", "a skill already here keeps its status");
+
+  const all = markReviewed(o.library);
+  assert.ok(all.kind === "commit");
+  assert.equal(libraryFilters(libraryView(all.library)).find((f) => f.id === "review")?.n, 0);
+  assert.equal(markReviewed(all.library).kind, "none");
+});
+
+test("undoing a restore puts the opportunities back too, except ones changed since (#194)", () => {
+  const app = (id: string, updatedAt: number, title = id) => ({ ...createApplication("A posting that is long enough to be read as one.", id), updatedAt, job: { posting: "", title, company: "", url: "" } });
+  const before = [app("mine", 1), app("old", 1, "before")];
+  const restored = [app("old", 5, "from the backup"), app("new", 5), app("edited", 5)];
+  const now = [app("later", 9), { ...app("edited", 8) }, restored[1], restored[0], before[0]];
+  assert.deepEqual(undoRestoredApps(now, before, restored).map((a) => [a.id, a.job.title]), [["later", "later"], ["edited", "edited"], ["old", "before"], ["mine", "mine"]]);
 });

@@ -7,7 +7,7 @@ import type { MenuSection } from "./doc-menu";
 
 export { docMenu, type MenuEntry, type MenuSection } from "./doc-menu";
 
-function useMenuKeys(ref: React.RefObject<HTMLElement | null>, onCloseProp: (focus: boolean) => void) {
+function useMenuKeys(ref: React.RefObject<HTMLElement | null>, onCloseProp: (focus: boolean) => void, modal = false) {
   const closeRef = useRef(onCloseProp);
   closeRef.current = onCloseProp;
   useEffect(() => {
@@ -35,7 +35,12 @@ function useMenuKeys(ref: React.RefObject<HTMLElement | null>, onCloseProp: (foc
         e.preventDefault();
         onClose(true);
       } else if (e.key === "Tab") {
-        onClose(false);
+        // A sheet covers the page: Tab stays in it, between its options and Cancel.
+        if (!modal) return onClose(false);
+        e.preventDefault();
+        const cancel = root.querySelector<HTMLElement>("[data-cancel]");
+        if (document.activeElement === cancel) items()[0]?.focus();
+        else cancel?.focus();
       }
     };
     const onDown = (e: PointerEvent) => {
@@ -47,7 +52,7 @@ function useMenuKeys(ref: React.RefObject<HTMLElement | null>, onCloseProp: (foc
       root.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [ref]);
+  }, [ref, modal]);
 }
 
 function MenuItems({ sections, onAction }: { sections: MenuSection[]; onAction: (a: string) => void }) {
@@ -94,7 +99,7 @@ export function ItemMenu({
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   useLayoutEffect(() => {
     const place = () => {
-      const item = stage?.querySelector<HTMLElement>(`[data-item="${id}"]`);
+      const item = stage?.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`);
       if (!item || !stage) return;
       const s = stage.getBoundingClientRect();
       const r = item.getBoundingClientRect();
@@ -126,17 +131,17 @@ export function ItemMenu({
 
 export function ItemSheet({ quote, label, sections, onAction, onClose }: { quote: string; label: string; sections: MenuSection[]; onAction: (a: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useMenuKeys(ref, () => onClose());
+  useMenuKeys(ref, () => onClose(), true);
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div ref={ref} className="sheet menu-sheet" role="menu" aria-label={label}>
+      <div ref={ref} className="sheet menu-sheet" role="dialog" aria-modal="true" aria-label={label}>
         <div className="sheet__grip" aria-hidden="true" />
         <div className="sheet__quote">{quote}</div>
-        <div className="menu" style={{ position: "static", width: "auto", boxShadow: "none", border: 0, padding: 0, animation: "none" }}>
+        <div className="menu" role="menu" aria-label={label} style={{ position: "static", width: "auto", boxShadow: "none", border: 0, padding: 0, animation: "none" }}>
           <MenuItems sections={sections} onAction={onAction} />
         </div>
-        <button className="btn btn--block" style={{ marginTop: "var(--space-xs)" }} onClick={onClose}>
+        <button data-cancel className="btn btn--block" style={{ marginTop: "var(--space-xs)" }} onClick={onClose}>
           Cancel
         </button>
       </div>

@@ -80,3 +80,23 @@ test("an old build's cache is replaced by the new one, and only Elevé's caches 
   assert.equal(keys.filter((k) => k.startsWith("eleve-")).length, 1);
   await context.close();
 });
+
+test("a tab still open on the last build can load that build's files after a deploy (#189)", async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${BASE}/robots.txt`);
+  await page.evaluate(async () => {
+    const old = await caches.open("eleve-oldbuild");
+    await old.put("/_next/static/chunks/old-export.js", new Response("export const build = 'old'", { headers: { "content-type": "text/javascript" } }));
+    await old.put("/generate-worker.js", new Response("old worker"));
+  });
+  await page.goto(`${BASE}/`);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true }));
+  });
+  await page.waitForFunction(async () => !(await caches.keys()).includes("eleve-oldbuild"));
+  assert.match(await page.evaluate(() => fetch("/_next/static/chunks/old-export.js").then((r) => r.text())), /old/);
+  assert.notEqual(await page.evaluate(() => fetch("/generate-worker.js").then((r) => r.text())), "old worker", "files that keep their name never come from an older build");
+  await context.close();
+});

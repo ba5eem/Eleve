@@ -98,6 +98,13 @@ test("a resume imported from a file fills the library", async () => {
   await page.getByRole("dialog").locator(".counts").waitFor();
   await page.getByRole("dialog").getByRole("button", { name: "Import", exact: true }).click();
   await page.getByText("Built weekly Power BI dashboards used by 40 managers to track on-time delivery").waitFor();
+  // Read from a file, so it waits for its owner's check before it's used (#159).
+  assert.equal(await page.locator(".lib-line .tag--good").count(), 0);
+  await page.getByRole("radio", { name: /Needs review/ }).click();
+  await page.getByRole("button", { name: "Mark all ready" }).click();
+  await page.getByText(/items marked ready/).waitFor();
+  await page.getByRole("radio", { name: /^All/ }).click();
+  assert.equal(await page.locator(".lib-line .tag--warn", { hasText: "Needs review" }).count(), 0);
   assert.deepEqual(page.errors, []);
 });
 

@@ -115,7 +115,8 @@ const idbGet = (name: string) =>
 
 const idbPut = (name: string, value: string) => transact<void>("readwrite", (s, done) => (s.put(value, name).onsuccess = () => done()));
 
-function safeLocal(): Storage | null {
+/** localStorage, or null when the browser blocks it (reading the property itself can throw). */
+export function safeLocal(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
   } catch {
@@ -472,7 +473,6 @@ export function revisionedStorage<S>(version: number): PersistStorage<S> {
 /** Wait for every queued save to finish (used before erasing and in tests). */
 export async function settle(): Promise<void> {
   await Promise.all([...keys.keys()].map((n) => flush(n)));
-  await Promise.all([...rawWrites]);
 }
 
 /**
@@ -521,53 +521,17 @@ export async function eraseKeys(only?: string[]): Promise<boolean> {
   return ok;
 }
 
-/** Raw writes still in flight, drained by `settle()` so an erase can't be overtaken by one. */
-const rawWrites = new Set<Promise<unknown>>();
-
-/**
- * Write a plain value outside the revisioned stores (snapshots). IndexedDB
- * when available, localStorage otherwise. Returns false if it couldn't be saved.
- * Like the stores, it refuses to write when this tab is out of date: a store
- * is in conflict or newer, or the data was erased (the generation changed)
- * since this tab read it.
- */
-export function writeRaw(name: string, value: string): Promise<boolean> {
-  return trackWrite(writeRawNow(name, value));
-}
-
-/** Make `settle()` (and so an erase) wait for `p`, e.g. a snapshot being prepared. */
-export function trackWrite<T>(p: Promise<T>): Promise<T> {
-  rawWrites.add(p);
-  const done = () => rawWrites.delete(p);
-  p.then(done, done);
-  return p;
-}
-
-async function writeRawNow(name: string, value: string): Promise<boolean> {
-  const loaded = [...keys.values()].filter((k) => k.rev != null);
-  if (loaded.some((k) => k.health === "conflict" || k.health === "newer")) return false;
-  const known = loaded.length ? loaded[0].generation : undefined;
-  const current = (epoch: string | null) => known === undefined || epoch === known;
-  if (hasIdb()) {
-    try {
-      return await transact<boolean>("readwrite", (s, done) => {
-        const epoch = s.get(GENERATION);
-        epoch.onsuccess = () => {
-          if (!current((epoch.result as string | undefined) ?? null)) return done(false);
-          s.put(value, name).onsuccess = () => done(true);
-        };
-      });
-    } catch {
-      // fall through to localStorage
-    }
+/** Drop a record nothing reads any more, without the erase signal that stops other tabs. Best effort. */
+export async function dropRaw(name: string): Promise<void> {
+  try {
+    if (hasIdb() && (await idbGet(name)) != null) await transact<void>("readwrite", (s, done) => (s.delete(name).onsuccess = () => done()));
+  } catch {
+    // still listed for Erase everything
   }
   try {
-    const ls = safeLocal();
-    if (!ls || !current(ls.getItem(GENERATION))) return false;
-    ls.setItem(name, value);
-    return true;
+    safeLocal()?.removeItem(name);
   } catch {
-    return false;
+    // as above
   }
 }
 

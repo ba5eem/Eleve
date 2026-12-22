@@ -4,6 +4,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { create } from "zustand";
 import type { AdminState, ModelChoice } from "@/ui/AdminPanel";
 import type { Doc } from "@/ui/doc";
+import { safeLocal } from "@/lib/idb-storage";
 import type { ReviewNote } from "@/ui/scan";
 import { problemMessage, type ProblemKind } from "./review";
 import { newRecord, open, OWNER_KEY, parseReview, readRecord, REVIEW_SYSTEM, reviewLines, reviewPrompt, seal, unlock, UnreadableReply, type OwnerRecord, type ReviewKind } from "./owner-core";
@@ -32,11 +33,22 @@ interface OwnerStore {
   loadModels: (key: string | null) => Promise<{ models: ModelChoice[] } | { error: string }>;
   saveKey: (key: string | null, model: ModelChoice, remember: boolean) => Promise<string | null>;
   signOut: () => void;
-  forget: () => void;
+  /** Remove the sign-in and any saved key. False when the record is still there. */
+  forget: () => boolean;
 }
 
-const readStored = () => (typeof localStorage === "undefined" ? null : readRecord(localStorage.getItem(OWNER_KEY)));
-const write = (r: OwnerRecord) => localStorage.setItem(OWNER_KEY, JSON.stringify(r));
+const readStored = () => readRecord(safeLocal()?.getItem(OWNER_KEY) ?? null);
+/** Save the record. False when the browser blocks storage or it's full. */
+const write = (r: OwnerRecord): boolean => {
+  try {
+    const ls = safeLocal();
+    ls?.setItem(OWNER_KEY, JSON.stringify(r));
+    return !!ls;
+  } catch {
+    return false;
+  }
+};
+const CANT_SAVE = "This browser isn't letting Elevé save the sign-in. Allow site data for this site, or make some space, then try again.";
 const stateOf = (s: Session): AdminState => ({ kind: "open", email: s.email, key: s.apiKey ? { end: s.apiKey.slice(-4), remembered: s.remembered } : null, model: s.model });
 
 // The SDK is loaded only when the owner talks to Anthropic, so nobody else downloads it.
@@ -73,7 +85,7 @@ export const useOwner = create<OwnerStore>((set, get) => ({
   },
   setUp: async (email, passphrase) => {
     const { record, key } = await newRecord(email, passphrase);
-    write(record);
+    if (!write(record)) return CANT_SAVE;
     const session: Session = { email: record.email, crypto: key, apiKey: null, remembered: false, model: null };
     set({ session, state: stateOf(session) });
     return null;
@@ -108,7 +120,7 @@ export const useOwner = create<OwnerStore>((set, get) => ({
     const apiKey = key?.trim() || s.apiKey;
     if (!apiKey) return "Paste your API key first.";
     const next: OwnerRecord = { ...r, model, key: remember ? await seal(s.crypto, apiKey) : undefined };
-    write(next);
+    if (!write(next)) return CANT_SAVE;
     const session: Session = { ...s, apiKey, remembered: remember, model };
     set({ session, state: stateOf(session) });
     return null;
@@ -118,8 +130,14 @@ export const useOwner = create<OwnerStore>((set, get) => ({
     set({ session: null, state: s ? { kind: "locked", email: s.email } : { kind: "setup" } });
   },
   forget: () => {
-    localStorage.removeItem(OWNER_KEY);
+    let gone = true;
+    try {
+      safeLocal()?.removeItem(OWNER_KEY);
+    } catch {
+      gone = false;
+    }
     set({ session: null, state: { kind: "setup" } });
+    return gone;
   },
 }));
 

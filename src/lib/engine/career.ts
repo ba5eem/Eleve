@@ -480,10 +480,12 @@ export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { 
   addAchievements(lib.loose, incoming.loose);
 
   const before = lib.skills.length;
+  const had = new Set(lib.skills.map((s) => s.toLowerCase()));
   lib.skills = uniqueSkills([...lib.skills, ...incoming.skills]);
   report.skillsAdded = lib.skills.length - before;
   for (const [k, tags] of Object.entries(incoming.skillTags ?? {})) {
-    const merged = uniqueSkills([...(lib.skillTags?.[k] ?? []), ...tags]);
+    // A skill already here keeps its status: importing a resume must not hold back one that's in use.
+    const merged = uniqueSkills([...(lib.skillTags?.[k] ?? []), ...(had.has(k) ? tags.filter((t) => !isStatusTag(t)) : tags)]);
     if (merged.length) lib.skillTags = { ...lib.skillTags, [k]: merged };
   }
 

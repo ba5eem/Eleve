@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useModal } from "./modal";
 
 /** What the import found, before anything is saved. */
 export interface ImportPreview {
@@ -62,15 +63,7 @@ export function ImportPanel({
   const [over, setOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>("button")?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useModal(ref, onClose, ".drop button");
 
   const take = async (f: File | undefined) => {
     if (!f) return;
@@ -91,7 +84,7 @@ export function ImportPanel({
       <div className="scrim" onClick={onClose} />
       <div ref={ref} className="dialog" role="dialog" aria-modal="true" aria-labelledby="ev-import-title">
         <div className="replace__head">
-          <h2 id="ev-import-title">{COPY[kind].title}</h2>
+          <h2 id="ev-import-title" tabIndex={-1}>{COPY[kind].title}</h2>
           <button className="btn btn--quiet" onClick={onClose}>
             Close
           </button>
@@ -117,7 +110,11 @@ export function ImportPanel({
                   {busy ? "Reading…" : COPY[kind].choose}
                 </button>
                 <span className="drop__hint">or drop it here</span>
-                <input ref={inputRef} type="file" accept={COPY[kind].accept} hidden onChange={(e) => take(e.target.files?.[0])} />
+                <input ref={inputRef} type="file" accept={COPY[kind].accept} hidden onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    void take(f);
+                  }} />
               </div>
             </>
           ) : !p.ok ? (

@@ -11,6 +11,8 @@ import type { Doc } from "@/ui/doc";
 import type { DownloadFormat, ScanResult } from "@/ui/scan";
 // Downloads load their PDF and Word code on first use.
 const exporter = () => import("@/app-state/export");
+/** Said when that code can't be loaded: a deploy replaced it while this tab was open, or there's no connection. */
+const NOT_LOADED = "Part of Elevé couldn't be loaded, so nothing was downloaded. Reload the page and try again. Your changes are saved.";
 import { useApplications, useCareer } from "@/app-state/store";
 import { docPage, movedMessage, saveDoc, scanDoc, startDoc, type DocPage } from "@/app-state/documents";
 
@@ -31,7 +33,8 @@ export interface Packet {
 
 export function usePacket(app: Application | null): Packet {
   const library = useCareer((s) => s.library);
-  const [state, setState] = useState<Packet>({ generated: null, busy: false, error: null, seq: 0 });
+  // `for` is the opportunity the pick was made for: one made for another is never shown.
+  const [state, setState] = useState<Packet & { for?: string }>({ generated: null, busy: false, error: null, seq: 0 });
   const id = app?.id;
   const posting = app?.job.posting;
   const title = app?.job.title;
@@ -39,19 +42,20 @@ export function usePacket(app: Application | null): Packet {
   const url = app?.job.url;
   const ignored = app?.ignored;
   useEffect(() => {
-    if (!id || !posting) return setState((s) => ({ ...s, generated: null, busy: false }));
+    if (!id || !posting) return setState((s) => ({ ...s, for: id, generated: null, busy: false, error: null }));
     let live = true;
-    setState((s) => ({ ...s, busy: true, error: null }));
+    setState((s) => ({ ...s, for: id, generated: s.for === id ? s.generated : null, busy: true, error: null }));
     generatePacket(posting, library, { id, title, company, url, ignored })
       .then((out) => {
-        if (live && out) setState((s) => ({ generated: out.result, busy: false, error: null, seq: s.seq + 1 }));
+        if (live && out) setState((s) => ({ for: id, generated: out.result, busy: false, error: null, seq: s.seq + 1 }));
       })
-      .catch(() => live && setState((s) => ({ ...s, busy: false, error: "Elevé couldn't read this posting. Try pasting it again." })));
+      .catch(() => live && setState((s) => ({ ...s, for: id, generated: null, busy: false, error: "Elevé couldn't read this posting. Try pasting it again." })));
     return () => {
       live = false;
     };
   }, [id, posting, title, company, url, ignored, library]);
-  return state;
+  // Before the effect above has run for a newly opened opportunity, the state is still the last one's.
+  return state.for === id ? state : { generated: null, busy: true, error: null, seq: state.seq };
 }
 
 const FORMATS: DownloadFormat[] = ["docx", "txt"];
@@ -149,7 +153,7 @@ function ResumeEditor({ app, generated, active, onDragging }: { app: Application
       movedMessage={(d, g, i, n) => movedMessage("resume", d, g, i, n)}
       renderBody={(d, item) => <ResumeBody doc={d} page={page} renderItem={item} />}
       formats={FORMATS}
-      onDownload={(format) => exporter().then((x) => x.downloadResumeAs(format, latest(app.id) ?? app, generated, useCareer.getState().library))}
+      onDownload={(format) => exporter().then((x) => x.downloadResumeAs(format, latest(app.id) ?? app, generated, useCareer.getState().library), () => NOT_LOADED)}
       active={active}
       onDragging={onDragging}
       onChange={onChange}
@@ -287,7 +291,7 @@ function LetterEditor({ app, generated, active, onDragging }: { app: Application
         );
       }}
       formats={FORMATS}
-      onDownload={(format) => exporter().then((x) => x.downloadLetterAs(format, latest(app.id) ?? app, generated, useCareer.getState().library))}
+      onDownload={(format) => exporter().then((x) => x.downloadLetterAs(format, latest(app.id) ?? app, generated, useCareer.getState().library), () => NOT_LOADED)}
       active={active}
       onDragging={onDragging}
       onChange={onChange}

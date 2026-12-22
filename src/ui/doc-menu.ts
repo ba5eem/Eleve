@@ -24,7 +24,8 @@ export function docMenu(doc: Doc, id: string, alts: Alts): MenuSection[] {
     { action: "edit", label: "Edit" },
     { action: "replace", label: options.length ? `Replace from library` : "Nothing in your library to swap in", hint: options.length ? String(options.length) : undefined, disabled: !options.length },
   ];
-  if (!at) return [{ entries: main }];
+  // The summary and the skills don't move, but they can be taken off.
+  if (!at) return [{ entries: main }, { entries: [{ action: "remove", label: "Remove", danger: true, disabled: !doc.singles[id] }] }];
   const last = doc.groups.length - 1;
   const groupLen = doc.groups[at.group].bullets.length;
   main.push(

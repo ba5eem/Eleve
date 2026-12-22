@@ -33,7 +33,7 @@ export function fromShare(params: { title?: string | null; text?: string | null;
   const words = posting.split(/\s+/).filter(Boolean).length;
   const note =
     words >= 15
-      ? "Shared from another app. Check it's the whole posting, then generate."
+      ? "Shared from another app. Check it's the whole posting, then press Read posting."
       : url
         ? "Only a link came through. Elevé doesn't open web pages: open the posting, copy its text and paste it here. The link is kept for reference."
         : "Shared from another app, but it's short. Paste the full posting if you have it.";
@@ -43,7 +43,7 @@ export function fromShare(params: { title?: string | null; text?: string | null;
 /** A posting read from a file the user opened with Elevé. */
 export function fromFile(name: string, text: string): Incoming {
   const posting = text.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  return { posting, url: "", note: posting ? `Read from ${name}. Check it's the job posting, then generate.` : `${name} had no text Elevé could read.` };
+  return { posting, url: "", note: posting ? `Read from ${name}. Check it's the job posting, then press Read posting.` : `${name} had no text Elevé could read.` };
 }
 
 export interface LinkedPosting {
@@ -80,7 +80,7 @@ export function linkedToIncoming(job: LinkedPosting): Incoming {
   const words = posting.split(/\s+/).filter(Boolean).length;
   const note =
     words >= 15
-      ? "Opened from Borderless. Check it's the whole posting, then generate."
+      ? "Opened from Borderless. Check it's the whole posting, then press Read posting."
       : job.url
         ? "Only the job title came through. Open the posting, copy its text and paste it here. The link is kept for reference."
         : "Opened from Borderless, but it's short. Paste the full posting if you have it.";

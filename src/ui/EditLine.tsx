@@ -31,6 +31,8 @@ export function EditLine({ id, text, bullet, onSave, onCancel }: { id: string; t
           fit();
         }}
         onKeyDown={(e) => {
+          // Enter and Escape belong to the input method while it's composing (Japanese, Chinese, Korean).
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             onSave(value);

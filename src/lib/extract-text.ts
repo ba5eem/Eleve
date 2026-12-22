@@ -26,6 +26,15 @@ export class ExtractError extends Error {
   }
 }
 
+/** What to say when a file couldn't be read. The PDF and Word readers' own errors mean nothing to the person who chose the file. */
+export function readProblem(e: unknown): string {
+  if (e instanceof ExtractError) return e.message;
+  const name = e && typeof e === "object" && "name" in e ? String(e.name) : "";
+  if (name === "PasswordException") return "The PDF has a password. Save a copy without one and try again.";
+  if (name === "ChunkLoadError") return "Elevé was updated since you opened it. Reload the page and try again.";
+  return "The file may be damaged, or not the kind its name says. Open it, save it again as a PDF or Word file, and try that copy.";
+}
+
 const mb = (n: number) => `${Math.round(n / (1024 * 1024))} MB`;
 
 function checkCancelled(signal?: AbortSignal) {

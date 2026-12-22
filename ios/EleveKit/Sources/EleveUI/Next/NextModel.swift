@@ -103,6 +103,8 @@ public final class NextModel {
     public private(set) var busy = false
     public private(set) var error: String?
     public var toast: Toast?
+    /// What's typed or pasted in the posting box, until it's read.
+    public var pasteText = ""
 
     private static let openKey = "eleve.next.open"
     private var generation = 0
@@ -114,7 +116,10 @@ public final class NextModel {
         letter = DocumentModel(kind: .letter, store: store)
         owner = OwnerModel(store: store)
         openID = UserDefaults.standard.string(forKey: Self.openKey)
-        library.onErased = { [weak self] in self?.owner.forget() }
+        library.onErased = { [weak self] in
+            self?.pasteText = ""
+            return self?.owner.forget() ?? false
+        }
         library.onToast = { [weak self] text, undo in self?.toast = .changed(text, undo: undo) }
         for doc in [resume, letter] {
             let kind = doc.kind
@@ -128,8 +133,7 @@ public final class NextModel {
 
     /// Read the list and the library again, after anything changed.
     public func refresh() async {
-        let list = RawJSON("[" + store.applications.map(\.raw.text).joined(separator: ",") + "]")
-        saved = (try? await store.engine.call("savedList", [.raw(list)], as: [NextSavedItem].self)) ?? []
+        saved = (try? await store.engine.call("savedList", [.raw(store.applicationList)], as: [NextSavedItem].self)) ?? []
         libraryEmpty = (try? await store.engine.call("isLibraryEmpty", [.raw(store.library)], as: Bool.self)) ?? true
         if openID != nil, openApp == nil { setOpen(nil) }
         await syncDocuments()
@@ -162,14 +166,40 @@ public final class NextModel {
         (try? await store.engine.call("pasteProblem", [.value(text)], as: String?.self)) ?? nil
     }
 
-    /// Read a pasted posting (or open the saved one with the same text) and show it.
+    /// Read a pasted posting (or open the saved one with the same text) and show it. If it can't be saved, the box keeps it.
     public func start(posting: String, url: String = "", title: String = "", company: String = "") async {
         do {
             let id = try await store.startOpportunity(posting: posting.trimmingCharacters(in: .whitespacesAndNewlines), url: url, title: title, company: company)
+            pasteText = ""
             await refresh()
             await open(id)
         } catch {
             toast = .note("Elevé couldn't save this posting. Try again.")
+        }
+    }
+
+    private struct SavedDetails: Decodable { let ok: Bool; let message: String?; let problem: String? }
+
+    /// The form to correct the open opportunity's title, company and link (`detailsForm`).
+    public func detailsForm() async -> EvFormSpec? {
+        guard let app = openApp else { return nil }
+        return try? await store.engine.call("detailsForm", [.raw(app.raw)], as: EvFormSpec.self)
+    }
+
+    /// Save that form and pick again with the new details, or return why it can't be saved.
+    public func saveDetails(_ values: [String: String]) async -> String? {
+        guard let app = openApp else { return nil }
+        do {
+            let out = try await store.engine.call("saveDetails", [.raw(app.raw), .value(values)])
+            let r = try out.decode(SavedDetails.self)
+            guard r.ok else { return r.problem ?? "Check these details." }
+            try await store.putApplication(try await store.engine.call("__pick", [.raw(out), "app"]))
+            await refresh()
+            await pick()
+            toast = .note(r.message ?? "Details saved.")
+            return nil
+        } catch {
+            return "Elevé couldn't save these details. Try again."
         }
     }
 
@@ -222,7 +252,11 @@ public final class NextModel {
     public func undoRemove() async {
         guard case .removed(_, let raw) = toast else { return }
         toast = nil
-        try? await store.putApplication(raw)
+        do {
+            try await store.putApplication(raw)
+        } catch {
+            toast = .note("Elevé couldn't put it back.")
+        }
         await refresh()
     }
 }

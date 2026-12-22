@@ -5,6 +5,7 @@ import { createApplication } from "../src/lib/engine/application.ts";
 import { generate } from "../src/lib/engine/generate.ts";
 import { sampleLibrary, PLATFORM_POSTING } from "../src/lib/engine/samples.ts";
 import { textOf, type Doc } from "../src/ui/doc.ts";
+import { docMenu } from "../src/ui/doc-menu.ts";
 
 const lib = sampleLibrary();
 const app = createApplication(PLATFORM_POSTING, "doc-app");
@@ -42,13 +43,15 @@ test("dropping a line where it already is changes nothing", () => {
   assert.equal(dropItem("resume", doc, doc.groups[gi].bullets[0].id, gi, 0).kind, "none");
 });
 
-test("edits are tidied, and an empty or unchanged one changes nothing", () => {
+test("edits are tidied, and an unchanged one changes nothing", () => {
   const doc = startDoc("letter", app, g);
   const p = doc.groups[0].bullets[0];
   const edited = commitOf(editItem("letter", doc, p.id, "  Hello   there. "));
   assert.equal(textOf(edited.doc, p.id), "Hello there.");
   assert.equal(edited.message, "Paragraph edited.");
-  assert.equal(editItem("letter", doc, p.id, "   ").kind, "none");
+  const emptied = commitOf(editItem("letter", doc, p.id, "   "));
+  assert.equal(emptied.message, "Paragraph removed.", "clearing a line's text takes it off, with Undo");
+  assert.ok(!emptied.doc.groups[0].bullets.some((b) => b.id === p.id));
   assert.equal(editItem("letter", doc, p.id, p.text).kind, "none");
   assert.equal(commitOf(replaceItem("letter", doc, p.id, "Another.")).message, "Paragraph replaced from your library.");
 });
@@ -103,4 +106,20 @@ test("the scan card follows the document: stale after a change, the changed line
     assert.deepEqual(card.notes[flagged.id], { text: "Changed since the scan. Re-scan to check it.", stale: true });
     assert.ok(!card.open.some((o) => o.id === flagged.id));
   }
+});
+
+test("the summary and skills can be taken off a resume, and a wording says where it came from (#196)", () => {
+  const doc = startDoc("resume", app, g);
+  const off = commitOf(itemAction("resume", doc, "summary", "remove"));
+  assert.equal(off.message, "Summary removed.");
+  assert.equal(off.doc.singles.summary, "");
+  assert.equal(itemAction("resume", off.doc, "summary", "remove").kind, "none");
+  const saved = saveDoc("resume", app, g, off.doc);
+  const out = exportDoc("resume", saved, g, lib);
+  assert.ok(out.ok && !out.resume.basics.summary);
+  const menu = (d: typeof doc) => docMenu(d, "skills", {}).flatMap((s) => s.entries).find((e) => e.action === "remove");
+  assert.equal(menu(doc)?.disabled, false);
+  assert.equal(menu(commitOf(editItem("resume", doc, "skills", "")).doc)?.disabled, true);
+  assert.equal(commitOf(replaceItem("resume", doc, "summary", "New words.", "Claude")).message, "Summary replaced with Claude's wording.");
+  assert.equal(commitOf(replaceItem("resume", doc, "summary", "New words.", "Your summaries")).message, "Summary replaced from your library.");
 });

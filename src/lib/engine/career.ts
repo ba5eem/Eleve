@@ -265,6 +265,12 @@ export function isLibraryEmpty(lib: CareerLibrary): boolean {
   return !lib.roles.length && !lib.projects.length && !lib.loose.length && !lib.skills.length && !lib.summaries.length;
 }
 
+/** Nothing at all in it, not even a name: `isLibraryEmpty` only asks whether there's anything to build a resume from. */
+export function holdsNothing(lib: CareerLibrary): boolean {
+  const { name, email, phone, location, links } = lib.profile;
+  return isLibraryEmpty(lib) && !lib.headlines.length && !lib.letterParagraphs?.length && !lib.credentials.length && ![name, email, phone, location, ...links].some((x) => x.trim());
+}
+
 export function librarySize(lib: CareerLibrary) {
   return {
     roles: lib.roles.length,
@@ -480,10 +486,12 @@ export function mergeLibraries(base: CareerLibrary, incoming: CareerLibrary): { 
   addAchievements(lib.loose, incoming.loose);
 
   const before = lib.skills.length;
+  const had = new Set(lib.skills.map((s) => s.toLowerCase()));
   lib.skills = uniqueSkills([...lib.skills, ...incoming.skills]);
   report.skillsAdded = lib.skills.length - before;
   for (const [k, tags] of Object.entries(incoming.skillTags ?? {})) {
-    const merged = uniqueSkills([...(lib.skillTags?.[k] ?? []), ...tags]);
+    // A skill already here keeps its status: importing a resume must not hold back one that's in use.
+    const merged = uniqueSkills([...(lib.skillTags?.[k] ?? []), ...(had.has(k) ? tags.filter((t) => !isStatusTag(t)) : tags)]);
     if (merged.length) lib.skillTags = { ...lib.skillTags, [k]: merged };
   }
 

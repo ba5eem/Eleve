@@ -19,5 +19,6 @@ let package = Package(
         .target(name: "EleveUI", dependencies: ["EleveCore", "EleveEngine"], resources: [.copy("Resources/InstrumentSans.ttf"), .copy("Resources/OFL-instrumentsans.txt")]),
         .testTarget(name: "EleveEngineTests", dependencies: ["EleveEngine"], resources: [.copy("Golden")]),
         .testTarget(name: "EleveCoreTests", dependencies: ["EleveCore"]),
+        .testTarget(name: "EleveScreenTests", dependencies: ["EleveUI", "EleveCore", "EleveEngine"]),
     ]
 )

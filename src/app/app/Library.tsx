@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Application } from "@/lib/engine/application";
 import type { CareerLibrary } from "@/lib/engine/career";
 import { saveBlob } from "@/lib/export";
 import { FormDialog } from "@/ui/FormDialog";
 import { EditLine } from "@/ui/EditLine";
 import { ImportPanel, type ImportKind } from "@/ui/ImportPanel";
-import { extractText } from "@/lib/extract-text";
+import { extractText, readProblem } from "@/lib/extract-text";
 import { ItemMenu, ItemSheet, MenuButton, type MenuSection } from "@/ui/menus";
 import { useApplications, useCareer, useOpen } from "@/app-state/store";
-import { eraseEverything, useErased } from "@/app-state/erase";
+import { ERASED, ERASE_FAILED, eraseEverything, useErased } from "@/app-state/erase";
 import {
   addLibraryLine,
   addLibrarySkills,
@@ -23,6 +24,7 @@ import {
   libraryForm,
   libraryMenu,
   libraryView,
+  markReviewed,
   menuLabel,
   PART_LABEL,
   readLibraryFile,
@@ -30,6 +32,7 @@ import {
   restoreFile,
   saveLibraryForm,
   STATUS_LABEL,
+  undoRestoredApps,
   type Filter,
   type Form,
   type Line,
@@ -46,17 +49,23 @@ const STATUS_CLS: Record<Status, string> = { ready: "tag tag--good", review: "ta
 const IMPORT_MENU: MenuSection[] = [
   {
     entries: [
-      { action: "resume", label: "A resume (PDF or Word)" },
+      { action: "resume", label: "A resume or cover letter (PDF or Word)" },
       { action: "json", label: "A career library file (JSON)" },
     ],
   },
 ];
 
+/** What Undo goes back to: the library before a change and, after a restore, the opportunities it replaced and added. */
+interface Past {
+  library: CareerLibrary;
+  apps?: { before: Application[]; restored: Application[] };
+}
+
 export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boolean }) {
   const library = useCareer((s) => s.library);
   const replaceLibrary = useCareer((s) => s.replaceLibrary);
   const v = useMemo(() => libraryView(library), [library]);
-  const [history, setHistory] = useState<CareerLibrary[]>([]);
+  const [history, setHistory] = useState<Past[]>([]);
   // Erase everything (here or in Settings) leaves nothing to undo back to.
   const erased = useErased((s) => s.count);
   useEffect(() => setHistory([]), [erased]);
@@ -70,29 +79,34 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
   /** Where a new line is being typed: "role:<id>", "project:<id>", "summary", "headline" or "letter". */
   const [adding, setAdding] = useState<string | null>(null);
   const [skillText, setSkillText] = useState("");
-  const [toast, setToast] = useState<{ text: string; undo: boolean } | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo: boolean; stay?: boolean } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef(history);
   historyRef.current = history;
   const parsed = useRef<CareerLibrary | null>(null);
 
-  const commit = (next: CareerLibrary, text: string) => {
+  const commit = (next: CareerLibrary, text: string, apps?: Past["apps"]) => {
     const cur = useCareer.getState().library;
     if (next === cur) return;
-    setHistory((h) => [...h.slice(-49), cur]);
+    setHistory((h) => [...h.slice(-49), { library: cur, apps }]);
     replaceLibrary(next);
     setToast({ text, undo: true });
   };
   const undo = useCallback(() => {
     const h = historyRef.current;
     if (!h.length) return;
-    replaceLibrary(h[h.length - 1]);
+    const { library: was, apps } = h[h.length - 1];
+    replaceLibrary(was);
+    if (apps) {
+      useApplications.setState((s) => ({ apps: undoRestoredApps(s.apps, apps.before, apps.restored) }));
+      if (!useApplications.getState().apps.some((a) => a.id === useOpen.getState().id)) useOpen.getState().open(null);
+    }
     setHistory(h.slice(0, -1));
     setToast({ text: "Change undone.", undo: false });
   }, [replaceLibrary]);
 
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.stay) return;
     const t = window.setTimeout(() => setToast(null), 6000);
     return () => window.clearTimeout(t);
   }, [toast]);
@@ -134,14 +148,15 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
     setToast({ text: `Backup saved as ${f.name}.`, undo: false });
   };
   const restore = async (file: File) => {
-    const r = restoreFile(useCareer.getState().library, useApplications.getState().apps, await file.text());
+    const before = useApplications.getState().apps;
+    const r = restoreFile(useCareer.getState().library, before, await file.text());
     if (!r.ok) return setToast({ text: r.message, undo: false });
     useApplications.getState().importMany(r.changed);
-    commit(r.library, r.message);
+    commit(r.library, r.message, { before, restored: r.changed });
   };
   const erase = () => {
     setErasing(false);
-    void eraseEverything().then(() => setToast({ text: "Everything on this device is erased.", undo: false }));
+    void eraseEverything().then((ok) => setToast({ text: ok ? ERASED : ERASE_FAILED, undo: false, stay: !ok }), () => setToast({ text: ERASE_FAILED, undo: false, stay: true }));
   };
 
   const show = (s: Status) => filter === "all" || filter === s;
@@ -294,6 +309,14 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
             </button>
           ))}
         </div>
+      )}
+      {filter === "review" && filters.some((f) => f.id === "review" && f.n > 0) && (
+        <p className="lib__reviewed">
+          <span>Check these before Elevé uses them: press one to edit it, or to mark it ready on its own.</span>
+          <button className="btn" onClick={() => apply(markReviewed(useCareer.getState().library))}>
+            Mark all ready
+          </button>
+        </p>
       )}
 
       <section className="lib-section">
@@ -476,7 +499,7 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
         <ImportPanel
           kind={importing}
           read={async (file) => {
-            const r = importing === "resume" ? readResumeText(await extractText(file)) : readLibraryFile(await file.text());
+            const r = importing === "resume" ? readResumeText(await extractText(file).catch((e) => Promise.reject(new Error(readProblem(e))))) : readLibraryFile(await file.text());
             parsed.current = r.library;
             return r.preview;
           }}
@@ -495,6 +518,11 @@ export function LibraryScreen({ active, narrow }: { active: boolean; narrow: boo
       {toast && (
         <div className="toast" role="status">
           <span>{toast.text}</span>
+          {toast.stay && (
+            <button className="btn" onClick={() => (setToast(null), setErasing(true))}>
+              Try again
+            </button>
+          )}
           {toast.undo && history.length > 0 && (
             <button className="btn" onClick={undo}>
               Undo

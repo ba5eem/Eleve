@@ -9,11 +9,12 @@ import {
   sortRoles,
   uniqueSkills,
   type CareerLibrary,
+  type LetterParagraph,
   type Origin,
   type Project,
   type Role,
 } from "./career.ts";
-import { canonicalSkill } from "./skills.ts";
+import { canonicalSkill, skillsIn } from "./skills.ts";
 
 /**
  * Turning existing resumes into a career library.
@@ -266,4 +267,47 @@ export function parseResumeText(raw: string, origin: Origin = "import"): ParseRe
   lib.roles = sortRoles(lib.roles.filter((r) => r.title || r.company || r.achievements.length));
   lib.updatedAt = Date.now();
   return { library: lib, unplaced };
+}
+
+const LETTER_GREETING = /^(dear|hello|hi|greetings|to whom it may concern|to the)\b.{0,80}$/i;
+const LETTER_SIGNOFF = /^(sincerely|(best|kind|warm|kindest|warmest) (regards|wishes)|regards|best|yours (truly|sincerely|faithfully)|sincerely yours|respectfully|cordially|many thanks|thanks|thank you)( yours)?[,.!]?$/i;
+const RESUME_SECTION = /^((professional|work|relevant) )?(experience|employment( history)?|work history|education)\s*:?$/i;
+
+/**
+ * The paragraphs of a cover letter's text, or null when it isn't a letter: a
+ * greeting line, with no resume sections. The address, greeting, sign-off and
+ * name are left out. A PDF gives wrapped lines without gaps, so there a
+ * paragraph ends at a line that stops short after a full stop.
+ */
+export function parseLetterText(raw: string): LetterParagraph[] | null {
+  const lines = raw.replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/\s+/g, " ").trim());
+  if (lines.some((l) => RESUME_SECTION.test(l))) return null;
+  const start = lines.findIndex((l) => LETTER_GREETING.test(l) && l.split(" ").length <= 10 && !/[.?]$/.test(l));
+  if (start < 0) return null;
+  const end = lines.findIndex((l, i) => i > start && LETTER_SIGNOFF.test(l));
+  const body = lines.slice(start + 1, end < 0 ? undefined : end);
+  while (body.length && !body[0]) body.shift();
+  while (body.length && !body[body.length - 1]) body.pop();
+  const gaps = body.includes("");
+  const full = Math.max(0, ...body.map((l) => l.length));
+  const texts: string[] = [];
+  let open = "";
+  for (const l of body) {
+    if (l) open = open ? `${open} ${l}` : l;
+    if (open && (gaps ? !l : /[.!?]["”’)]?$/.test(l) && l.length < full * 0.85)) {
+      texts.push(open);
+      open = "";
+    }
+  }
+  if (open) texts.push(open);
+  // The employer it was written to gives way to the next one's name.
+  const to = lines[start].match(/^dear (?:the )?(.+?)(?:['’]s)? (?:hiring|recruiting|recruitment|talent|people|team)\b/i)?.[1] ?? "";
+  const company = /^(hiring|recruit|talent|mr|ms|mrs|dr|sir|madam|team)/i.test(to) ? "" : to;
+  const named = company && new RegExp(`(?<![\\p{L}\\p{N}])${company.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu");
+  const kept = texts.filter((x) => x.split(" ").length >= 5).map((x) => (named ? x.replace(named, "{company}") : x));
+  if (!kept.length) return null;
+  return kept.map((text, i) => {
+    const part = kept.length === 1 ? "body" : i === 0 ? "opening" : i === kept.length - 1 ? "closing" : "body";
+    return { ...newVariant(text), part, skills: skillsIn(text) };
+  });
 }

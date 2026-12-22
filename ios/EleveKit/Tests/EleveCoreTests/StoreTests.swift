@@ -80,7 +80,7 @@ private func tempDir() -> URL {
         let again = AppStore(directory: dir, legacy: nil)
         await again.load()
         #expect(again.application(id) != nil)
-        let saved = try #require(await FileStore(root: dir).readApplications().first)
+        let saved = try #require(await FileStore(root: dir).readApplications().texts.first)
         #expect(saved.contains("\"rejected\""))
         #expect(!saved.contains("\"closed\""))
         #expect(saved.contains("\"saved\""), "the status log is converted too")
@@ -310,25 +310,121 @@ private func tempDir() -> URL {
         #expect(throws: ResumeText.Failure.tooBig(bytes: ResumeText.maxBytes + 1)) { try ResumeText.extract(from: huge) }
     }
 
-    @Test func snapshotsAreTakenBeforeBigChangesAndErasedWithEverything() async throws {
-        let store = try await sampleStore()
-        let count = { (s: AppStore) async throws -> Int in try await s.engine.call("__length", [.raw(try await s.snapshots())], as: Int.self) }
-        #expect(try await count(store) == 0)
+    @Test func undoingARestorePutsEverythingBack() async throws {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        let mine = try await store.startOpportunity(posting: posting)
+        let empty = store.library
+        let before = store.applicationList
 
-        // Restoring keeps a copy of what was here first.
-        try await store.applyRestore(library: store.library, changed: [])
-        #expect(try await count(store) == 1)
+        let other = try await sampleStore()
+        let came = try await other.startOpportunity(posting: posting + "\n- Go")
+        try await store.applyRestore(library: other.library, changed: other.applications.map(\.raw))
+        #expect(store.applications.count == 2)
 
-        // An empty device has nothing to keep.
-        let empty = AppStore(directory: tempDir(), legacy: nil)
-        await empty.load()
-        try await empty.applyRestore(library: store.library, changed: [])
-        #expect(try await count(empty) == 0)
-        #expect(!empty.librarySummary.isEmpty)
+        try await store.undoRestore(library: empty, before: before, restored: other.applicationList)
+        #expect(store.applications.map(\.id) == [mine])
+        #expect(store.library == empty)
 
-        // Starting fresh removes them with everything else.
+        // One worked on after the restore stays.
+        try await store.applyRestore(library: other.library, changed: other.applications.map(\.raw))
+        let edited = try await store.engine.call("__merge", [.raw(try #require(store.application(came)).raw), .value(["updatedAt": 9_999_999_999_999])])
+        try await store.putApplication(edited)
+        try await store.undoRestore(library: empty, before: before, restored: other.applicationList)
+        #expect(Set(store.applications.map(\.id)) == [mine, came])
+    }
+
+    @Test func aScoreIsSavedOntoTheApplicationAsItIsNow() async throws {
+        let store = AppStore(directory: tempDir(), legacy: nil)
+        await store.load()
+        let id = try await store.startOpportunity(posting: posting)
+        let renamed = try await store.engine.call("__setIn", [.raw(try #require(store.application(id)).raw), .value(["job", "title"]), .value("Edited meanwhile")])
+        try await store.putApplication(renamed)
+        try await store.setInApplication(id, path: ["scans", "resume"], value: 81)
+        let now = try #require(store.application(id))
+        #expect(now.summary.job.title == "Edited meanwhile")
+        #expect(now.raw.text.contains(#""scans":{"resume":81}"#))
+    }
+
+    @Test func copiesFromEarlierVersionsAreRemoved() async throws {
+        let dir = tempDir()
+        let old = dir.appending(path: "snapshots.json")
+        try "[]".write(to: old, atomically: true, encoding: .utf8)
+        await AppStore(directory: dir, legacy: nil).load()
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+    }
+}
+
+@MainActor
+@Suite struct DamagedFileTests {
+    /// A library that isn't text, is cut short, is empty, or is some other JSON never counts as an empty library.
+    @Test(arguments: [Data([0xFF, 0xFE, 0x00, 0xD8]), Data(#"{"version":2,"roles":[{"#.utf8), Data(), Data("[1,2]".utf8)])
+    func aDamagedLibraryIsNeverSavedOver(_ bytes: Data) async throws {
+        let dir = tempDir()
+        let good = AppStore(directory: dir, legacy: nil)
+        await good.load()
+        let id = try await good.startOpportunity(posting: posting)
+        let career = dir.appending(path: "career.json")
+        try bytes.write(to: career)
+
+        let store = AppStore(directory: dir, legacy: nil)
+        await store.load()
+        guard case .failed = store.phase else { Issue.record("loaded a damaged library"); return }
+        #expect(store.damaged?.lastPathComponent == "career.json")
+        await #expect(throws: StoreError.self) { try await store.useSampleLibrary() }
+        #expect(try Data(contentsOf: career) == bytes)
+
+        // Starting without it keeps the file and the opportunities.
+        await store.startWithoutDamagedFile()
+        #expect(store.phase == .ready)
+        #expect(store.damaged == nil)
+        #expect(store.librarySummary.isEmpty)
+        #expect(store.application(id) != nil)
+        let aside = dir.appending(path: "unreadable")
+        let kept = try #require(try FileManager.default.contentsOfDirectory(at: aside, includingPropertiesForKeys: nil).first)
+        #expect(try Data(contentsOf: kept) == bytes)
+
+        // Erase everything takes it too.
         try await store.startFresh()
-        #expect(try await count(store) == 0)
+        #expect(!FileManager.default.fileExists(atPath: aside.path))
+    }
+
+    @Test func applicationsThatCantBeReadAreCountedAndLeftAlone() async throws {
+        let dir = tempDir()
+        let good = AppStore(directory: dir, legacy: nil)
+        await good.load()
+        _ = try await good.startOpportunity(posting: posting)
+        let folder = dir.appending(path: "applications")
+        let names = ["bytes.json": Data([0xFF, 0xD8]), "cut.json": Data(#"{"id":"x""#.utf8)]
+        for (name, data) in names { try data.write(to: folder.appending(path: name)) }
+
+        let store = AppStore(directory: dir, legacy: nil)
+        await store.load()
+        #expect(store.phase == .ready)
+        #expect(store.applications.count == 1)
+        #expect(store.unreadableApplications == 2)
+        for (name, data) in names { #expect(try Data(contentsOf: folder.appending(path: name)) == data) }
+
+        try await store.startFresh()
+        #expect(store.unreadableApplications == 0)
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "bytes.json").path))
+    }
+
+    @Test func aDamagedPendingChangeDoesntLockTheApp() async throws {
+        let dir = tempDir()
+        try "{".write(to: dir.appending(path: "pending-change.json"), atomically: true, encoding: .utf8)
+        let store = AppStore(directory: dir, legacy: nil)
+        await store.load()
+        #expect(store.damaged?.lastPathComponent == "pending-change.json")
+        await store.startWithoutDamagedFile()
+        #expect(store.phase == .ready)
+    }
+
+    @Test func sharedFilesAreRemoved() throws {
+        let url = try SharedFiles.write(Data("x".utf8), name: "a.txt")
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        SharedFiles.clear()
+        #expect(!FileManager.default.fileExists(atPath: SharedFiles.folder.path))
     }
 }
 

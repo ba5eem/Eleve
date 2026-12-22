@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { analyzeText } from "@/lib/ats-text";
-import { extractText } from "@/lib/extract-text";
+import { extractText, readProblem } from "@/lib/extract-text";
 import type { CheckStatus } from "@/lib/ats";
 import { fromLink, type LinkedPosting } from "@/lib/engine/incoming";
 
@@ -36,7 +36,7 @@ export function Scanner() {
     history.replaceState(null, "", window.location.pathname + window.location.search);
   }, []);
 
-  const report = useMemo(() => (text || file ? analyzeText(text, posting, title) : null), [text, file, posting, title]);
+  const report = useMemo(() => (text.trim() ? analyzeText(text, posting, title) : null), [text, posting, title]);
 
   // Only the latest file counts: a slow earlier file is cancelled and its
   // result ignored, so it can't replace the one chosen after it.
@@ -51,11 +51,13 @@ export function Scanner() {
     setFile(f);
     try {
       const extracted = await extractText(f, { signal: job.signal });
-      if (current.current === job) setText(extracted);
+      if (current.current !== job) return;
+      setText(extracted);
+      if (!extracted.trim()) setError("There's no text in that file. If it's a scan or a picture, save your resume as a PDF with real text: an applicant tracking system can't read this one either.");
     } catch (e) {
       if (current.current !== job) return;
       setText("");
-      setError(e instanceof Error ? e.message : "Couldn't read that file.");
+      setError(`Elevé couldn't read ${f.name}. ${readProblem(e)}`);
     } finally {
       if (current.current === job) setBusy(false);
     }
@@ -94,7 +96,11 @@ export function Scanner() {
             type="file"
             hidden
             accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-            onChange={(e) => load(e.target.files?.[0])}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              void load(f);
+            }}
           />
           <span className="drop__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">

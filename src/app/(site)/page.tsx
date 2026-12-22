@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/site-meta";
 import { MAKER, contactHref, makerLinks } from "@/lib/maker";
 import { THEMES } from "@/ui/themes";
 
 const REPO = "https://github.com/ba5eem/Eleve";
 
-export const metadata: Metadata = {
-  title: "Elevé | Tailor your resume to the job",
-  description:
-    "Paste a job posting and Elevé builds a resume and cover letter from your own experience, then scans them the way an applicant tracking system would. Free, private and on your device.",
-};
+export const metadata: Metadata = pageMeta(
+  "/",
+  "Elevé | Tailor your resume to the job",
+  "Paste a job posting and Elevé builds a resume and cover letter from your own experience, then scans them the way an applicant tracking system would. Free, private and on your device.",
+);
 
 /*
  * The hero's picture is the app on its sample data: the sample profile (Alex

@@ -8,7 +8,8 @@ import { spawn } from "node:child_process";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
-const PORT = 4300 + Math.floor(Math.random() * 1500);
+// Chromium refuses 5060 and 5061 (SIP), so stay below them.
+const PORT = 4300 + Math.floor(Math.random() * 700);
 export const BASE = process.env.E2E_BASE?.replace(/\/$/, "") ?? `http://localhost:${PORT}`;
 export const CAREER = "eleve:career:v2";
 export const APPS = "eleve:applications:v2";

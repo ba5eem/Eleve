@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { highlight, pasteProblem, sameOpportunity, savedList, sourceOf } from "../src/app-state/opportunity.ts";
+import { detailsForm, highlight, pasteProblem, saveDetails, sameOpportunity, savedList, sourceOf } from "../src/app-state/opportunity.ts";
 import { createApplication } from "../src/lib/engine/application.ts";
 
 test("a paste needs 40 characters", () => {
@@ -34,4 +34,29 @@ test("skills are marked in text, whatever their case", () => {
     { text: "node", term: true },
   ]);
   assert.deepEqual(highlight("plain", []), [{ text: "plain", term: false }]);
+});
+
+const marked = (text: string, terms: string[]) => highlight(text, terms).filter((p) => p.term).map((p) => p.text);
+
+test("a skill is marked only as a whole word (#192)", () => {
+  assert.deepEqual(marked("Good at Google, going to Go. An excellent, reactive team.", ["Go", "React", "C"]), ["Go"]);
+  assert.deepEqual(marked("C, C++, C# and .NET (or ASP.NET); C.", ["C", "C++", "C#", ".NET"]), ["C", "C++", "C#", ".NET", "C"]);
+  assert.deepEqual(marked("React Native, React-based and React", ["React", "React Native"]), ["React Native", "React", "React"]);
+  assert.deepEqual(marked("Un caféGo et l'IA, Go", ["Go", "caf"]), ["Go"], "accented letters are letters");
+  const text = "Node.js/React; SQL";
+  assert.equal(highlight(text, ["React", "SQL"]).map((p) => p.text).join(""), text, "nothing is lost");
+});
+
+test("the title, company and link of an opportunity can be corrected (#181)", () => {
+  const a = createApplication("Senior Engineer at Acme. We need Node.js and PostgreSQL experience.", "a");
+  assert.deepEqual(detailsForm(a).fields.map((f) => f.key), ["title", "company", "url"]);
+  const ok = saveDetails({ ...a, draft: null }, { title: " Staff  Engineer ", company: "Brightwave", url: "https://jobs.example.com/1" });
+  assert.ok(ok.ok);
+  assert.deepEqual([ok.app.job.title, ok.app.job.company, ok.app.job.url], ["Staff Engineer", "Brightwave", "https://jobs.example.com/1"]);
+  assert.equal(ok.app.job.posting, a.job.posting);
+  const letter = { greeting: "Dear Acme hiring team,", blocks: [{ id: "p", part: "body" as const, text: "My own words.", source: "library" as const }], signoff: "Sincerely,", name: "A" };
+  const written = saveDetails({ ...a, letter } as typeof a, { title: "Staff Engineer", company: "Brightwave", url: "" });
+  assert.deepEqual(written.ok && [written.app.letter?.greeting, written.app.letter?.blocks[0].text], ["Dear Brightwave hiring team,", "My own words."], "a changed letter keeps its lines, and its greeting follows");
+  assert.equal(saveDetails(a, { title: "  ", company: "x", url: "" }).ok, false);
+  for (const url of ["javascript:alert(1)", "jobs.example.com", "https://"]) assert.equal(saveDetails(a, { title: "x", company: "", url }).ok, false, url);
 });

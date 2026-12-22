@@ -364,6 +364,9 @@ export function fillPlaceholders(text: string, job: Pick<JobProfile, "title" | "
     .replace(/\{(role|title|position)\}/gi, job.title || "this role");
 }
 
+/** Who a letter is addressed to. */
+export const greetingFor = (company: string) => (company ? `Dear ${company} hiring team,` : "Dear hiring team,");
+
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const stripEnd = (s: string) => s.trim().replace(/[.;]+$/, "");
 
@@ -437,7 +440,7 @@ function buildLetter(lib: CareerLibrary, job: JobProfile, ranked: Ranked[], pick
     });
 
   return {
-    letter: { greeting: company ? `Dear ${company} hiring team,` : "Dear hiring team,", blocks, signoff: "Sincerely,", name: lib.profile.name },
+    letter: { greeting: greetingFor(company), blocks, signoff: "Sincerely,", name: lib.profile.name },
     alternatives,
   };
 }

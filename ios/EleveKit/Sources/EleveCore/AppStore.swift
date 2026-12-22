@@ -25,6 +25,10 @@ public final class AppStore {
     /// Goes up with every saved change, so screens that derive views from
     /// the data recompute.
     public private(set) var revision = 0
+    /// The file that stopped the app from starting, when `phase` is `.failed` because of one.
+    public private(set) var damaged: URL?
+    /// Saved applications that couldn't be read. Their files are left as they are.
+    public private(set) var unreadableApplications = 0
     /// Set after data was brought over from the Expo app.
     public private(set) var importNote: String?
 
@@ -41,31 +45,70 @@ public final class AppStore {
 
     /// The store the app uses: `Application Support/Eleve`, importing from the Expo app if it was installed.
     public static func live() -> AppStore {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return AppStore(directory: support.appending(path: "Eleve", directoryHint: .isDirectory), legacy: .expo())
+        AppStore(directory: liveDirectory, legacy: .expo())
+    }
+
+    public nonisolated static var liveDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "Eleve", directoryHint: .isDirectory)
     }
 
     // MARK: Loading
 
     public func load() async {
+        await serialized { [self] in await read() }
+    }
+
+    /// After a load that failed on a damaged file: set the file aside and start
+    /// without it. Whatever else could be read stays.
+    public func startWithoutDamagedFile() async {
         await serialized { [self] in
+            guard case .failed = phase, let damaged else { return }
             do {
-                await engine.warmUp()
-                try await files.finishInterruptedChange()
-                try await importLegacyIfNeeded()
-                let careerText = await files.readCareer()
-                let lib = try await engine.call("normalizeLibrary", [careerText.map { .raw(RawJSON($0)) } ?? .raw(.null)])
-                var apps: [AppRecord] = []
-                for text in await files.readApplications() {
-                    guard let record = try? await migratedRecord(RawJSON(text)) else { continue }
-                    apps.append(record)
-                }
-                setLibrary(lib)
-                applications = apps.sorted { $0.summary.updatedAt > $1.summary.updatedAt }
-                phase = .ready
+                try await files.setAside(damaged)
             } catch {
-                phase = .failed(String(describing: error))
+                phase = .failed("Elevé couldn't move the damaged file. Try again.")
+                return
             }
+            await read()
+        }
+    }
+
+    private func read() async {
+        do {
+            damaged = nil
+            await engine.warmUp()
+            try await files.finishInterruptedChange()
+            try await importLegacyIfNeeded()
+            let careerText = try await files.readCareer()
+            // The engine reads an empty library first, so an error after that is the file's.
+            var lib = try await engine.call("normalizeLibrary", [.raw(.null)])
+            if let careerText {
+                do {
+                    lib = try await engine.call("normalizeLibrary", [.raw(RawJSON(careerText))])
+                } catch {
+                    throw DamagedFile(url: await files.careerURL)
+                }
+            }
+            var apps: [AppRecord] = []
+            let saved = await files.readApplications()
+            var unreadable = saved.unreadable
+            for text in saved.texts {
+                guard let record = try? await migratedRecord(RawJSON(text)) else {
+                    unreadable += 1
+                    continue
+                }
+                apps.append(record)
+            }
+            try? await files.deleteSnapshots()
+            unreadableApplications = unreadable
+            setLibrary(lib)
+            applications = apps.sorted { $0.summary.updatedAt > $1.summary.updatedAt }
+            phase = .ready
+        } catch let file as DamagedFile {
+            damaged = file.url
+            phase = .failed("The file with your \(file.url == (await files.careerURL) ? "library" : "last change") is damaged or can't be read. It's still on this device: share it to keep a copy, or start without it. Your other data stays.")
+        } catch {
+            phase = .failed(String(describing: error))
         }
     }
 
@@ -89,9 +132,41 @@ public final class AppStore {
     /// the merged library and the applications that are new or newer.
     public func applyRestore(library lib: RawJSON, changed: [RawJSON]) async throws {
         try await serializedThrowing { [self] in
-            await takeSnapshot("restore")
             if lib != library { try await saveLibrary(lib) }
             for app in changed { try await saveApplication(app) }
+            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
+        }
+    }
+
+    /// Undo `applyRestore`: the library from before, and the applications as
+    /// they were (`undoRestoredApps`). One changed since the restore stays.
+    public func undoRestore(library lib: RawJSON, before: RawJSON, restored: RawJSON) async throws {
+        try await serializedThrowing { [self] in
+            let kept = try await elements(of: try await engine.call("undoRestoredApps", [.raw(applicationList), .raw(before), .raw(restored)]))
+                .map { try AppRecord(raw: $0) }
+            let ids = Set(kept.map(\.id))
+            for app in applications where !ids.contains(app.id) {
+                try await files.deleteApplication(id: app.id)
+                applications.removeAll { $0.id == app.id }
+            }
+            for app in kept where application(app.id)?.raw != app.raw { try await saveApplication(app.raw) }
+            applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
+            if lib != library { try await saveLibrary(lib) }
+            revision += 1
+        }
+    }
+
+    /// Every application as a JSON list, for the engine.
+    public var applicationList: RawJSON {
+        RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
+    }
+
+    /// Set one field of a saved application as it is now, leaving every other
+    /// change alone (a scan's score, kept while the document was being edited).
+    public func setInApplication(_ id: String, path: [String], value: Int) async throws {
+        try await serializedThrowing { [self] in
+            guard let app = application(id) else { return }
+            try await saveApplication(try await engine.call("__setIn", [.raw(app.raw), .value(path), .value(value)]))
             applications.sort { $0.summary.updatedAt > $1.summary.updatedAt }
         }
     }
@@ -107,8 +182,7 @@ public final class AppStore {
     /// Start an opportunity from a posting, as the web does: one already saved
     /// with the same link or text is opened instead. Returns its id.
     public func startOpportunity(posting: String, url: String = "", title: String = "", company: String = "") async throws -> String {
-        let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
-        let same = try await engine.call("sameOpportunity", [.raw(list), .value(posting), .value(url)])
+        let same = try await engine.call("sameOpportunity", [.raw(applicationList), .value(posting), .value(url)])
         if !same.isNull, let id = try? same.decode(ApplicationSummary.self).id { return id }
         return try await serializedThrowing { [self] in
             var raw = try await engine.call("createApplication", [.value(posting)])
@@ -122,7 +196,6 @@ public final class AppStore {
 
     public func deleteApplication(_ id: String) async throws {
         try await serializedThrowing { [self] in
-            await takeSnapshot("bulk-delete")
             try await files.deleteApplication(id: id)
             applications.removeAll { $0.id == id }
             revision += 1
@@ -134,36 +207,16 @@ public final class AppStore {
     /// app is not brought back on the next launch.
     public func startFresh() async throws {
         try await serializedThrowing { [self] in
-            for app in applications { try await files.deleteApplication(id: app.id) }
-            for leftover in await files.readApplications().compactMap({ try? AppRecord(raw: RawJSON($0)) }) {
-                try await files.deleteApplication(id: leftover.id)
-            }
+            try await files.eraseApplications()
             applications = []
+            unreadableApplications = 0
             importNote = nil
             try await files.deleteSnapshots()
             try await saveLibrary(try await engine.call("emptyLibrary"))
         }
     }
 
-    /// Stored snapshots, newest first (each has id, at, reason, library and applications).
-    public func snapshots() async throws -> RawJSON {
-        try await engine.call("__snapshots", [.value(await files.readSnapshots())])
-    }
-
     // MARK: Private
-
-    /// Keep a copy of the library and applications before a big change, as
-    /// the web app does. Best effort: a snapshot that can't be saved never
-    /// blocks the change.
-    private func takeSnapshot(_ reason: String) async {
-        do {
-            let list = RawJSON("[" + applications.map(\.raw.text).joined(separator: ",") + "]")
-            let next = try await engine.call("__snapshot", [.value(await files.readSnapshots()), .raw(library), .raw(list), .value(reason)])
-            if !next.isNull { try await files.writeSnapshots(next.text) }
-        } catch {
-            // Keep going without a snapshot.
-        }
-    }
 
     private func saveApplication(_ raw: RawJSON) async throws {
         let record = try AppRecord(raw: raw)

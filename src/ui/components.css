@@ -614,3 +614,10 @@ body { margin: 0; }
 .ev .alert__in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); padding-block: var(--space-sm); }
 .ev .alert__in p { flex: 1 1 24rem; margin: 0; font-size: var(--text-sm); }
 .ev .alert__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+
+/* A summary or skills taken off the resume, which can be written again; and the row that clears Needs review. */
+.ev .item__empty { color: var(--doc-muted); font-style: italic; }
+.ev .opp__link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+.ev .opp__link .btn--quiet { margin-left: calc(-1 * var(--space-sm)); }
+.ev .opp__link a + .btn--quiet { margin-left: 0; }
+.ev .lib__reviewed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-md); margin-bottom: var(--space-lg); color: var(--color-ink-2); }

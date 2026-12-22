@@ -85,11 +85,13 @@ public final class OwnerModel {
         session = nil
     }
 
-    /// Remove the sign-in and any saved key from this phone.
-    public func forget() {
-        OwnerKeychain.delete()
+    /// Remove the sign-in and any saved key from this phone. False when they're still there.
+    @discardableResult
+    public func forget() -> Bool {
+        guard OwnerKeychain.delete() else { return false }
         session = nil
         state = .setup
+        return true
     }
 
     // MARK: Key and model

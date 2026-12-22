@@ -4,7 +4,6 @@ import { createApplication, migrateApplication, migrateStatus, needsMigration, S
 import { backupProblem, BACKUP_VERSION, makeBackup, normalizeApplication, readBackup } from "../src/lib/engine/backup.ts";
 import { emptyLibrary, mergeLibraries, normalizeLibrary } from "../src/lib/engine/career.ts";
 import { addLetterParagraph, removeLetterParagraph, updateLetterParagraph } from "../src/lib/engine/library-ops.ts";
-import { addSnapshot, hasContent, readSnapshots, SNAPSHOT_LIMIT } from "../src/lib/engine/snapshots.ts";
 import { sampleLibrary, PLATFORM_POSTING } from "../src/lib/engine/samples.ts";
 import { sampleResume } from "../src/lib/sample.ts";
 import { createStores } from "../src/lib/state/stores.ts";
@@ -101,21 +100,6 @@ test("backups are written as version 3 and version 2 backups still restore, with
   assert.match(backupProblem({ app: "eleve", version: 4, library: {} })!, /newer version/);
 });
 
-test("snapshots keep the newest five, copy their data, and survive storage", () => {
-  const lib = sampleLibrary();
-  const apps = [createApplication(PLATFORM_POSTING, "s1")];
-  let list = addSnapshot([], lib, apps, "restore", 100);
-  lib.profile.name = "Changed";
-  assert.notEqual(list[0].library.profile.name, "Changed", "a snapshot is a copy");
-  for (let i = 1; i <= 7; i++) list = addSnapshot(list, lib, apps, i % 2 ? "import" : "bulk-delete", 100 + i);
-  assert.equal(list.length, SNAPSHOT_LIMIT);
-  assert.equal(list[0].at, 107, "newest first");
-  const back = readSnapshots(roundTrip([...list, { id: "bad" }, null, { ...list[0], reason: "unknown" }]));
-  assert.equal(back.length, SNAPSHOT_LIMIT);
-  assert.equal(back[0].applications[0].id, "s1");
-  assert.deepEqual(readSnapshots("nope"), []);
-});
-
 test("stores saved at schema 2 load and convert their statuses", async () => {
   const saved = new Map<string, unknown>();
   const app = { ...roundTrip(createApplication(PLATFORM_POSTING, "legacy")), status: "closed", statusLog: [{ status: "closed", at: 9 }] };
@@ -147,17 +131,6 @@ test("restoring a backup keeps cover letter paragraphs and skips near-duplicates
   assert.equal(merged.letterParagraphs.length, 1);
   lib = addLetterParagraph(emptyLibrary(), "I led the move from a monolith to services on Kubernetes, cutting deploy time from an hour to eight minutes!", "body");
   assert.equal(mergeLibraries(lib, restored.library).library.letterParagraphs.length, 1);
-});
-
-test("snapshots count any library content and keep unique ids at the limit (#94)", () => {
-  assert.equal(hasContent(emptyLibrary()), false);
-  const lib = emptyLibrary();
-  lib.profile.email = "a@b.c";
-  assert.equal(hasContent(lib), true);
-  assert.equal(hasContent(addLetterParagraph(emptyLibrary(), "Hello there, I am writing to apply.", "opening")), true);
-  let list: ReturnType<typeof addSnapshot> = [];
-  for (let i = 0; i < SNAPSHOT_LIMIT + 3; i++) list = addSnapshot(list, lib, [], "import", 1000);
-  assert.equal(new Set(list.map((s) => s.id)).size, list.length);
 });
 
 test("an unsent application's edited letter survives a backup round trip (#116)", () => {

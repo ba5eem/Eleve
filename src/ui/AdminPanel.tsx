@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { FormDialog } from "./FormDialog";
 
 export interface ModelChoice {
   id: string;
@@ -41,13 +42,28 @@ export function AdminPanel({
   /** A line about where this runs. */
   note?: string;
 }) {
+  const [removing, setRemoving] = useState(false);
+  const ask = () => setRemoving(true);
   return (
     <div className="container admin">
       <h1>Sign in</h1>
+      {removing && (
+        <FormDialog
+          title="Remove your sign-in and API key?"
+          lead="Your email and any API key saved in this browser are deleted. Anthropic shows a key only once, so you may need to make a new one. Your library and opportunities stay."
+          fields={[]}
+          submit="Remove them"
+          onClose={() => setRemoving(false)}
+          onSubmit={() => {
+            setRemoving(false);
+            onForget();
+          }}
+        />
+      )}
       {state.kind === "open" ? (
-        <ClaudeSettings key={`${state.key?.end ?? ""}:${state.model?.id ?? ""}`} state={state} onLoadModels={onLoadModels} onSaveKey={onSaveKey} onSignOut={onSignOut} onForget={onForget} />
+        <ClaudeSettings key={`${state.key?.end ?? ""}:${state.model?.id ?? ""}`} state={state} onLoadModels={onLoadModels} onSaveKey={onSaveKey} onSignOut={onSignOut} onForget={ask} />
       ) : (
-        <SignIn state={state} onSetup={onSetup} onUnlock={onUnlock} onForget={onForget} />
+        <SignIn state={state} onSetup={onSetup} onUnlock={onUnlock} onForget={ask} />
       )}
       {note && <p className="admin__note">{note}</p>}
     </div>
@@ -182,7 +198,7 @@ function ClaudeSettings({
             Sign out
           </button>
           <button className="btn btn--quiet" onClick={onForget}>
-            Remove the key from this browser
+            Remove sign-in and key
           </button>
         </div>
       </>

@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { fromFile, fromLink, fromShare } from "@/lib/engine/incoming";
-import { extractText } from "@/lib/extract-text";
+import { takeShared } from "@/lib/shared-in";
+import { extractText, readProblem } from "@/lib/extract-text";
 import { useNarrow } from "@/ui/DocEditor";
 import { TabBar, TabIcon, type Tab } from "@/ui/TabBar";
-import { ThemePicker, useTheme } from "@/ui/ThemePicker";
+import { ThemePicker, useTheme, useThemeColor } from "@/ui/ThemePicker";
 import { useOwner } from "@/app-state/owner";
 import { AdminPanel } from "@/ui/AdminPanel";
 import { startOpportunity, useApplications, useOpen, useReady } from "@/app-state/store";
-import { JobsScreen, OpportunityScreen } from "./Jobs";
+import { JobsScreen, OpportunityScreen, type Prefill } from "./Jobs";
 import { LibraryScreen } from "./Library";
 import { StorageAlert } from "./StorageAlert";
 import { BackToSettings, SettingsScreen } from "./Settings";
@@ -57,11 +58,12 @@ type LaunchQueue = { setConsumer: (fn: (p: { files?: FileSystemFileHandle[] }) =
 /**
  * What the app is opened with:
  * - "Open in Elevé" from Borderless: #title=…&company=…&url=…&jd=… (the query holds the title and link as a fallback);
- * - a posting shared from another app, as the installed app's share target: ?title=…&text=…&url=…;
+ * - a posting shared from another app to the installed one: the service worker keeps it on the device and opens
+ *   the app (installs from before that open ?title=…&text=…&url=…);
  * - a posting file opened with the installed app;
  * - an application from an old link (/packet/?id=…, forwarded as ?open=…).
  */
-function useIncoming(ready: boolean, show: (s: Screen) => void, prefill: (text: string) => void) {
+function useIncoming(ready: boolean, show: (s: Screen) => void, prefill: (p: Prefill) => void) {
   const open = useOpen((s) => s.open);
   useEffect(() => {
     if (!ready) return;
@@ -73,24 +75,32 @@ function useIncoming(ready: boolean, show: (s: Screen) => void, prefill: (text: 
       const to: Screen = link?.posting ? "opportunity" : "jobs";
       history.replaceState(history.state, "", `${location.pathname}${to === "jobs" ? "" : `#${to}`}`);
       if (link?.posting) open(startOpportunity(link.posting, { title: link.title, company: link.company, url: link.url }));
-      else if (link) prefill([link.title, link.company, link.url].filter(Boolean).join("\n") + "\n\n");
+      else if (link)
+        prefill({
+          text: [link.title, link.company, link.url].filter(Boolean).join("\n") + "\n\n",
+          note: "Borderless sent the title but not the posting. Paste the posting's text under it to continue.",
+          job: { title: link.title, company: link.company, url: link.url },
+        });
       show(to);
       return true;
     };
+    const share = (params: { title?: string | null; text?: string | null; url?: string | null }) => {
+      const shared = fromShare(params);
+      if (!shared) return;
+      prefill({ text: [shared.posting, shared.url].filter(Boolean).join("\n\n"), note: shared.note, job: { url: /^https?:\/\//i.test(shared.url) ? shared.url : "" } });
+      show("jobs");
+    };
+    void takeShared().then((s) => s && share(s));
     const q = new URLSearchParams(location.search);
     if (!read() && location.search) {
       history.replaceState(history.state, "", `${location.pathname}${location.hash}`);
       const id = q.get("open");
-      const shared = fromShare({ title: q.get("title"), text: q.get("text"), url: q.get("url") });
       if (id) {
         if (useApplications.getState().apps.some((a) => a.id === id)) {
           open(id);
           show("opportunity");
         } else show("jobs");
-      } else if (shared) {
-        prefill([shared.posting, shared.url].filter(Boolean).join("\n\n"));
-        show("jobs");
-      }
+      } else share({ title: q.get("title"), text: q.get("text"), url: q.get("url") });
     } else if (location.search) history.replaceState(history.state, "", `${location.pathname}${location.hash}`);
     (window as Window & { launchQueue?: LaunchQueue }).launchQueue?.setConsumer(async ({ files }) => {
       const handle = files?.[0];
@@ -98,9 +108,9 @@ function useIncoming(ready: boolean, show: (s: Screen) => void, prefill: (text: 
       try {
         const file = await handle.getFile();
         const read = fromFile(file.name, await extractText(file));
-        if (read.posting) prefill(read.posting);
-      } catch {
-        // Unreadable: the paste box stays as it was.
+        prefill({ text: read.posting, note: read.note });
+      } catch (e) {
+        prefill({ text: "", note: `Elevé couldn't read ${handle.name}. ${readProblem(e)}` });
       }
       show("jobs");
     });
@@ -114,13 +124,14 @@ export function EleveApp() {
   const [screen, go, show] = useScreen();
   // The theme key dates from /next/; kept so a chosen theme stays chosen.
   const [theme, setTheme] = useTheme("eleve:next:theme");
+  useThemeColor(theme);
   const [dragging, setDragging] = useState(false);
   const narrow = useNarrow();
   const ready = useReady();
   const openId = useOpen((s) => s.id);
   const app = useApplications((s) => s.apps.find((a) => a.id === openId) ?? null);
   useEffect(() => useOpen.getState().load(), []);
-  const [prefilled, setPrefilled] = useState<string | null>(null);
+  const [prefilled, setPrefilled] = useState<Prefill | null>(null);
   useIncoming(ready, show, setPrefilled);
   const packet = usePacket(app);
   const owner = useOwner();

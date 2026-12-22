@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/site-meta";
 
-export const metadata: Metadata = {
-  title: "Privacy policy | Elevé",
-  description: "Elevé collects no personal data. Your resumes stay on your device. There are no accounts, analytics, cookies or ads.",
-};
+export const metadata: Metadata = pageMeta(
+  "/privacy/",
+  "Privacy policy | Elevé",
+  "Elevé collects no personal data. Your resumes stay on your device. There are no accounts, analytics, cookies or ads.",
+);
 
-const UPDATED = "December 18, 2026";
+const UPDATED = "December 22, 2026";
 const REPO = "https://github.com/ba5eem/Eleve";
 
 const SECTIONS: { h: string; body: React.ReactNode }[] = [
@@ -28,7 +30,9 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
         </p>
         <p>
           <strong>On iPhone,</strong> everything is saved in the app&apos;s private storage on your phone. The app makes no network
-          requests of its own unless you ask Claude for a review (below). Deleting the app deletes your data.
+          requests of its own unless you ask Claude for a review (below). Deleting the app deletes your data. If you set up a sign-in, its
+          email and API key, locked with your passphrase, are in the iPhone&apos;s Keychain, which iOS can keep after an app is deleted; Elevé
+          removes them the first time it opens after being installed again. To remove them before you delete the app, use Erase everything.
         </p>
         <p>
           <strong>The ATS scanner</strong> reads PDF and Word files inside your browser. The file is never uploaded.
@@ -74,8 +78,9 @@ const SECTIONS: { h: string; body: React.ReactNode }[] = [
     h: "Deleting your data",
     body: (
       <p>
-        Delete resumes or library items in the app, clear this site&apos;s data in your browser settings, or delete the iPhone app. We never
-        have a copy, so there&apos;s nothing for us to delete.
+        Use <strong>Erase everything</strong>, in the app&apos;s Settings or at the end of your Library. It removes your library, every opportunity,
+        and your sign-in and API key from that device. You can also remove single items in the app, clear this site&apos;s data in your browser
+        settings, or delete the iPhone app. We never have a copy, so there&apos;s nothing for us to delete.
       </p>
     ),
   },

@@ -1,6 +1,8 @@
 import {
   emptyLibrary,
+  holdsNothing,
   isLibraryEmpty,
+  isStatusTag,
   mergeLibraries,
   normalizeLibrary,
   statusOf,
@@ -9,7 +11,7 @@ import {
 } from "../lib/engine/career.ts";
 import type { Application } from "../lib/engine/application.ts";
 import { contentImportNote, isContentLibrary, libraryFromContentLibrary } from "../lib/engine/content-library.ts";
-import { parseResumeText } from "../lib/engine/import.ts";
+import { parseLetterText, parseResumeText } from "../lib/engine/import.ts";
 import { backupProblem, makeBackup, mergeApplications, readBackup, restoreMessage } from "../lib/engine/backup.ts";
 import {
   addAchievement,
@@ -88,7 +90,8 @@ export function libraryView(lib: CareerLibrary) {
   const dates = (a: string, b: string) => [a, b].filter(Boolean).join(" – ");
   const p = lib.profile;
   return {
-    empty: isLibraryEmpty(lib),
+    // Headlines, letter paragraphs or education alone are still something to look through.
+    empty: isLibraryEmpty(lib) && !lib.headlines.length && !lib.letterParagraphs?.length && !lib.credentials.length,
     profile: { name: p.name, details: [p.email, p.phone, p.location, ...p.links].filter(Boolean) },
     roles: lib.roles.map((r): LineGroup => ({ id: r.id, title: r.title || "Untitled role", org: r.company || "No company", dates: dates(r.start, r.end), lines: r.achievements.map(line("achievement")) })),
     projects: lib.projects.map((p): LineGroup => ({ id: p.id, title: p.name || "Untitled project", org: p.description || "Project", dates: "", lines: p.achievements.map(line("achievement")) })),
@@ -176,6 +179,19 @@ export type Outcome =
   | { kind: "none" };
 
 const tagged = (l: Line): Tagged => ({ kind: l.kind, id: l.id });
+
+/** Mark everything that needs review as ready, once it's been checked (a resume import brings many lines at once). */
+export function markReviewed(lib: CareerLibrary): Outcome {
+  const v = libraryView(lib);
+  const lines = [...v.roles.flatMap((g) => g.lines), ...v.projects.flatMap((g) => g.lines), ...v.unassigned, ...v.headlines, ...v.summaries, ...v.letter].filter((l) => l.status === "review");
+  const skills = v.skills.filter((k) => k.status === "review");
+  const n = lines.length + skills.length;
+  if (!n) return { kind: "none" };
+  let next = lib;
+  for (const l of lines) next = setTagStatus(next, tagged(l), "ready");
+  for (const k of skills) next = setTagStatus(next, { kind: "skill", skill: k.name }, "ready");
+  return { kind: "commit", library: next, message: `${n} ${n === 1 ? "item" : "items"} marked ready. ${n === 1 ? "It" : "They"} can go on resumes now.` };
+}
 
 /** Do what a menu choice says. */
 export function libraryAction(lib: CareerLibrary, menu: string, action: string): Outcome {
@@ -384,15 +400,48 @@ export function readLibraryFile(text: string): { preview: ImportPreview; library
  * import preview: its roles and lines, skills, education and summary. Nothing
  * is saved until Import is pressed; the result imports like a library file.
  */
+/** Text read from a resume can be misread, so nothing from it is used until its owner has seen it. */
+function heldForReview(lib: CareerLibrary): CareerLibrary {
+  const hold = <T extends { tags?: string[] }>(x: T): T => ({ ...x, tags: ["status: review", ...(x.tags ?? []).filter((t) => !isStatusTag(t))] });
+  const lines = <T extends { achievements: CareerLibrary["loose"] }>(x: T): T => ({ ...x, achievements: x.achievements.map(hold) });
+  return {
+    ...lib,
+    roles: lib.roles.map(lines),
+    projects: lib.projects.map(lines),
+    loose: lib.loose.map(hold),
+    headlines: lib.headlines.map(hold),
+    summaries: lib.summaries.map(hold),
+    letterParagraphs: lib.letterParagraphs.map(hold),
+    skillTags: Object.fromEntries(lib.skills.map((s) => [s.toLowerCase(), ["status: review"]])),
+  };
+}
+
+/** Read a resume's or a cover letter's text (from a PDF or Word file) for the import preview. */
 export function readResumeText(text: string): { preview: ImportPreview; library: CareerLibrary | null } {
   const fail = (problem: string) => ({ preview: { ok: false, format: "", counts: [], statuses: {}, notes: [], problem }, library: null });
   if (text.trim().split(/\s+/).length < 30) return fail("Elevé couldn't read much text from it. If it's a scanned image, save it as a PDF with real text, or type your library in instead.");
-  const { library: lib, unplaced } = parseResumeText(text);
+  const letter = parseLetterText(text);
+  if (letter) {
+    const library = heldForReview({ ...emptyLibrary(), letterParagraphs: letter });
+    return {
+      library,
+      preview: {
+        ok: true,
+        format: "a cover letter, read on this device",
+        counts: [{ label: letter.length === 1 ? "cover letter paragraph" : "cover letter paragraphs", n: letter.length }],
+        statuses: { review: letter.length },
+        notes: ["Everything arrives marked Needs review and stays out of letters until you've checked it. Look for the old employer's name or role first, and write {company} or {role} in their place, so each letter names its own."],
+      },
+    };
+  }
+  const read = parseResumeText(text);
+  const { unplaced } = read;
+  const lib = heldForReview(read.library);
   const lines = [...lib.roles.flatMap((x) => x.achievements), ...lib.projects.flatMap((x) => x.achievements), ...lib.loose];
   if (!lib.roles.length && !lines.length && !lib.skills.length) return fail("Elevé couldn't find roles, lines or skills in it. Resumes with headings like Experience, Skills and Education read best.");
   const statuses: Record<string, number> = {};
   for (const a of lines) statuses[statusFrom(a.tags)] = (statuses[statusFrom(a.tags)] ?? 0) + 1;
-  const notes = ["Read from the resume's text: check the roles, dates and lines in your library after importing."];
+  const notes = ["Read from the resume's text, so everything arrives marked Needs review and stays out of resumes until you've checked it. In your library, choose Needs review, look through it, then mark it ready."];
   if (unplaced.length) notes.push(`${unplaced.length} ${unplaced.length === 1 ? "line" : "lines"} had no clear place and ${unplaced.length === 1 ? "was" : "were"} left out, for example: “${unplaced[0].slice(0, 80)}”.`);
   return {
     library: lib,
@@ -415,9 +464,10 @@ export function readResumeText(text: string): { preview: ImportPreview; library:
 
 /** Import a read library: as-is into an empty library, else merged without overwriting. */
 export function importLibrary(current: CareerLibrary, incoming: CareerLibrary): Outcome {
-  if (isLibraryEmpty(current)) return { kind: "commit", library: normalizeLibrary(incoming), message: "Library imported." };
+  if (holdsNothing(current)) return { kind: "commit", library: normalizeLibrary(incoming), message: "Library imported." };
   const { library, report } = mergeLibraries(current, incoming);
-  return { kind: "commit", library, message: `Merged into your library: ${report.achievementsAdded} new ${report.achievementsAdded === 1 ? "line" : "lines"}, ${report.duplicatesSkipped} already there. Nothing was overwritten.` };
+  const paragraphs = report.letterParagraphsAdded ? ` and ${report.letterParagraphsAdded} cover letter ${report.letterParagraphsAdded === 1 ? "paragraph" : "paragraphs"}` : "";
+  return { kind: "commit", library, message: `Merged into your library: ${report.achievementsAdded} new ${report.achievementsAdded === 1 ? "line" : "lines"}${paragraphs}, ${report.duplicatesSkipped} already there. Nothing was overwritten.` };
 }
 
 /** A backup of the library and every opportunity, with the file name to save it under. */
@@ -444,6 +494,21 @@ export function restoreFile(library: CareerLibrary, apps: Application[], text: s
     changed: merged.apps.filter((a) => !apps.includes(a)),
     message: restoreMessage(contents, merged.added, merged.updated),
   };
+}
+
+/**
+ * Put the opportunities back as they were before a restore (`before`), when the library's restore is undone. One changed
+ * since the restore keeps its changes, and any other opportunity is left alone.
+ */
+export function undoRestoredApps(apps: Application[], before: Application[], restored: Application[]): Application[] {
+  const was = new Map(before.map((a) => [a.id, a]));
+  const came = new Map(restored.map((a) => [a.id, a]));
+  return apps.flatMap((a) => {
+    const r = came.get(a.id);
+    if (!r || r.updatedAt !== a.updatedAt) return [a];
+    const old = was.get(a.id);
+    return old ? [old] : [];
+  });
 }
 
 /** What Erase everything leaves: an empty library and no opportunities. */

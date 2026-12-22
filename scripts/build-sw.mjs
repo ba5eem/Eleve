@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const OUT = "out";
-const SKIP = new Set(["sw.js", "staticwebapp.config.json", "robots.txt"]);
+const SKIP = new Set(["sw.js", "staticwebapp.config.json", "robots.txt", "og.png"]);
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

@@ -39,7 +39,7 @@ export function ReplacePanel({
   }, []);
   // Keep the line being replaced in view, under the top bar and above a phone's sheet.
   useEffect(() => {
-    const el = document.querySelector(`[data-item="${id}"]`);
+    const el = document.querySelector(`[data-item="${CSS.escape(id)}"]`);
     if (!el) return;
     const top = el.getBoundingClientRect().top;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -74,7 +74,7 @@ export function ReplacePanel({
                     e.preventDefault();
                     const next = alts[(i + (e.key === "ArrowDown" ? 1 : -1) + alts.length) % alts.length];
                     onPick(next.id);
-                    window.requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-alt="${next.id}"]`)?.focus());
+                    window.requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-alt="${CSS.escape(next.id)}"]`)?.focus());
                   }
                 }}
                 data-alt={a.id}

@@ -36,3 +36,21 @@ extension AppStore {
         try await putLibrary(try await engine.call("sampleLibrary"))
     }
 }
+
+/// Where a shared resume or letter is written: only for as long as the share sheet needs it.
+public enum SharedFiles {
+    public static var folder: URL { FileManager.default.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory) }
+
+    /// Write a file to share, named like the web's downloads.
+    public static func write(_ data: Data, name: String) throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: name)
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
+    /// Remove every file made for sharing.
+    public static func clear() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+}

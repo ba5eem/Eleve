@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addLibraryLine, backupFile, editLibraryLine, importLibrary, libraryAction, libraryFilters, libraryMenu, libraryView, readResumeText, restoreFile, saveLibraryForm } from "../src/app-state/library.ts";
+import { addLibraryLine, backupFile, editLibraryLine, importLibrary, libraryAction, libraryFilters, libraryMenu, libraryView, markReviewed, readResumeText, restoreFile, saveLibraryForm, undoRestoredApps } from "../src/app-state/library.ts";
 import { sampleResume } from "../src/lib/sample.ts";
 import { toPlainText } from "../src/lib/export/text.ts";
-import { emptyLibrary } from "../src/lib/engine/career.ts";
+import { emptyLibrary, usableLibrary } from "../src/lib/engine/career.ts";
 import { createApplication } from "../src/lib/engine/application.ts";
 
 function withRole() {
@@ -85,4 +85,60 @@ test("a resume whose bullet marks were lost (PDF, Word) still reads its lines as
   const r = readResumeText(text);
   assert.ok(r.library);
   assert.deepEqual(r.library.roles.map((x) => [x.company, x.achievements.length]), [["Northwind Analytics", 2], ["Bluefin Labs", 1]]);
+});
+
+test("lines read from a resume wait for review, and don't hold back what's already in use (#159)", () => {
+  const r = readResumeText(toPlainText(sampleResume()));
+  assert.ok(r.library);
+  assert.deepEqual(Object.keys(r.preview.statuses), ["review"]);
+  const v = libraryView(r.library);
+  assert.ok([...v.roles.flatMap((g) => g.lines), ...v.summaries, ...v.headlines, ...v.skills].every((x) => x.status === "review"));
+  assert.equal(usableLibrary(r.library).roles.flatMap((x) => x.achievements).length, 0, "nothing goes on a resume yet");
+
+  const skill = r.library.skills[0];
+  const mine = { ...emptyLibrary(), skills: [skill] };
+  const o = importLibrary({ ...mine, headlines: [{ id: "h", text: "Engineer", label: "" }] } as ReturnType<typeof emptyLibrary>, r.library);
+  assert.ok(o.kind === "commit");
+  const after = libraryView(o.library);
+  assert.equal(after.skills.find((k) => k.name === skill)?.status, "ready", "a skill already here keeps its status");
+
+  const all = markReviewed(o.library);
+  assert.ok(all.kind === "commit");
+  assert.equal(libraryFilters(libraryView(all.library)).find((f) => f.id === "review")?.n, 0);
+  assert.equal(markReviewed(all.library).kind, "none");
+});
+
+test("undoing a restore puts the opportunities back too, except ones changed since (#194)", () => {
+  const app = (id: string, updatedAt: number, title = id) => ({ ...createApplication("A posting that is long enough to be read as one.", id), updatedAt, job: { posting: "", title, company: "", url: "" } });
+  const before = [app("mine", 1), app("old", 1, "before")];
+  const restored = [app("old", 5, "from the backup"), app("new", 5), app("edited", 5)];
+  const now = [app("later", 9), { ...app("edited", 8) }, restored[1], restored[0], before[0]];
+  assert.deepEqual(undoRestoredApps(now, before, restored).map((a) => [a.id, a.job.title]), [["later", "later"], ["edited", "edited"], ["old", "before"], ["mine", "mine"]]);
+});
+
+test("a cover letter's paragraphs are read, held for review, and lose the old employer's name (#159)", () => {
+  const opening = "I'm applying for the Backend Engineer role at Acme. I have built payment systems in Node.js for eight years, and most of that time was spent on reliability work.";
+  const body = "At Northwind I led the move to PostgreSQL, which cut report times from hours to seconds. My team still uses the runbooks I wrote for it.";
+  const closing = "I'd welcome a conversation about how I can help Acme. Thank you for reading this.";
+  const word = ["Alex Rivera", "alex@example.com", "", "Dear Acme hiring team,", "", opening, "", body, "", closing, "", "Sincerely,", "Alex Rivera"].join("\n");
+  const wrap = (t: string) => t.replace(/(.{1,60})(\s|$)/g, "$1\n").trim();
+  const pdf = ["Alex Rivera", "Dear Acme hiring team,", wrap(opening), wrap(body), wrap(closing), "Best regards,", "Alex Rivera"].join("\n");
+  for (const text of [word, pdf]) {
+    const r = readResumeText(text);
+    assert.ok(r.library && r.preview.ok);
+    assert.deepEqual(r.library.letterParagraphs.map((p) => p.part), ["opening", "body", "closing"], text);
+    assert.deepEqual(r.library.letterParagraphs.map((p) => p.text), [opening, body, closing].map((t) => t.replace("Acme", "{company}")));
+    assert.equal(usableLibrary(r.library).letterParagraphs.length, 0);
+    assert.equal(r.library.roles.length + r.library.skills.length, 0);
+    const merged = importLibrary({ ...emptyLibrary(), headlines: [{ id: "h", text: "Engineer", label: "" }] } as ReturnType<typeof emptyLibrary>, r.library);
+    assert.match(merged.kind === "commit" ? merged.message : "", /and 3 cover letter paragraphs/);
+  }
+  assert.equal(readResumeText(toPlainText(sampleResume())).library?.letterParagraphs.length, 0, "a resume isn't a letter");
+  // A letter first, then the resume: neither import takes the other's place.
+  const first = importLibrary(emptyLibrary(), readResumeText(word).library!);
+  assert.ok(first.kind === "commit" && !libraryView(first.library).empty, "its paragraphs can be found and marked ready");
+  const both = importLibrary(first.library, readResumeText(toPlainText(sampleResume())).library!);
+  assert.ok(both.kind === "commit" && both.library.letterParagraphs.length === 3 && both.library.roles.length > 0);
+  const untitled = readResumeText(word.replace("Dear Acme hiring team,", "Dear Hiring Manager,"));
+  assert.match(untitled.library?.letterParagraphs[0].text ?? "", /role at Acme/, "a name it can't be sure of is left for the review");
 });

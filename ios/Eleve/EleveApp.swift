@@ -13,6 +13,8 @@ struct EleveApp: App {
         #endif
         NextLaunch.applyTheme()
         TintFont.register()
+        OwnerKeychain.forgetEarlierInstall(savedData: AppStore.liveDirectory)
+        SharedFiles.clear()
         _store = State(initialValue: AppStore.live())
     }
 
@@ -39,8 +41,7 @@ enum TestLaunch {
     /// Delete everything saved, before the store loads.
     static func resetIfAsked() {
         guard ProcessInfo.processInfo.arguments.contains("-resetData") else { return }
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.removeItem(at: support.appending(path: "Eleve", directoryHint: .isDirectory))
+        try? FileManager.default.removeItem(at: AppStore.liveDirectory)
     }
 
     @MainActor

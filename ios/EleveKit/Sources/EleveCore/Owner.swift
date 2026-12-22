@@ -128,8 +128,20 @@ public enum OwnerKeychain {
         guard status == errSecSuccess else { throw OwnerError.keychain(status) }
     }
 
-    public static func delete() {
-        SecItemDelete(query as CFDictionary)
+    /// False when it's still there.
+    @discardableResult
+    public static func delete() -> Bool {
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
+
+    /// iOS keeps the Keychain when an app is deleted, so on the first launch of a
+    /// new install, remove a sign-in left by an earlier one. Someone updating the
+    /// app has a `savedData` folder, and keeps theirs.
+    public static func forgetEarlierInstall(savedData: URL, defaults: UserDefaults = .standard) {
+        let marker = "eleve.installed"
+        guard !defaults.bool(forKey: marker) else { return }
+        if FileManager.default.fileExists(atPath: savedData.path) || delete() { defaults.set(true, forKey: marker) }
     }
 }
 

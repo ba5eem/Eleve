@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { sampleLibrary, PLATFORM_POSTING } from "../../src/lib/engine/samples.ts";
 import { makeBackup } from "../../src/lib/engine/backup.ts";
 import { createRequire } from "node:module";
-import { BASE, APPS, CAREER, idbAll, idbPut, nameShown, newPage, openApp, restoreBackup, settle } from "./harness.mjs";
+import { browser, BASE, APPS, CAREER, idbAll, idbPut, nameShown, newPage, openApp, restoreBackup, settle } from "./harness.mjs";
 
 const RESUME_TEXT = `JORDAN LEE
 Operations Analyst
@@ -93,11 +93,18 @@ test("a resume imported from a file fills the library", async () => {
   const page = await newPage();
   await openApp(page, "library");
   await page.getByRole("button", { name: "Import" }).click();
-  await page.getByRole("menuitem", { name: "A resume (PDF or Word)" }).click();
+  await page.getByRole("menuitem", { name: "A resume or cover letter (PDF or Word)" }).click();
   await page.getByRole("dialog").locator("input[type=file]").setInputFiles({ name: "resume.txt", mimeType: "text/plain", buffer: Buffer.from(RESUME_TEXT) });
   await page.getByRole("dialog").locator(".counts").waitFor();
   await page.getByRole("dialog").getByRole("button", { name: "Import", exact: true }).click();
   await page.getByText("Built weekly Power BI dashboards used by 40 managers to track on-time delivery").waitFor();
+  // Read from a file, so it waits for its owner's check before it's used (#159).
+  assert.equal(await page.locator(".lib-line .tag--good").count(), 0);
+  await page.getByRole("radio", { name: /Needs review/ }).click();
+  await page.getByRole("button", { name: "Mark all ready" }).click();
+  await page.getByText(/items marked ready/).waitFor();
+  await page.getByRole("radio", { name: /^All/ }).click();
+  assert.equal(await page.locator(".lib-line .tag--warn", { hasText: "Needs review" }).count(), 0);
   assert.deepEqual(page.errors, []);
 });
 
@@ -320,4 +327,28 @@ test("the scanner shows the latest file even if an earlier one finishes later (E
   await page.getByText("second.txt").waitFor();
   await page.waitForTimeout(300);
   assert.equal(await page.getByText(/far more text than a resume/).count(), 0);
+});
+
+test("a cover letter PDF fills the library's paragraphs, held for review", async () => {
+  const maker = await (await browser.newContext()).newPage();
+  const paras = [
+    "I'm applying for the Backend Engineer role at Acme. I have built payment systems in Node.js for eight years, and most of that time went into making them reliable for the people who use them.",
+    "At Northwind I led the move to PostgreSQL, which cut report times from hours to seconds. My team still uses the runbooks I wrote for it, and new engineers start there.",
+    "I'd welcome a conversation about how I can help Acme. Thank you for reading this.",
+  ];
+  await maker.setContent(`<body style="font:12pt serif"><p>Alex Rivera<br>alex@example.com</p><p>Dear Acme hiring team,</p>${paras.map((p) => `<p>${p}</p>`).join("")}<p>Sincerely,<br>Alex Rivera</p>`);
+  const pdf = await maker.pdf({ format: "Letter", margin: { left: "1in", right: "1in", top: "1in" } });
+  await maker.close();
+
+  const page = await newPage();
+  await openApp(page, "library");
+  await page.getByRole("button", { name: "Import" }).click();
+  await page.getByRole("menuitem", { name: "A resume or cover letter (PDF or Word)" }).click();
+  await page.getByRole("dialog").locator("input[type=file]").setInputFiles({ name: "letter.pdf", mimeType: "application/pdf", buffer: pdf });
+  await page.getByText("a cover letter, read on this device").waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByText("Library imported.").waitFor();
+  for (const p of paras) await page.getByText(p.replace("Acme", "{company}"), { exact: true }).waitFor();
+  assert.equal(await page.locator(".lib-line .tag--warn", { hasText: "Needs review" }).count(), 3);
+  assert.deepEqual(page.errors, []);
 });

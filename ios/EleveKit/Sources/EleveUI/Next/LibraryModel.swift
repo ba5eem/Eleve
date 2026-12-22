@@ -113,7 +113,12 @@ public final class LibraryModel {
     private var importRead: RawJSON?
     /// The import is a resume (PDF or Word), not a career library file.
     public private(set) var importingResume = false
-    private var history: [RawJSON] = []
+    /// A library to go back to and, after a restore, the opportunities from before it and the ones it brought.
+    private struct Past {
+        let library: RawJSON
+        var apps: (before: RawJSON, restored: RawJSON)?
+    }
+    private var history: [Past] = []
 
     init(store: AppStore) { self.store = store }
 
@@ -169,6 +174,11 @@ public final class LibraryModel {
         return true
     }
 
+    /// Mark everything that needs review as ready, once it's been checked.
+    public func markAllReady() async {
+        await apply(try? await store.engine.call("markReviewed", [.raw(store.library)]))
+    }
+
     // MARK: Forms
 
     /// Open a form: `{"kind":"profile"}`, `{"kind":"role"}`, `{"kind":"role","id":"…"}` and so on.
@@ -194,7 +204,7 @@ public final class LibraryModel {
     // MARK: Changing
 
     private func apply(_ out: RawJSON?) async {
-        guard let out, let o = try? out.decode(LibOutcome.self) else { return }
+        guard let out, let o = try? out.decode(LibOutcome.self) else { return onToast(Self.failed, false) }
         switch o.kind {
         case "commit":
             guard let next = try? await store.engine.call("__pick", [.raw(out), "library"]) else { return }
@@ -212,23 +222,34 @@ public final class LibraryModel {
         }
     }
 
+    private static let failed = "Elevé couldn't save this change. Try again."
+
     private func commit(_ next: RawJSON, _ message: String) async {
         let current = store.library
         guard next != current else { return }
         do {
             try await store.putLibrary(next)
         } catch {
-            onToast("Elevé couldn't save this change. Try again.", false)
+            onToast(Self.failed, false)
             return
         }
-        history = Array((history + [current]).suffix(50))
+        history = Array((history + [Past(library: current)]).suffix(50))
         await refresh()
         onToast(message, true)
     }
 
     public func undo() async {
-        guard let last = history.popLast() else { return }
-        try? await store.putLibrary(last)
+        guard let last = history.last else { return }
+        do {
+            if let apps = last.apps {
+                try await store.undoRestore(library: last.library, before: apps.before, restored: apps.restored)
+            } else {
+                try await store.putLibrary(last.library)
+            }
+        } catch {
+            return onToast("Elevé couldn't undo this. Try again.", true)
+        }
+        history.removeLast()
         await refresh()
         onToast("Change undone.", false)
     }
@@ -237,7 +258,7 @@ public final class LibraryModel {
 
     public func readImport(_ text: String) async {
         importingResume = false
-        guard let out = try? await store.engine.call("readLibraryFile", [.value(text)]) else { return }
+        guard let out = try? await store.engine.call("readLibraryFile", [.value(text)]) else { return onToast("That file couldn't be read.", false) }
         importRead = try? await store.engine.call("__pick", [.raw(out), "library"])
         importPreview = try? await store.engine.call("__pick", [.raw(out), "preview"]).decode(LibImportPreview.self)
     }
@@ -270,17 +291,16 @@ public final class LibraryModel {
 
     /// The backup file: its name and text.
     public func backup() async -> (name: String, text: String)? {
-        let apps = RawJSON("[" + store.applications.map(\.raw.text).joined(separator: ",") + "]")
-        guard let out = try? await store.engine.call("backupFile", [.raw(store.library), .raw(apps)]),
+        guard let out = try? await store.engine.call("backupFile", [.raw(store.library), .raw(store.applicationList)]),
               let file = try? out.decode([String: String].self),
               let name = file["name"], let text = file["text"] else { return nil }
         return (name, text)
     }
 
     public func restore(_ text: String) async {
-        let apps = RawJSON("[" + store.applications.map(\.raw.text).joined(separator: ",") + "]")
-        guard let out = try? await store.engine.call("restoreFile", [.raw(store.library), .raw(apps), .value(text)]),
-              let r = try? out.decode(RestoreResult.self) else { return }
+        let appsBefore = store.applicationList
+        guard let out = try? await store.engine.call("restoreFile", [.raw(store.library), .raw(appsBefore), .value(text)]),
+              let r = try? out.decode(RestoreResult.self) else { return onToast("Elevé couldn't restore this backup. Try again.", false) }
         guard r.ok else { return onToast(r.message, false) }
         do {
             let lib = try await store.engine.call("__pick", [.raw(out), "library"])
@@ -288,26 +308,28 @@ public final class LibraryModel {
             let apps = try await store.elements(of: changed)
             let before = store.library
             try await store.applyRestore(library: lib, changed: apps)
-            if lib != before { history = Array((history + [before]).suffix(50)) }
+            let undo = lib != before || !apps.isEmpty
+            if undo { history = Array((history + [Past(library: before, apps: (appsBefore, changed))]).suffix(50)) }
             await refresh()
-            onToast(r.message, lib != before)
+            onToast(r.message, undo)
         } catch {
             onToast("Elevé couldn't restore this backup. Try again.", false)
         }
     }
 
-    /// Runs after Erase everything, to remove what isn't in the store (the sign-in and API key).
-    var onErased: () -> Void = {}
+    /// Runs after Erase everything, to remove what isn't in the store (the sign-in and API key). False when some of it is still there.
+    var onErased: () -> Bool = { true }
 
     public func eraseEverything() async {
         do {
             try await store.startFresh()
         } catch {
-            return onToast("Elevé couldn't erase everything. Try again.", false)
+            return onToast("Elevé couldn't erase everything, so some of your data may still be on this device. Try again.", false)
         }
         history = []
-        onErased()
+        SharedFiles.clear()
+        let all = onErased()
         await refresh()
-        onToast("Everything on this device is erased.", false)
+        onToast(all ? "Everything on this device is erased." : "Your library and opportunities are erased, but not your sign-in and API key. Try again.", false)
     }
 }

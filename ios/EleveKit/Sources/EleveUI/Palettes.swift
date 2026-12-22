@@ -138,7 +138,7 @@ public extension EvPalette {
         docMark: Color(hex: 0x2B4C9B),
         docMarkSoft: Color(hex: 0xE4E9F5),
         swatches: [Color(hex: 0xE3DDCD), Color(hex: 0xC9D2C6), Color(hex: 0xA9C2B8), Color(hex: 0x8BB0A5), Color(hex: 0x709C8F), Color(hex: 0x5A8878), Color(hex: 0x477362), Color(hex: 0x365E4F), Color(hex: 0x284A3D)],
-        light: false,
+        light: true,
         monospace: false
     )
     static let glacier = EvPalette(
@@ -161,7 +161,7 @@ public extension EvPalette {
         docMark: Color(hex: 0x1F4E8C),
         docMarkSoft: Color(hex: 0xE3EDF8),
         swatches: [Color(hex: 0xE5E8EA), Color(hex: 0xC4DBE3), Color(hex: 0xA3CBD8), Color(hex: 0x85B8CC), Color(hex: 0x6AA3BD), Color(hex: 0x558CAB), Color(hex: 0x43749A), Color(hex: 0x335D86), Color(hex: 0x244870)],
-        light: false,
+        light: true,
         monospace: false
     )
 }

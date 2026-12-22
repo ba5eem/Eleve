@@ -68,7 +68,7 @@ public struct DocumentScreen: View {
             }
             .environment(\.ev, ev)
         }
-        .sheet(isPresented: Binding(get: { model.sharing != nil }, set: { if !$0 { model.sharing = nil } })) {
+        .sheet(isPresented: Binding(get: { model.sharing != nil }, set: { if !$0 { model.sharing = nil } }), onDismiss: { model.shared() }) {
             if let url = model.sharing { EvShareSheet(url: url) }
         }
     }
@@ -159,9 +159,7 @@ struct EvScanCardView: View {
         if model.canReview {
             Button(model.reviewing ? "Claude is reading…" : "Review with Claude") {
                 announce("Claude is reading it.")
-                Task {
-                    if let said = await model.runReview() { announce(said) }
-                }
+                Task { await model.runReview() }
             }
             .buttonStyle(EvButtonStyle(.standard))
             .frame(maxWidth: .infinity)
@@ -257,6 +255,14 @@ struct EvScanCardView: View {
 @MainActor func announce(_ text: String) {
     #if canImport(UIKit)
     UIAccessibility.post(notification: .announcement, argument: text)
+    #endif
+}
+
+@MainActor var voiceOverRunning: Bool {
+    #if canImport(UIKit)
+    UIAccessibility.isVoiceOverRunning
+    #else
+    false
     #endif
 }
 
@@ -462,8 +468,13 @@ struct DocLineRow: View {
                     Circle().fill(ev.ink).frame(width: 4, height: 4).frame(width: 18, alignment: .center).alignmentGuide(.firstTextBaseline) { $0.height / 2 + 4 }
                         .accessibilityHidden(true)
                 }
-                Text(shown).evFont(14).foregroundStyle(ev.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if shown.isEmpty {
+                    Text("Nothing here, so it's left off your \(model.kind == .resume ? "resume" : "letter"). Edit it to write one.").evFont(14).italic().foregroundStyle(ev.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text(shown).evFont(14).foregroundStyle(ev.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             if preview != nil {
                 EvTag("Preview", .inLibrary).padding(.leading, bullet ? 18 : 0)

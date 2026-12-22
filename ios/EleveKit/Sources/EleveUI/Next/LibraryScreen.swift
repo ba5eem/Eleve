@@ -54,6 +54,13 @@ public struct LibraryScreen: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Show")
             }
+            if model.filter == LibStatus.review.rawValue, model.filters.contains(where: { $0.id == model.filter && $0.n > 0 }) {
+                VStack(alignment: .leading, spacing: EvSpace.xs) {
+                    Text("Check these before Elevé uses them: tap one to edit it, or to mark it ready on its own.").evFont(EvText.md).foregroundStyle(ev.ink2)
+                    Button("Mark all ready") { Task { await model.markAllReady() } }.buttonStyle(.ev)
+                }
+                .padding(.bottom, EvSpace.lg)
+            }
             details(v)
             card("Experience") {
                 if v.roles.isEmpty {
@@ -110,14 +117,15 @@ public struct LibraryScreen: View {
         }
         .sheet(isPresented: Binding(get: { model.form != nil }, set: { if !$0 { model.closeForm() } })) {
             if let form = model.form {
-                EvFormSheet(spec: form.spec, onSubmit: { values in Task { await model.submitForm(values) } }, onClose: { model.closeForm() })
+                EvFormSheet(spec: form.spec, onSubmit: { values in await model.submitForm(values); return nil }, onClose: { model.closeForm() })
                     .environment(\.ev, ev)
             }
         }
         .sheet(isPresented: $erasing) {
             EvFormSheet(spec: EvFormSpec(title: "Erase everything?", lead: eraseConfirm, submit: "Erase everything", fields: []), onSubmit: { _ in
+                await model.eraseEverything()
                 erasing = false
-                Task { await model.eraseEverything() }
+                return nil
             }, onClose: { erasing = false })
             .environment(\.ev, ev)
         }
@@ -127,9 +135,11 @@ public struct LibraryScreen: View {
         .fileImporter(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), allowedContentTypes: picking == .importResume ? Self.resumeTypes : [.json]) { result in
             let mode = picking
             picking = nil
-            guard case .success(let url) = result else { return }
+            guard case .success(let url) = result else { return model.onToast("Elevé couldn't open that file. Try again.", false) }
             if mode == .importResume { return readResume(url) }
-            guard let text = read(url) else { return }
+            guard let text = read(url) else {
+                return model.onToast("Elevé couldn't read \(url.lastPathComponent). It may be damaged, or not \(mode == .restore ? "an Elevé backup" : "a career library file").", false)
+            }
             Task {
                 if mode == .restore {
                     await model.restore(text)
@@ -140,7 +150,10 @@ public struct LibraryScreen: View {
             }
         }
         .fileExporter(isPresented: Binding(get: { exportFile != nil }, set: { if !$0 { exportFile = nil } }), document: exportFile, contentType: .json, defaultFilename: exportName) { result in
-            if case .success = result { model.onToast("Backup saved as \(exportName).", false) }
+            switch result {
+            case .success: model.onToast("Backup saved as \(exportName).", false)
+            case .failure: model.onToast("The backup wasn't saved. Try again.", false)
+            }
             exportFile = nil
         }
     }
@@ -181,7 +194,7 @@ public struct LibraryScreen: View {
             }
             HStack(spacing: EvSpace.xs) {
                 Menu {
-                    Button("A resume (PDF or Word)") { picking = .importResume }
+                    Button("A resume or cover letter (PDF or Word)") { picking = .importResume }
                     Button("A career library file (JSON)") { picking = .importLibrary }
                 } label: {
                     HStack(spacing: EvSpace.xxs) {
@@ -194,7 +207,7 @@ public struct LibraryScreen: View {
                 .buttonStyle(EvButtonStyle(v.empty ? .primary : .standard))
                 .frame(maxWidth: .infinity)
                 .disabled(readingResume)
-                .accessibilityHint("A resume, or a career library file")
+                .accessibilityHint("A resume, a cover letter, or a career library file")
                 Button("Add a role") { Task { await model.openForm("role") } }
                     .buttonStyle(EvButtonStyle(v.empty ? .standard : .primary))
                     .frame(maxWidth: .infinity)
@@ -369,7 +382,7 @@ public struct LibraryScreen: View {
             EvFlow(spacing: EvSpace.xs) {
                 Button("Save a backup") {
                     Task {
-                        guard let file = await model.backup() else { return }
+                        guard let file = await model.backup() else { return model.onToast("Elevé couldn't make the backup. Try again.", false) }
                         exportName = file.name
                         exportFile = JSONFile(text: file.text)
                     }
@@ -386,7 +399,7 @@ public struct LibraryScreen: View {
     private func importSheet(_ p: LibImportPreview) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text(model.importingResume ? "Import a resume" : "Import your library").evDisplay(EvText.lg).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
+                Text(model.importingResume ? "Import a resume or cover letter" : "Import your library").evDisplay(EvText.lg).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Close") { model.cancelImport() }.buttonStyle(.evQuiet)
             }

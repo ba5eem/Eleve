@@ -1,20 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { safeLocal } from "@/lib/idb-storage";
 import { THEMES } from "./themes";
 
 /** The chosen theme, kept in the browser. */
 export function useTheme(storageKey: string): [string, (id: string) => void] {
   const [theme, setTheme] = useState("night-shift");
   useEffect(() => {
-    const saved = localStorage.getItem(storageKey);
+    const saved = safeLocal()?.getItem(storageKey);
     if (saved && THEMES.some((t) => t.id === saved)) setTheme(saved);
   }, [storageKey]);
   const choose = useCallback(
     (id: string) => {
       setTheme(id);
       try {
-        localStorage.setItem(storageKey, id);
+        safeLocal()?.setItem(storageKey, id);
       } catch {
         /* private mode: the choice lasts for this visit */
       }
@@ -22,6 +23,15 @@ export function useTheme(storageKey: string): [string, (id: string) => void] {
     [storageKey],
   );
   return [theme, choose];
+}
+
+/** Colour the browser's own bar like the page under it. */
+export function useThemeColor(theme: string) {
+  useEffect(() => {
+    const app = document.querySelector(`.ev[data-theme="${theme}"]`);
+    const paper = app && getComputedStyle(app).getPropertyValue("--color-paper").trim();
+    if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", paper));
+  }, [theme]);
 }
 
 /** Theme cards, each drawn in its own theme. `sample` is the title shown on every card. */

@@ -4,25 +4,24 @@ This document explains how Elevé works under the hood: the product model, the m
 
 ## 1. Product model
 
-Elevé is organised around one journey: *a person finds a job, pastes the description, and leaves with a targeted resume*. Everything else supports that journey.
+Elevé is organised around one journey: *a person finds a job, pastes the posting, and leaves with a targeted resume and cover letter*. Everything else supports that journey.
 
 ```mermaid
 flowchart LR
-  H[Home<br/>paste a job] --> J[1 · Job<br/>what we understood]
-  J --> M[2 · Matches<br/>evidence per requirement]
-  M --> S[3 · Story<br/>questions about gaps]
-  S --> R[4 · Refine<br/>section by section]
-  R --> V[5 · Review<br/>export + save version]
-  L[(Career library)] -.-> M
-  S -. new examples .-> L
-  V -. usage + summaries .-> L
+  O[Opportunities<br/>paste a posting] --> F[Opportunity<br/>asks, and what backs them]
+  F --> R[Resume and Cover letter<br/>edit on the page]
+  R --> S[ATS scan<br/>score and line notes]
+  S --> R
+  S --> D[Download or share]
+  L[(Career library)] --> F
+  L -. other wordings .-> R
 ```
 
 Two kinds of data exist, and they are deliberately kept apart:
 
 | | Career library | Application |
 | --- | --- | --- |
-| What it is | Canonical facts about the person: roles, achievements, projects, skills, education, certifications, summaries, headlines | One job: the original posting, the parsed job, decisions made in the flow, the tailored draft, score history, exported versions, status |
+| What it is | Canonical facts about the person: roles, achievements, projects, skills, education, certifications, summaries, headlines | One job: the original posting, the parsed job, the resume and letter once they've been changed, and the last scan scores |
 | Lifetime | Grows across every application | One per job |
 | Wording | Original wording, plus saved *variants* per achievement | A tailored draft that points back to library items by id (`sourceIds`) |
 
@@ -30,10 +29,10 @@ Tailoring never overwrites a fact. A reworded bullet is a variant of the achieve
 
 ### Principles that shaped the code
 
-- **Nothing is invented.** The engine only selects, orders and words content the person supplied. Gap questions offer "pick an existing example", "write a new one" or "skip".
-- **The score informs and never blocks.** Export is available at any score. Every change in score has a plain-language reason.
+- **Nothing is invented.** The engine only selects, orders and words content the person supplied. An ask nothing backs is marked Not in your library.
+- **The score informs and never blocks.** Export is available at any score. Every check behind it is listed.
 - **Keyword stuffing earns nothing.** Repeating a term does not add points. Above a threshold, it adds a warning.
-- **Deterministic and local.** No model, no server, no network. The same input always gives the same result, and the rules are readable.
+- **Deterministic and local.** No model, no server, no network (except the optional Review with Claude, which only adds notes and suggestions). The same input always gives the same result, and the rules are readable.
 
 ## 2. Code layout
 
@@ -104,7 +103,7 @@ Coverage per requirement:
 
 Rejected evidence is excluded everywhere. The report also groups matching skills, related skills, missing skills, helpful experiences and projects, gaps, and items to clarify, which feed the Matches step.
 
-## 6. Scoring (`score.ts`)
+## 6. Scoring
 
 `scoreResume(resume, job)` scores the *actual resume text*, not the library, so it reflects what an employer would see.
 
@@ -120,7 +119,9 @@ readiness  = 0.50 × format   + 0.50 × quality
 
 Alignment and readiness are reported separately on purpose: a well-formatted resume for the wrong job should not look like a good fit, and a strong fit with formatting problems should say so.
 
-`explainChange(before, after)` compares two breakdowns and returns reasons such as "Now supports 'Experience with CI/CD pipelines'" or "Azure added to your skills". The UI shows the latest reason next to the score.
+`explainChange(before, after)` compares two breakdowns and returns reasons such as "Now supports 'Experience with CI/CD pipelines'" or "Azure added to your skills".
+
+The apps show the coverage per ask on the opportunity, and the ATS scan's score (`ats-text.ts` for the resume, `scan.ts` for the letter) on the documents. Alignment, readiness and `explainChange` belong to the old design and aren't shown.
 
 The scores are estimates from fixed rules. They are not a prediction of how any employer or applicant tracking system will rank a resume, and the UI says so.
 
@@ -160,12 +161,12 @@ Old `/edit/?id=` links redirect to `/apply/?id=`. Backups use a v2 format (`{ li
 | Layer | Command | What it covers |
 | --- | --- | --- |
 | Type check | `npm run lint` | Web and shared engine |
-| Unit | `npm test` | 164 tests: parsing, aliases, families, matching, scoring, stuffing, generation, the shared editing rules, import, migration, backup restore, storage |
+| Unit | `npm test` | Over 160 tests: parsing, aliases, families, matching, scoring, stuffing, generation, the shared editing rules, import, migration, backup restore, storage |
 | Browser journeys | `npm run build && npm run e2e` | Playwright journeys and storage checks against the static export (below) |
 | iPhone engine | `npm run ios:engine`, `npm run ios:golden`, `cd ios/EleveKit && swift test` | The bundled engine is current and gives byte-identical results in JavaScriptCore and Node (294 golden cases); store and import tests |
 | iPhone UI | Xcode, the `NextTour` and `StoreShots` UI tests | The new screens in every theme, settings and sign-in, keeping and erasing work, App Store screenshots |
 
-The browser journeys (`tests/e2e/journeys.test.mjs`, `storage.test.mjs`, `offline.test.mjs`), run in CI on every push:
+The browser journeys (`tests/e2e/journeys.test.mjs`, `storage.test.mjs`, `offline.test.mjs`, `safeguards.test.mjs`), run in CI on every push:
 
 1. The landing page, and an empty first start
 2. Importing a resume, then a posting through to resume, scan, PDF, letter and the scanner
@@ -174,7 +175,8 @@ The browser journeys (`tests/e2e/journeys.test.mjs`, `storage.test.mjs`, `offlin
 5. Erase everything, a shared `/view/` link, applications saved by the old app
 6. Phone layout at 375 and 320px with no sideways scrolling
 7. Saving survives reloads, other tabs, failed writes and damaged data
-8. Offline: the app and its library work without a network
+8. Offline: the app and its library work without a network, and a tab open across a deploy can still load its files
+9. Safeguards: shares stay on the device, Erase everything leaves nothing, blocked storage, late results, keyboard and assistive technology
 
 ## 11. Known limitations
 

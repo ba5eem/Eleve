@@ -48,7 +48,7 @@ public final class AppStore {
         AppStore(directory: liveDirectory, legacy: .expo())
     }
 
-    public static var liveDirectory: URL {
+    public nonisolated static var liveDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "Eleve", directoryHint: .isDirectory)
     }
 

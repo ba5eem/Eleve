@@ -12,17 +12,13 @@ enum ResumeFiles {
         let data: Data
         switch format {
         case .pdf:
-            data = try await PDFRenderer.pdf(html: try await store.resumeHTML(resume))
+            data = try await PDFRenderer.pdf(html: try await store.resumeHTML(resume), title: "Resume")
         case .docx:
             data = try await Task.detached(priority: .userInitiated) { try DocxExporter.shared.docx(resume: resume) }.value
         case .txt:
             data = Data(try await store.resumeText(resume).utf8)
         }
-        let folder = FileManager.default.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appending(path: "\(baseName.isEmpty ? "resume" : baseName).\(format.fileExtension)")
-        try data.write(to: url, options: .atomic)
-        return url
+        return try SharedFiles.write(data, name: "\(baseName.isEmpty ? "resume" : baseName).\(format.fileExtension)")
     }
 }
 
@@ -38,27 +34,23 @@ enum NextFiles {
         let data: Data
         switch format {
         case .pdf:
-            data = try await PDFRenderer.pdf(html: try await store.letterHTML(letter, resume: resume))
+            data = try await PDFRenderer.pdf(html: try await store.letterHTML(letter, resume: resume), title: "Cover letter")
         case .docx:
             data = try await Task.detached(priority: .userInitiated) { try DocxExporter.shared.letterDocx(text: letter, resume: resume) }.value
         case .txt:
             data = Data(letter.utf8)
         }
-        let folder = FileManager.default.temporaryDirectory.appending(path: "Exports", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appending(path: "\(fileBase.isEmpty ? "cover-letter" : fileBase).\(format.rawValue)")
-        try data.write(to: url, options: .atomic)
-        return url
+        return try SharedFiles.write(data, name: "\(fileBase.isEmpty ? "cover-letter" : fileBase).\(format.rawValue)")
     }
 }
 
-/// Prints the resume HTML to a paginated US Letter PDF with the margins the
+/// Prints a resume's or letter's HTML to a paginated US Letter PDF with the margins the
 /// web app's print stylesheet uses (0.6 inch).
 @MainActor
 final class PDFRenderer: NSObject, WKNavigationDelegate {
     private var continuation: CheckedContinuation<Void, Error>?
 
-    static func pdf(html: String) async throws -> Data {
+    static func pdf(html: String, title: String) async throws -> Data {
         let page = CGRect(x: 0, y: 0, width: 612, height: 792)
         let web = WKWebView(frame: page)
         let renderer = PDFRenderer()
@@ -72,7 +64,7 @@ final class PDFRenderer: NSObject, WKNavigationDelegate {
         printer.setValue(page, forKey: "paperRect")
         printer.setValue(page.insetBy(dx: 43.2, dy: 43.2), forKey: "printableRect")
         let data = NSMutableData()
-        UIGraphicsBeginPDFContextToData(data, page, [kCGPDFContextTitle as String: "Resume"])
+        UIGraphicsBeginPDFContextToData(data, page, [kCGPDFContextTitle as String: title])
         printer.prepare(forDrawingPages: NSRange(location: 0, length: printer.numberOfPages))
         for index in 0..<printer.numberOfPages {
             UIGraphicsBeginPDFPage()

@@ -10,6 +10,7 @@ import EleveCore
 public struct OpportunityScreen: View {
     @Bindable var model: NextModel
     @State private var postingOpen = false
+    @State private var details: EvFormSpec?
     @Environment(\.ev) private var ev
     @Environment(\.openURL) private var openURL
 
@@ -36,6 +37,16 @@ public struct OpportunityScreen: View {
         }
         .padding(.horizontal, EvSpace.gutter)
         .padding(.top, EvSpace.xl)
+        .sheet(isPresented: Binding(get: { details != nil }, set: { if !$0 { details = nil } })) {
+            if let spec = details {
+                EvFormSheet(spec: spec, onSubmit: { values in
+                    let problem = await model.saveDetails(values)
+                    if problem == nil { details = nil }
+                    return problem
+                }, onClose: { details = nil })
+                .environment(\.ev, ev)
+            }
+        }
     }
 
     @ViewBuilder private func main(_ view: NextOpportunity) -> some View {
@@ -43,6 +54,9 @@ public struct OpportunityScreen: View {
             Text(view.company).evFont(EvText.lg).foregroundStyle(ev.ink2).padding(.bottom, EvSpace.xs)
         }
         EvHeading(view.title)
+        Button("Edit the details") { Task { details = await model.detailsForm() } }
+            .buttonStyle(.evQuiet)
+            .padding(.leading, -EvSpace.md)
         if let url = URL(string: view.url), !view.url.isEmpty {
             Button("The original posting") { openURL(url) }
                 .evFont(EvText.md)

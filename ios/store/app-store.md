@@ -79,9 +79,10 @@ To retake them:
 1. The version (`MARKETING_VERSION` in the Xcode project) is raised: 2.0.0 for the new design. Build numbers come from the time.
 2. The screenshots (above) uploaded to the version in App Store Connect.
 3. The description, promotional text, keywords and release notes above are pasted into App Store Connect.
-4. App Privacy: check that "Data Not Collected" still fits (see below), and update it in App Store Connect if not.
-5. Run **iOS release (TestFlight)** from the Actions tab, or push a tag `ios-v2.0.0`. It runs the iOS checks first, then signs and uploads.
-6. Install the build from TestFlight on an iPhone (and an iPad if you have one) and open each screen with your own data before submitting it for review.
+4. The privacy manifest (`ios/Eleve/PrivacyInfo.xcprivacy`) still fits: no tracking, no collected data, and UserDefaults for the app's own settings. Add an entry if the app starts using another of Apple's required-reason APIs.
+5. App Privacy: check that "Data Not Collected" still fits (see below), and update it in App Store Connect if not.
+6. Run **iOS release (TestFlight)** from the Actions tab, or push a tag `ios-v2.0.0`. It runs the iOS checks first, then signs and uploads.
+7. Install the build from TestFlight on an iPhone (and an iPad if you have one) and open each screen with your own data before submitting it for review.
 
 **App Privacy and Review with Claude.** Elevé itself collects nothing. Review with Claude, when the person adds their own API key, sends the job posting and the document's lines to Anthropic under that person's own Anthropic account. Apple counts data as "collected" when it's sent off the device and kept by the developer or its partners; Anthropic isn't Elevé's partner here, and the person sends it with their own key. Whether that still means "Data Not Collected" is the owner's call; the alternative is to declare "Other User Content", not linked to the user and not used for tracking.
 

@@ -1,12 +1,17 @@
 import Foundation
 
+/// A saved file that's there but can't be read, or doesn't hold what it should.
+public struct DamagedFile: Error, Equatable, Sendable {
+    public let url: URL
+}
+
 /// Saves engine data as JSON files in the app's own folder:
 ///
 ///     <root>/career.json             the career library
 ///     <root>/applications/<id>.json  one file per application
 ///     <root>/import-state            "started" or "complete": importing from the Expo app
 ///     <root>/pending-change.json     a change to an application and the library, until both are written
-///     <root>/snapshots.json          copies taken before big changes (restore, import, delete), newest first
+///     <root>/unreadable/             files that couldn't be read, set aside when starting over
 ///
 /// Each write replaces its file atomically, so a crash never leaves half a
 /// file. Changes that touch two files (an application and the library) are
@@ -18,7 +23,7 @@ public actor FileStore {
     private var careerFile: URL { root.appending(path: "career.json") }
     private var importStateFile: URL { root.appending(path: "import-state") }
     var journalFile: URL { root.appending(path: "pending-change.json") }
-    private var snapshotsFile: URL { root.appending(path: "snapshots.json") }
+    private var unreadableDir: URL { root.appending(path: "unreadable", directoryHint: .isDirectory) }
 
     /// How far importing from the Expo app got.
     public enum ImportState: String, Sendable {
@@ -43,8 +48,28 @@ public actor FileStore {
         return apps.contains { $0.hasSuffix(".json") }
     }
 
-    public func readCareer() -> String? {
-        try? String(contentsOf: careerFile, encoding: .utf8)
+    /// The saved library's JSON, or nil when none has been saved. Throws
+    /// `DamagedFile` when there is one that can't be read: that's never the same
+    /// as an empty library, which the next change would save over it.
+    public func readCareer() throws -> String? {
+        try readObject(careerFile)
+    }
+
+    /// The library's file, to report it as damaged.
+    public var careerURL: URL { careerFile }
+
+    /// A file's text, which must be a JSON object's. Nil when there's no file.
+    private func readObject(_ url: URL) throws -> String? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        } catch {
+            throw DamagedFile(url: url)
+        }
+        guard let text = String(data: data, encoding: .utf8), text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{") else { throw DamagedFile(url: url) }
+        return text
     }
 
     public func writeCareer(_ text: String) throws {
@@ -52,10 +77,25 @@ public actor FileStore {
         try Data(text.utf8).write(to: careerFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    /// Every saved application's JSON, in no particular order.
-    public func readApplications() -> [String] {
-        let files = (try? FileManager.default.contentsOfDirectory(at: applicationsDir, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "json" }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+    /// Every saved application's JSON, in no particular order, and how many files couldn't be read.
+    public func readApplications() -> (texts: [String], unreadable: Int) {
+        let files = ((try? FileManager.default.contentsOfDirectory(at: applicationsDir, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }
+        let texts = files.compactMap { (try? readObject($0)) ?? nil }
+        return (texts, files.count - texts.count)
+    }
+
+    /// Move a damaged file out of the way, so the app can start without it and nothing is lost.
+    public func setAside(_ url: URL) throws {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try FileManager.default.createDirectory(at: unreadableDir, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: url, to: unreadableDir.appending(path: "\(UUID().uuidString)-\(url.lastPathComponent)"))
+    }
+
+    /// Delete every application, readable or not, and the files that were set aside.
+    public func eraseApplications() throws {
+        for url in [applicationsDir, unreadableDir] where FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
     }
 
     public func writeApplication(id: String, _ text: String) throws {
@@ -98,25 +138,17 @@ public actor FileStore {
         } catch CocoaError.fileReadNoSuchFile {
             return false
         }
-        let journal = try JSONDecoder().decode(Journal.self, from: data)
+        guard let journal = try? JSONDecoder().decode(Journal.self, from: data) else { throw DamagedFile(url: journalFile) }
         try writeApplication(id: journal.applicationID, journal.application)
         if let career = journal.career { try writeCareer(career) }
         try FileManager.default.removeItem(at: journalFile)
         return true
     }
 
-    /// The snapshots file's text, if there is one.
-    public func readSnapshots() -> String? {
-        try? String(contentsOf: snapshotsFile, encoding: .utf8)
-    }
-
-    public func writeSnapshots(_ text: String) throws {
-        try ensureDirectories()
-        try Data(text.utf8).write(to: snapshotsFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-
+    /// Earlier versions kept copies here that nothing could open.
     public func deleteSnapshots() throws {
-        if FileManager.default.fileExists(atPath: snapshotsFile.path) { try FileManager.default.removeItem(at: snapshotsFile) }
+        let url = root.appending(path: "snapshots.json")
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
     }
 
     public func deleteApplication(id: String) throws {

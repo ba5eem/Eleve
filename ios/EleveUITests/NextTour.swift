@@ -174,7 +174,7 @@ final class NextTour: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in'")).firstMatch.tap()
         // The Keychain outlives a reinstall: start over if an earlier run set one up.
         let startOver = app.buttons["Forgot the passphrase? Start over"]
-        if startOver.waitForExistence(timeout: 3) { startOver.tap() }
+        if startOver.waitForExistence(timeout: 3) { removeSignIn(app, startOver) }
         let setUp = app.buttons["Set up and sign in"]
         XCTAssertTrue(setUp.waitForExistence(timeout: 10))
         snap("sign-in-setup")
@@ -193,8 +193,15 @@ final class NextTour: XCTestCase {
         snap("sign-in-key")
         app.buttons["Sign out"].tap()
         XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
-        app.buttons["Forgot the passphrase? Start over"].tap()
+        removeSignIn(app, app.buttons["Forgot the passphrase? Start over"])
         XCTAssertTrue(setUp.waitForExistence(timeout: 5))
+    }
+
+    /// Starting over asks first.
+    private func removeSignIn(_ app: XCUIApplication, _ button: XCUIElement) {
+        button.tap()
+        XCTAssertTrue(app.staticTexts["Remove your sign-in and API key?"].waitForExistence(timeout: 5))
+        app.buttons["form-submit"].tap()
     }
 
     private static let posting = "Senior Backend Engineer at Northwind Labs\n\nWhat you'll do:\n- Build and run APIs used by millions\n\nRequirements:\n- 5+ years with Node.js and PostgreSQL\n- Experience leading projects\n\nNice to have:\n- Kubernetes"
@@ -221,6 +228,12 @@ final class NextTour: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Northwind'")).firstMatch.exists)
+        app.terminate()
+        // Straight to the resume: the opportunity that was open is still open.
+        app.launchArguments = ["-next", "-nextTheme", "night-shift", "-nextScreen", "resume"]
+        app.launch()
+        XCTAssertTrue(app.buttons.matching(identifier: "doc-line").firstMatch.waitForExistence(timeout: 30), "The resume didn't come back after a relaunch")
+        app.buttons["Jobs"].tap()
         app.buttons["settings"].tap()
         app.buttons["Erase everything"].tap()
         XCTAssertTrue(app.staticTexts["Erase everything?"].waitForExistence(timeout: 5))

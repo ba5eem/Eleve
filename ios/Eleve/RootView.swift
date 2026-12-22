@@ -15,7 +15,7 @@ struct RootView: View {
         case .loading:
             LaunchView().evTheme(theme)
         case .failed(let message):
-            LoadFailedView(message: message) { Task { await store.load() } }.evTheme(theme)
+            LoadFailedView(message: message, damaged: store.damaged, retry: { Task { await store.load() } }, startWithout: { Task { await store.startWithoutDamagedFile() } }).evTheme(theme)
         case .ready:
             NextRoot()
         }
@@ -85,9 +85,12 @@ struct LaunchView: View {
 }
 
 /// When saved data couldn't be read: what happened and Retry, in the design.
+/// When one file is to blame, also a way to keep a copy of it and to go on without it.
 struct LoadFailedView: View {
     let message: String
+    let damaged: URL?
     let retry: () -> Void
+    let startWithout: () -> Void
     @Environment(\.ev) private var ev
 
     var body: some View {
@@ -98,6 +101,11 @@ struct LoadFailedView: View {
                     .evDisplay(EvText.xxl).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
                 Text(message).evFont(EvText.md).foregroundStyle(ev.muted).textSelection(.enabled)
                 Button("Retry", action: retry).buttonStyle(.evPrimary)
+                if let damaged {
+                    ShareLink("Share the damaged file", item: damaged).buttonStyle(.ev)
+                    Button("Start without it", action: startWithout).buttonStyle(.ev)
+                    Text("The file is kept on this device until you use Erase everything.").evFont(EvText.sm).foregroundStyle(ev.muted)
+                }
             }
             .padding(.horizontal, EvSpace.gutter)
             .frame(maxWidth: EvSpace.wideColumn, alignment: .leading)

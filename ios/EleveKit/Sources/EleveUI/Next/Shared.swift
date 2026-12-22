@@ -140,14 +140,16 @@ public struct EvFormSpec: Decodable, Sendable, Hashable {
 struct EvFormSheet: View {
     let spec: EvFormSpec
     var danger = false
-    let onSubmit: ([String: String]) -> Void
+    /// Saves the form, or returns why it can't. The one who opened the form closes it.
+    let onSubmit: @MainActor ([String: String]) async -> String?
     let onClose: () -> Void
     @State private var values: [String: String]
     @State private var problem = ""
+    @State private var working = false
     @FocusState private var focus: String?
     @Environment(\.ev) private var ev
 
-    init(spec: EvFormSpec, danger: Bool = false, onSubmit: @escaping ([String: String]) -> Void, onClose: @escaping () -> Void) {
+    init(spec: EvFormSpec, danger: Bool = false, onSubmit: @escaping @MainActor ([String: String]) async -> String?, onClose: @escaping () -> Void) {
         self.spec = spec
         self.danger = danger
         self.onSubmit = onSubmit
@@ -208,9 +210,18 @@ struct EvFormSheet: View {
         if let missing = spec.fields.first(where: { $0.required == true && (values[$0.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
             problem = "\(missing.label) is needed."
             focus = missing.key
+            announce(problem)
             return
         }
-        onSubmit(values)
+        guard !working else { return }
+        working = true
+        Task {
+            let said = await onSubmit(values)
+            working = false
+            guard let said else { return }
+            problem = said
+            announce(said)
+        }
     }
 
     @ViewBuilder private func fieldView(_ f: EvField) -> some View {

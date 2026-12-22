@@ -82,11 +82,10 @@ public struct SettingsScreen: View {
         .onAppear { owner.load() }
         .sheet(isPresented: $erasing) {
             EvFormSheet(spec: EvFormSpec(title: "Erase everything?", lead: "Erase your library, every opportunity, and your sign-in and API key from this phone? Save a backup in the Library first if you might want them back. This can't be undone.", submit: "Erase everything", fields: []), danger: true, onSubmit: { _ in
+                await onErase()
                 erasing = false
-                Task {
-                    await onErase()
-                    onClose()
-                }
+                onClose()
+                return nil
             }, onClose: { erasing = false })
             .environment(\.ev, ev)
         }
@@ -120,16 +119,28 @@ public struct SettingsScreen: View {
 /// Sign in, then the key and model.
 struct OwnerPanel: View {
     let model: OwnerModel
+    @State private var removing = false
+    @Environment(\.ev) private var ev
 
     var body: some View {
-        switch model.state {
-        case .open:
-            OwnerClaudeSettings(model: model)
-                .id("\(model.keyEnd ?? ""):\(model.model?.id ?? "")")
-        case .setup:
-            OwnerSignIn(model: model, email: nil)
-        case .locked(let email):
-            OwnerSignIn(model: model, email: email)
+        Group {
+            switch model.state {
+            case .open:
+                OwnerClaudeSettings(model: model, onRemove: { removing = true })
+                    .id("\(model.keyEnd ?? ""):\(model.model?.id ?? "")")
+            case .setup:
+                OwnerSignIn(model: model, email: nil, onRemove: {})
+            case .locked(let email):
+                OwnerSignIn(model: model, email: email, onRemove: { removing = true })
+            }
+        }
+        .sheet(isPresented: $removing) {
+            EvFormSheet(spec: EvFormSpec(title: "Remove your sign-in and API key?", lead: "Your email and any API key saved on this phone are deleted. Anthropic shows a key only once, so you may need to make a new one. Your library and opportunities stay.", submit: "Remove them", fields: []), danger: true, onSubmit: { _ in
+                guard model.forget() else { return "Elevé couldn't remove them. Try again." }
+                removing = false
+                return nil
+            }, onClose: { removing = false })
+            .environment(\.ev, ev)
         }
     }
 }
@@ -234,6 +245,8 @@ private struct OwnerSignIn: View {
     let model: OwnerModel
     /// The saved sign-in's email, or nil to set one up.
     let email: String?
+    /// Asks before removing the sign-in.
+    let onRemove: () -> Void
     @State private var typedEmail: String
     @State private var pass = ""
     @State private var confirm = ""
@@ -242,8 +255,9 @@ private struct OwnerSignIn: View {
     @FocusState private var focus: Field?
     @Environment(\.ev) private var ev
 
-    init(model: OwnerModel, email: String?) {
+    init(model: OwnerModel, email: String?, onRemove: @escaping () -> Void) {
         self.model = model
+        self.onRemove = onRemove
         self.email = email
         _typedEmail = State(initialValue: email ?? "")
     }
@@ -265,7 +279,7 @@ private struct OwnerSignIn: View {
                 .frame(maxWidth: .infinity)
                 .disabled(busy)
             if !setup {
-                Button("Forgot the passphrase? Start over") { model.forget() }
+                Button("Forgot the passphrase? Start over", action: onRemove)
                     .buttonStyle(.evQuiet)
                     .frame(maxWidth: .infinity)
             }
@@ -307,6 +321,8 @@ private struct OwnerClaudeSettings: View {
     enum Busy { case models, save }
 
     let model: OwnerModel
+    /// Asks before removing the sign-in and key.
+    let onRemove: () -> Void
     @State private var editing: Bool
     @State private var key = ""
     @State private var models: [OwnerModelChoice]?
@@ -317,8 +333,9 @@ private struct OwnerClaudeSettings: View {
     @FocusState private var focus: Field?
     @Environment(\.ev) private var ev
 
-    init(model: OwnerModel) {
+    init(model: OwnerModel, onRemove: @escaping () -> Void) {
         self.model = model
+        self.onRemove = onRemove
         _editing = State(initialValue: model.keyEnd == nil || model.model == nil)
         _chosen = State(initialValue: model.model?.id ?? "")
         _remember = State(initialValue: model.keyEnd == nil ? true : model.remembered)
@@ -358,7 +375,7 @@ private struct OwnerClaudeSettings: View {
                 .buttonStyle(.ev).frame(maxWidth: .infinity)
             Button("Sign out") { model.signOut() }
                 .buttonStyle(.evPrimary).frame(maxWidth: .infinity)
-            Button("Remove the sign-in and key from this phone") { model.forget() }
+            Button("Remove the sign-in and key from this phone", action: onRemove)
                 .buttonStyle(.evQuiet).frame(maxWidth: .infinity)
         }
     }

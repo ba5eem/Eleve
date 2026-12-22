@@ -5,6 +5,7 @@ import EleveCore
 public struct NextApp: View {
     @State private var model: NextModel
     @State private var showingSettings = false
+    @State private var unreadableSeen = false
     private let alert: EvAlertBanner?
     @AppStorage(EvThemeID.storageKey) private var themeRaw = EvThemeID.standard.rawValue
 
@@ -17,7 +18,7 @@ public struct NextApp: View {
     }
 
     public var body: some View {
-        EvShell(screen: $model.screen, alert: alert, onSettings: { showingSettings = true }, onSelect: { picked in
+        EvShell(screen: $model.screen, alert: alert ?? unreadable, onSettings: { showingSettings = true }, onSelect: { picked in
             if picked == .jobs { model.showingOpportunity = false }
         }) { screen in
             switch screen {
@@ -43,6 +44,8 @@ public struct NextApp: View {
         .task {
             await model.refresh()
             await model.library.refresh()
+            // The opportunity that was open last time: its resume and letter need the engine's pick.
+            if model.openID != nil { await model.pick() }
         }
         .onChange(of: model.store.revision) {
             Task { await model.refresh() }
@@ -54,16 +57,27 @@ public struct NextApp: View {
             }
         }
         .task(id: model.toast) {
-            guard model.toast != nil else { return }
-            if case .changed = model.toast { try? await Task.sleep(for: .seconds(6)) } else if case .document = model.toast { try? await Task.sleep(for: .seconds(6)) } else { try? await Task.sleep(for: .seconds(8)) }
+            guard let shown = model.toast else { return }
+            // After a sheet closes VoiceOver reads the screen, which would cut this off.
+            try? await Task.sleep(for: .milliseconds(400))
+            if Task.isCancelled { return }
+            announce(shown.offersUndo ? "\(shown.text) Undo is at the end of the screen." : shown.text)
+            try? await Task.sleep(for: .seconds(shown.offersUndo && voiceOverRunning ? 30 : 7))
             if !Task.isCancelled { model.toast = nil }
         }
     }
 
+    /// Opportunities whose files couldn't be read at launch.
+    private var unreadable: EvAlertBanner? {
+        let n = model.store.unreadableApplications
+        guard n > 0, !unreadableSeen else { return nil }
+        return EvAlertBanner("Elevé couldn't read \(n) saved \(n == 1 ? "opportunity" : "opportunities"). \(n == 1 ? "Its file is" : "Their files are") still on this device, but not in the list below or in a backup. Restoring a backup you saved earlier can bring \(n == 1 ? "it" : "them") back.", actions: [("Dismiss", { unreadableSeen = true })])
+    }
+
     @ViewBuilder private var toast: some View {
         switch model.toast {
-        case .removed(let label, _):
-            EvToast("Removed \(label), with its resume and letter.") { Task { await model.undoRemove() } }
+        case .removed:
+            EvToast(model.toast?.text ?? "") { Task { await model.undoRemove() } }
                 .padding(.horizontal, EvSpace.gutter)
                 .padding(.bottom, 96)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -85,6 +99,24 @@ public struct NextApp: View {
                 .padding(.bottom, 96)
         case nil:
             EmptyView()
+        }
+    }
+}
+
+extension NextModel.Toast {
+    /// What it says.
+    var text: String {
+        switch self {
+        case .removed(let label, _): "Removed \(label), with its resume and letter."
+        case .note(let text), .changed(let text, _), .document(let text, _, _): text
+        }
+    }
+
+    var offersUndo: Bool {
+        switch self {
+        case .removed: true
+        case .note: false
+        case .changed(_, let undo), .document(_, let undo, _): undo
         }
     }
 }

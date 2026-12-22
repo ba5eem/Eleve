@@ -173,6 +173,8 @@ public final class DocumentModel {
     var owner: OwnerModel?
 
     public private(set) var appID: String?
+    /// Goes up whenever another document takes this one's place, so work that waited can tell.
+    private var visit = 0
     private var generated: RawJSON?
     public private(set) var doc: EvDocument?
     public private(set) var page: EvDocPage?
@@ -247,6 +249,7 @@ public final class DocumentModel {
     }
 
     private func reset(appID: String?, generated: RawJSON?) {
+        visit += 1
         self.appID = appID
         self.generated = generated
         doc = nil
@@ -318,7 +321,7 @@ public final class DocumentModel {
     public func confirmReplace() async {
         guard case .replace(let id, let pick?) = mode, let alt = alts[id]?.first(where: { $0.id == pick }) else { return }
         mode = .idle
-        await apply(try? await outcome("replaceItem", id, .value(alt.text)))
+        await apply(try? await outcome("replaceItem", id, .value(alt.text), .value(alt.source)))
     }
 
     /// Drop a dragged line on another line: before it, or after it when `after`.
@@ -340,13 +343,13 @@ public final class DocumentModel {
         await apply(try? await store.engine.call("dropItem", [.value(kind.rawValue), .value(doc), .value(dragged), .value(group), .value(index)]).decode(DocOutcome.self))
     }
 
-    private func outcome(_ fn: String, _ id: String, _ arg: EngineArg) async throws -> DocOutcome? {
+    private func outcome(_ fn: String, _ id: String, _ args: EngineArg...) async throws -> DocOutcome? {
         guard let doc else { return nil }
-        return try await store.engine.call(fn, [.value(kind.rawValue), .value(doc), .value(id), arg], as: DocOutcome.self)
+        return try await store.engine.call(fn, [.value(kind.rawValue), .value(doc), .value(id)] + args, as: DocOutcome.self)
     }
 
     private func apply(_ o: DocOutcome?) async {
-        guard let o else { return }
+        guard let o else { return onToast("Elevé couldn't save this change. Try again.", false) }
         switch o.kind {
         case "commit":
             guard let next = o.doc else { return }
@@ -403,23 +406,30 @@ public final class DocumentModel {
 
     // MARK: Scan
 
+    private struct Score: Decodable { let score: Int }
+
     /// Run the ATS scan, keep its score with the opportunity, and return what to announce.
+    /// Lines can change while it runs: it reads them as they are at the end of the wait,
+    /// and saves only its score. It says nothing once another opportunity is open.
     @discardableResult
     public func runScan(reduceMotion: Bool) async -> String? {
-        guard !scanning, let doc, let app, let generated, let page else { return nil }
+        guard !scanning, let appID, doc != nil, page != nil else { return nil }
+        let mine = visit
         mode = .idle
         scanning = true
+        defer { if mine == visit { scanning = false } }
         try? await Task.sleep(for: .milliseconds(reduceMotion ? 300 : 1400))
-        defer { scanning = false }
+        guard mine == visit, let doc, let app, let generated, let page else { return nil }
         do {
             let out = try await store.engine.call("scanDoc", [.value(kind.rawValue), .raw(app.raw), .raw(generated), .raw(store.library), .value(doc)])
             let result = try await store.engine.call("__pick", [.raw(out), "scan"])
-            let scanned = try await store.engine.call("__pick", [.raw(out), "app"])
-            try? await store.putApplication(scanned)
+            try? await store.setInApplication(appID, path: ["scans", kind.rawValue], value: try result.decode(Score.self).score)
+            guard mine == visit else { return nil }
             scan = result
             await refreshCard()
             return try await store.engine.call("scanAnnouncement", [.value(page.noun), .raw(result)], as: String.self)
         } catch {
+            guard mine == visit else { return nil }
             onToast("Couldn't scan this. Try again.", false)
             return nil
         }
@@ -434,14 +444,18 @@ public final class DocumentModel {
 
     /// Have Claude review the document as it is now, and return what to announce.
     /// Its notes show under the lines, and its wordings come first under Replace.
+    /// A reply that comes after another opportunity was opened is dropped.
     @discardableResult
     public func runReview() async -> String? {
         guard !reviewing, let owner, let doc, let page, let app, let posting = try? app.raw.decode(AppPosting.self).job.posting else { return nil }
+        let mine = visit
         mode = .idle
         reviewing = true
-        defer { reviewing = false }
+        defer { if mine == visit { reviewing = false } }
         let said: String
-        switch await owner.review(kind: kind, posting: posting, doc: doc) {
+        let reply = await owner.review(kind: kind, posting: posting, doc: doc)
+        guard mine == visit else { return nil }
+        switch reply {
         case .problem(let problem):
             said = problem
         case .notes(let notes):
@@ -456,9 +470,16 @@ public final class DocumentModel {
 
     // MARK: Share
 
+    /// The share sheet has closed: the file has gone where it was sent, so remove it from here.
+    public func shared() {
+        sharing = nil
+        SharedFiles.clear()
+    }
+
     /// Make the file and open the share sheet, or say why not.
     public func share(_ format: DocFormat) async {
         guard !exporting, let files, let app, let generated else { return }
+        let mine = visit
         exporting = true
         defer { exporting = false }
         do {
@@ -466,7 +487,8 @@ public final class DocumentModel {
             let head = try out.decode(DocExportHead.self)
             guard head.ok else { return onToast(head.problem ?? "Nothing was shared.", false) }
             let resume = try await store.engine.call("__pick", [.raw(out), "resume"])
-            sharing = try await files.make(format, resume, kind == .letter ? head.text : nil, head.fileBase ?? kind.rawValue)
+            let url = try await files.make(format, resume, kind == .letter ? head.text : nil, head.fileBase ?? kind.rawValue)
+            if mine == visit { sharing = url } else { try? FileManager.default.removeItem(at: url) }
         } catch {
             onToast("That file didn't work. Try again, or another format.", false)
         }

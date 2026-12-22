@@ -51,8 +51,8 @@ struct EvHeading: View {
 
 public struct JobsScreen: View {
     @Bindable var model: NextModel
-    @State private var text = ""
     @State private var note = ""
+    @State private var reading = false
     @FocusState private var pasteFocused: Bool
     @Environment(\.ev) private var ev
 
@@ -95,14 +95,14 @@ public struct JobsScreen: View {
         VStack(alignment: .leading, spacing: EvSpace.xs) {
             Text("Paste a job posting").evFont(EvText.md, weight: .semibold).foregroundStyle(ev.ink)
             ZStack(alignment: .topLeading) {
-                if text.isEmpty {
+                if model.pasteText.isEmpty {
                     Text("The whole posting: title, company, what they're looking for.")
                         .evFont(EvText.md)
                         .foregroundStyle(ev.muted)
                         .padding(EvSpace.sm)
                         .allowsHitTesting(false)
                 }
-                TextEditor(text: $text)
+                TextEditor(text: $model.pasteText)
                     .evFont(EvText.md)
                     .foregroundStyle(ev.ink)
                     .scrollContentBackground(.hidden)
@@ -110,7 +110,7 @@ public struct JobsScreen: View {
                     .padding(.vertical, EvSpace.xxs)
                     .focused($pasteFocused)
                     .accessibilityLabel("Paste a job posting")
-                    .onChange(of: text) { note = "" }
+                    .onChange(of: model.pasteText) { note = "" }
             }
             .frame(minHeight: 120)
             .background(ev.paper, in: RoundedRectangle(cornerRadius: EvRadius.control, style: .continuous))
@@ -118,23 +118,25 @@ public struct JobsScreen: View {
                 RoundedRectangle(cornerRadius: EvRadius.control, style: .continuous)
                     .strokeBorder(pasteFocused ? ev.focus : ev.rule, lineWidth: pasteFocused ? 2 : 1)
             }
-            Text(note.isEmpty ? "Or press Open in Elevé on a posting in Borderless." : note)
+            Text(note.isEmpty ? "Copy the whole posting from the job's page. It's read on this device." : note)
                 .evFont(EvText.sm)
                 .foregroundStyle(ev.muted)
                 .accessibilityAddTraits(.updatesFrequently)
             Button("Read posting") {
+                reading = true
                 Task {
-                    if let problem = await model.pasteProblem(text) {
+                    defer { reading = false }
+                    if let problem = await model.pasteProblem(model.pasteText) {
                         note = problem
+                        announce(problem)
                         return
                     }
-                    let posting = text
-                    text = ""
                     pasteFocused = false
-                    await model.start(posting: posting)
+                    await model.start(posting: model.pasteText)
                 }
             }
             .buttonStyle(.evPrimary)
+            .disabled(reading)
             .frame(maxWidth: .infinity)
         }
         .padding(EvSpace.md)

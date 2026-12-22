@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { dropRaw, eraseKeys, onExternalChange, readRaw, revisionedStorage, settle, useStorageStatus } from "@/lib/idb-storage";
 import { APPS_KEY, CAREER_KEY, LEGACY_LIBRARY_KEY, LEGACY_RESUMES_KEY, createStores } from "@/lib/state/stores";
 import { createApplication, type Application } from "@/lib/engine/application";
-import { isLibraryEmpty, mergeLibraries, normalizeLibrary, type CareerLibrary } from "@/lib/engine/career";
+import { holdsNothing, isLibraryEmpty, mergeLibraries, normalizeLibrary, type CareerLibrary } from "@/lib/engine/career";
 import { sameOpportunity } from "@/app-state/opportunity";
 
 /**
@@ -45,7 +45,7 @@ export async function carryOverNext(): Promise<void> {
     const incoming = normalizeLibrary(lib);
     if (!isLibraryEmpty(incoming)) {
       const { replaceLibrary, library } = useCareer.getState();
-      replaceLibrary(isLibraryEmpty(library) ? incoming : mergeLibraries(library, incoming).library);
+      replaceLibrary(holdsNothing(library) ? incoming : mergeLibraries(library, incoming).library);
     }
   }
   if (Array.isArray(apps) && apps.length) useApplications.getState().importMany(apps);

@@ -265,6 +265,12 @@ export function isLibraryEmpty(lib: CareerLibrary): boolean {
   return !lib.roles.length && !lib.projects.length && !lib.loose.length && !lib.skills.length && !lib.summaries.length;
 }
 
+/** Nothing at all in it, not even a name: `isLibraryEmpty` only asks whether there's anything to build a resume from. */
+export function holdsNothing(lib: CareerLibrary): boolean {
+  const { name, email, phone, location, links } = lib.profile;
+  return isLibraryEmpty(lib) && !lib.headlines.length && !lib.letterParagraphs?.length && !lib.credentials.length && ![name, email, phone, location, ...links].some((x) => x.trim());
+}
+
 export function librarySize(lib: CareerLibrary) {
   return {
     roles: lib.roles.length,

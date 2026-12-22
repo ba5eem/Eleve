@@ -59,7 +59,7 @@ Written from the same library and edited the same way, with a scan of its own.
 <td width="50%" valign="top">
 
 ### Career library
-Roles, lines, projects, summaries, skills and education, kept once. Import a resume (PDF or Word) or a [library file](docs/LIBRARY-FORMAT.md). What's read from a resume waits as Needs review until you've checked it; only items marked Ready are used.
+Roles, lines, projects, summaries, skills and education, kept once. Import a resume or a cover letter (PDF or Word), or a [library file](docs/LIBRARY-FORMAT.md). What's read from one waits as Needs review until you've checked it; only items marked Ready are used.
 
 <img src="docs/screenshots/library.png" alt="Career library" />
 

@@ -1,5 +1,6 @@
 import {
   emptyLibrary,
+  holdsNothing,
   isLibraryEmpty,
   isStatusTag,
   mergeLibraries,
@@ -10,7 +11,7 @@ import {
 } from "../lib/engine/career.ts";
 import type { Application } from "../lib/engine/application.ts";
 import { contentImportNote, isContentLibrary, libraryFromContentLibrary } from "../lib/engine/content-library.ts";
-import { parseResumeText } from "../lib/engine/import.ts";
+import { parseLetterText, parseResumeText } from "../lib/engine/import.ts";
 import { backupProblem, makeBackup, mergeApplications, readBackup, restoreMessage } from "../lib/engine/backup.ts";
 import {
   addAchievement,
@@ -89,7 +90,8 @@ export function libraryView(lib: CareerLibrary) {
   const dates = (a: string, b: string) => [a, b].filter(Boolean).join(" – ");
   const p = lib.profile;
   return {
-    empty: isLibraryEmpty(lib),
+    // Headlines, letter paragraphs or education alone are still something to look through.
+    empty: isLibraryEmpty(lib) && !lib.headlines.length && !lib.letterParagraphs?.length && !lib.credentials.length,
     profile: { name: p.name, details: [p.email, p.phone, p.location, ...p.links].filter(Boolean) },
     roles: lib.roles.map((r): LineGroup => ({ id: r.id, title: r.title || "Untitled role", org: r.company || "No company", dates: dates(r.start, r.end), lines: r.achievements.map(line("achievement")) })),
     projects: lib.projects.map((p): LineGroup => ({ id: p.id, title: p.name || "Untitled project", org: p.description || "Project", dates: "", lines: p.achievements.map(line("achievement")) })),
@@ -409,13 +411,29 @@ function heldForReview(lib: CareerLibrary): CareerLibrary {
     loose: lib.loose.map(hold),
     headlines: lib.headlines.map(hold),
     summaries: lib.summaries.map(hold),
+    letterParagraphs: lib.letterParagraphs.map(hold),
     skillTags: Object.fromEntries(lib.skills.map((s) => [s.toLowerCase(), ["status: review"]])),
   };
 }
 
+/** Read a resume's or a cover letter's text (from a PDF or Word file) for the import preview. */
 export function readResumeText(text: string): { preview: ImportPreview; library: CareerLibrary | null } {
   const fail = (problem: string) => ({ preview: { ok: false, format: "", counts: [], statuses: {}, notes: [], problem }, library: null });
   if (text.trim().split(/\s+/).length < 30) return fail("Elevé couldn't read much text from it. If it's a scanned image, save it as a PDF with real text, or type your library in instead.");
+  const letter = parseLetterText(text);
+  if (letter) {
+    const library = heldForReview({ ...emptyLibrary(), letterParagraphs: letter });
+    return {
+      library,
+      preview: {
+        ok: true,
+        format: "a cover letter, read on this device",
+        counts: [{ label: letter.length === 1 ? "cover letter paragraph" : "cover letter paragraphs", n: letter.length }],
+        statuses: { review: letter.length },
+        notes: ["Everything arrives marked Needs review and stays out of letters until you've checked it. Look for the old employer's name or role first, and write {company} or {role} in their place, so each letter names its own."],
+      },
+    };
+  }
   const read = parseResumeText(text);
   const { unplaced } = read;
   const lib = heldForReview(read.library);
@@ -446,9 +464,10 @@ export function readResumeText(text: string): { preview: ImportPreview; library:
 
 /** Import a read library: as-is into an empty library, else merged without overwriting. */
 export function importLibrary(current: CareerLibrary, incoming: CareerLibrary): Outcome {
-  if (isLibraryEmpty(current)) return { kind: "commit", library: normalizeLibrary(incoming), message: "Library imported." };
+  if (holdsNothing(current)) return { kind: "commit", library: normalizeLibrary(incoming), message: "Library imported." };
   const { library, report } = mergeLibraries(current, incoming);
-  return { kind: "commit", library, message: `Merged into your library: ${report.achievementsAdded} new ${report.achievementsAdded === 1 ? "line" : "lines"}, ${report.duplicatesSkipped} already there. Nothing was overwritten.` };
+  const paragraphs = report.letterParagraphsAdded ? ` and ${report.letterParagraphsAdded} cover letter ${report.letterParagraphsAdded === 1 ? "paragraph" : "paragraphs"}` : "";
+  return { kind: "commit", library, message: `Merged into your library: ${report.achievementsAdded} new ${report.achievementsAdded === 1 ? "line" : "lines"}${paragraphs}, ${report.duplicatesSkipped} already there. Nothing was overwritten.` };
 }
 
 /** A backup of the library and every opportunity, with the file name to save it under. */

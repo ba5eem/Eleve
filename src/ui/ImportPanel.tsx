@@ -30,9 +30,9 @@ const COPY: Record<ImportKind, { title: string; lead: string; choose: string; ac
     accept: "application/json,.json",
   },
   resume: {
-    title: "Import a resume",
-    lead: "Choose your resume as a PDF or Word file (.docx). Elevé reads its roles, lines, skills and education on this device; nothing is uploaded. You'll see what it found before anything is saved.",
-    choose: "Choose a resume",
+    title: "Import a resume or cover letter",
+    lead: "Choose your resume or a cover letter as a PDF or Word file (.docx). Elevé reads its roles, lines, skills and education, or the letter's paragraphs, on this device; nothing is uploaded. You'll see what it found before anything is saved.",
+    choose: "Choose a file",
     accept: ".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain",
   },
 };

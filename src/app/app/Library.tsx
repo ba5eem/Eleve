@@ -49,7 +49,7 @@ const STATUS_CLS: Record<Status, string> = { ready: "tag tag--good", review: "ta
 const IMPORT_MENU: MenuSection[] = [
   {
     entries: [
-      { action: "resume", label: "A resume (PDF or Word)" },
+      { action: "resume", label: "A resume or cover letter (PDF or Word)" },
       { action: "json", label: "A career library file (JSON)" },
     ],
   },

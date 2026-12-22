@@ -194,7 +194,7 @@ public struct LibraryScreen: View {
             }
             HStack(spacing: EvSpace.xs) {
                 Menu {
-                    Button("A resume (PDF or Word)") { picking = .importResume }
+                    Button("A resume or cover letter (PDF or Word)") { picking = .importResume }
                     Button("A career library file (JSON)") { picking = .importLibrary }
                 } label: {
                     HStack(spacing: EvSpace.xxs) {
@@ -207,7 +207,7 @@ public struct LibraryScreen: View {
                 .buttonStyle(EvButtonStyle(v.empty ? .primary : .standard))
                 .frame(maxWidth: .infinity)
                 .disabled(readingResume)
-                .accessibilityHint("A resume, or a career library file")
+                .accessibilityHint("A resume, a cover letter, or a career library file")
                 Button("Add a role") { Task { await model.openForm("role") } }
                     .buttonStyle(EvButtonStyle(v.empty ? .standard : .primary))
                     .frame(maxWidth: .infinity)
@@ -399,7 +399,7 @@ public struct LibraryScreen: View {
     private func importSheet(_ p: LibImportPreview) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text(model.importingResume ? "Import a resume" : "Import your library").evDisplay(EvText.lg).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
+                Text(model.importingResume ? "Import a resume or cover letter" : "Import your library").evDisplay(EvText.lg).foregroundStyle(ev.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Close") { model.cancelImport() }.buttonStyle(.evQuiet)
             }

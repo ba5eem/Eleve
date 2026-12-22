@@ -34,7 +34,7 @@ Elevé turns a pasted job posting into a tailored resume and cover letter, drawn
 - Tap any line or paragraph to swap in another from the library, reword, move or remove; undo; re-scan for a new score and notes.
 - A URL is kept for reference only; pages are never fetched.
 - A misread title, company or link can be corrected.
-- Lines read from a resume wait as Needs review; only items marked Ready are used.
+- Lines read from a resume or cover letter (PDF or Word, on the device) wait as Needs review; only items marked Ready are used.
 - Exports: PDF, Word (single-column, text-based) and plain text; the share sheet on iPhone.
 - Data protection: backup and restore file, undo for library changes and restores, storage persistence request, erase everything.
 - iPhone app: on the way (SwiftUI, runs the same TypeScript engine). Not released yet.
